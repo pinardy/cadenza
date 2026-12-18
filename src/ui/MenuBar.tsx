@@ -16,14 +16,10 @@ import { canSaveInPlace } from '../io/fileAccess';
 import { useEditor } from '../state/store';
 import { usePencil } from '../state/pencilMarks';
 import { useReview } from '../state/review';
-import { formatBinding } from './keymap';
-import { ariaShortcutFor, hintFor, isMac, useBindings } from './keymapStore';
+import { ariaShortcutFor, hintFor, isMac, PRINT_HINT, useBindings } from './keymapStore';
 import { itemsOf, moveInMenu, typeAhead, useMenuKeys, type MenuStart } from './menuKeys';
 import { hintIdOf, labelOf, MENUS, runAction, shownItems, type AppActions, type MenuAction, type MenuCtx, type ShownNode, type TopMenu } from './menuModel';
 import { commandLayer } from './useShortcuts';
-
-/** The browser's own print shortcut, in the same form as the keymap's hints (Ctrl+P, ⌘P). */
-export const PRINT_HINT = formatBinding({ key: 'p', ctrl: true }, { mac: isMac, compact: true });
 
 /** What the menu items read: subscribed only while a menu (or the command search) is open. */
 export function useMenuCtx(app: AppActions): MenuCtx {

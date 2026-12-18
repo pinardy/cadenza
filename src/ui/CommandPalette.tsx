@@ -7,8 +7,8 @@
  */
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { closeCommandSearch, searchCommands } from './commandSearch';
-import { hintFor, useBindings } from './keymapStore';
-import { PRINT_HINT, useMenuCtx } from './MenuBar';
+import { hintFor, PRINT_HINT, useBindings } from './keymapStore';
+import { useMenuCtx } from './MenuBar';
 import { restoreFocus } from './Modal';
 import { paletteEntries, runAction, type AppActions, type PaletteEntry } from './menuModel';
 

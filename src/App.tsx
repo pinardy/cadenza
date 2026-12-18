@@ -6,7 +6,7 @@ import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
 import { ScoreAnnouncer } from './ui/ScoreAnnouncer';
 import { Piano } from './ui/Piano';
-import { TextEntryBar } from './ui/TextEntry';
+import { TextEntryBar } from './ui/lazyParts';
 import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
@@ -14,15 +14,14 @@ import { BarDialogHost } from './ui/BarDialog';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
-import { CheckPanel } from './ui/CheckPanel';
+import { CheckPanel } from './ui/lazyParts';
 import { RecordingBar } from './ui/RecordPanel';
 // Filters
-import { FilterHost } from './ui/FilterDialog';
+import { FilterHost } from './ui/lazyParts';
 import { PrintComments } from './ui/ReviewLayer';
-import { Timeline } from './ui/Timeline';
+import { Timeline } from './ui/lazyParts';
 // Desktop layout: docked side panel and status bar
-import { SidePanel, SidePanelToggle } from './ui/SidePanel';
-import { StatusBar } from './ui/StatusBar';
+import { SidePanel, SidePanelToggle, StatusBar } from './ui/desktopParts';
 import { useLayout } from './ui/useLayout';
 // The lazily loaded parts below show behind small shells that read only whether they are open.
 import { useMic } from './state/micInput';

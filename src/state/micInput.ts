@@ -20,7 +20,7 @@ import { clampRefA, frameOf, NoteTracker, type TrackEvent } from '../audio/pitch
 import { drumKit } from '../model/percussion';
 import { locate } from '../model/score';
 import { enterHeardPitch } from './commands';
-import { finishRecording, isRecording, recordHeard, startRecording } from './recorder';
+import { finishRecording, isRecording, loadRecording, recordHeard, startRecording } from './recorder';
 import { store } from './store';
 
 export type MicMode = 'step' | 'take' | 'tuner';
@@ -199,6 +199,8 @@ export async function startMic(mode: MicMode = view.settings.mode): Promise<void
   }
   const ticket = ++pending;
   setView({ phase: 'asking', running: mode, error: null, written: 0, reading: null, note: null, level: 0 });
+  // A take writes what is heard through the recorder, whose arithmetic is fetched on first use.
+  if (mode === 'take') await loadRecording().catch(() => undefined);
   let stream: MediaStream;
   try {
     // Raw sound: echo cancelling and noise suppression bend sustained tones.

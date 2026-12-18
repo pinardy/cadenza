@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { soundsPlugin } from './scripts/sounds.mjs';
+import { vexflowGlyphsPlugin } from './scripts/vexflowGlyphs.mjs';
 import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
 
 export default defineConfig({
@@ -22,6 +23,8 @@ export default defineConfig({
     react(),
     // Sampled instrument sounds, copied from node_modules to sounds/<pack>/<midi>.mp3.
     soundsPlugin(),
+    // Bundle size: VexFlow's glyph table cut to the glyphs VexFlow names (scripts/vexflowGlyphs.mjs).
+    vexflowGlyphsPlugin(),
     VitePWA({
       // A new version waits until the person chooses Reload (src/state/update.ts).
       registerType: 'prompt',

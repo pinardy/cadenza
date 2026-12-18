@@ -15,6 +15,10 @@ import { isRecording } from './state/recorder';
 import { micRunning } from './state/micInput';
 import { store } from './state/store';
 import { watchUpdates } from './state/update';
+import { preloadDesktop } from './ui/desktopParts';
+import { preloadOnIdle } from './ui/lazyParts';
+import { DESKTOP_QUERY } from './ui/useDesktop';
+import { WIDE_QUERY } from './ui/useLayout';
 import './styles.css';
 
 // The service worker caches the app so it opens with no connection. A new version waits for Reload.
@@ -34,7 +38,13 @@ async function fontsReady(): Promise<void> {
   await Promise.race([Promise.allSettled(wanted), timeout]);
 }
 
-void fontsReady().then(() => {
+// Bundle size: the desktop layout's menu bar, side panel and status bar are a chunk of their own;
+// fetch it alongside the fonts so they show on the first paint. Wide tablets dock the side panel too;
+// phones and upright tablets never fetch it.
+const docked = [DESKTOP_QUERY, WIDE_QUERY].some((q) => window.matchMedia?.(q).matches);
+const desktopReady = docked ? preloadDesktop().catch(() => undefined) : undefined;
+
+void Promise.all([fontsReady(), desktopReady]).then(() => {
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
       <AppBoundary>
@@ -42,4 +52,6 @@ void fontsReady().then(() => {
       </AppBoundary>
     </StrictMode>,
   );
+  // Parts shown only once opened (the check, the filter, ...): fetched once the page is idle.
+  preloadOnIdle();
 });

@@ -1,5 +1,5 @@
 import type React from 'react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   openExample,
   openFile,
@@ -22,7 +22,7 @@ import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands
 import { openFilter } from '../state/commands';
 // Go to bar
 import { openGoToBar } from '../state/commands';
-import { saveOpenAsTemplate } from './TemplatePicker';
+import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { realParts } from '../model/staves';
 import { embedded } from '../env';
 import { canSaveInPlace } from '../io/fileAccess';
@@ -33,9 +33,9 @@ import { useFileStatus } from '../state/fileStatus';
 import { useEditor } from '../state/store';
 import { ArrangeItems } from './ArrangeDialog';
 import { Icon } from './icons';
-import { MovementSwitcher } from './MovementsControls';
+import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
-import { hintFor, isMac, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
+import { hintFor, isMac, PRINT_HINT, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { useMenuKeys } from './menuKeys';
 import { RecordButton } from './RecordPanel';
 import { openMicPanel } from '../state/micInput';
@@ -48,8 +48,8 @@ import { clearViewMarks, setPencil, togglePencilHidden, togglePencilMarks, usePe
 import { PencilMarkIcon, PencilToggle } from './PencilLayer';
 // Desktop: menu bar and command search
 import { useDesktop } from './useDesktop';
-import { MenuBar, PRINT_HINT } from './MenuBar';
-import { ScoreContextMenu } from './ContextMenu';
+import { MenuBar, ScoreContextMenu } from './desktopParts';
+import { contextMenuAt, onContextMenuChange } from './contextMenuState';
 import type { AppActions } from './menuModel';
 import { openCommandSearch, useCommandSearchOpen } from './commandSearch';
 
@@ -487,6 +487,7 @@ function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'o
 
 export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onMixer, onFilm, sidePanel, properties }: TopBarProps) {
   const desktop = useDesktop();
+  const contextOpen = useSyncExternalStore(onContextMenuChange, () => contextMenuAt() !== null, () => false);
   // Export: one dialog for every format.
   const [exporting, setExporting] = useState(false);
   const searching = useCommandSearchOpen();
@@ -516,8 +517,8 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const overlays = (
     <>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
-      {/* The right-click menu on the score (mouse users). */}
-      <ScoreContextMenu app={app} />
+      {/* The right-click menu on the score (mouse users), fetched with the desktop chunk on first use. */}
+      {contextOpen && <ScoreContextMenu app={app} />}
       {searching && (
         <Suspense fallback={null}>
           <CommandPalette app={app} />

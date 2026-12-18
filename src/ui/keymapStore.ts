@@ -73,6 +73,9 @@ export function useBindings(): Bindings {
 }
 
 export const isMac = detectMac();
+
+/** The browser's own print shortcut, in the same form as the keymap's hints (Ctrl+P, ⌘P). */
+export const PRINT_HINT = formatBinding({ key: 'p', ctrl: true }, { mac: isMac, compact: true });
 export const labelOptions: LabelOptions = { mac: isMac };
 
 // --- Two-key sequences: the press waiting for its second key, shown in the guide line ---

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_QUANTISE, pairEvents, recordTake, takeStaves, type TakeEvent } from '../src/io/recording';
 import { qwertyNote } from '../src/state/recordKeys';
+import { DEFAULT_RECORD, loadRecording } from '../src/state/recorder';
 import { midi } from '../src/model/pitch';
 import { newScore, validate } from '../src/model/score';
 import type { Measure, NoteEvent, Score } from '../src/model/types';
@@ -24,6 +25,13 @@ function bar(m: Measure, voice = 1): string[] {
 
 /** A violin score at 120 (a beat is half a second) in 4/4. */
 const violin = (opts: Parameters<typeof newScore>[0] = {}): Score => newScore({ tempo: 120, bars: 4, ...opts });
+
+describe('the recorder', () => {
+  it('quantises as io/recording.ts does by default, and fetches it on demand', async () => {
+    expect({ grid: DEFAULT_RECORD.grid, triplets: DEFAULT_RECORD.triplets }).toEqual(DEFAULT_QUANTISE);
+    expect((await loadRecording()).recordTake).toBe(recordTake);
+  });
+});
 
 describe('pairing note-ons and note-offs', () => {
   it('pairs each key with its release, in time order', () => {

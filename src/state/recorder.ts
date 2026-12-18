@@ -7,7 +7,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { player } from '../audio/player';
-import { DEFAULT_QUANTISE, recordTake, takeStaves, type QuantiseSettings, type TakeEvent } from '../io/recording';
+import type { QuantiseSettings, TakeEvent } from '../io/recording';
 import { appendBars } from '../model/edit';
 import { barNumber, clefAt, firstSelection, locate } from '../model/score';
 import { ScoreClock } from '../model/timecode';
@@ -24,7 +24,25 @@ export interface RecordSettings extends QuantiseSettings {
   split: boolean;
 }
 
-export const DEFAULT_RECORD: RecordSettings = { ...DEFAULT_QUANTISE, playAlong: true, split: true };
+/** The quantising part matches io/recording.ts's DEFAULT_QUANTISE (tests/recording.test.ts checks). */
+export const DEFAULT_RECORD: RecordSettings = { grid: 16, triplets: true, playAlong: true, split: true };
+
+// Bundle size: the take's arithmetic (io/recording.ts, with the MIDI file quantiser) is a chunk of
+// its own, fetched when the page is idle after start or else at the first Record.
+type Recording = typeof import('../io/recording');
+let recording: Recording | null = null;
+let loading: Promise<Recording> | null = null;
+
+export function loadRecording(): Promise<Recording> {
+  loading ??= import('../io/recording').then(
+    (m) => (recording = m),
+    (err: unknown) => {
+      loading = null;
+      throw err;
+    },
+  );
+  return loading;
+}
 
 export interface RecorderView {
   phase: 'idle' | 'counting' | 'recording';
@@ -90,6 +108,7 @@ export function setRecordSettings(patch: Partial<RecordSettings>): void {
 }
 
 interface Take {
+  rec: Recording;
   original: Snapshot;
   partId: string;
   partIdx: number;
@@ -134,6 +153,14 @@ function notify(text: string, kind: 'info' | 'error' = 'info'): void {
  */
 export function startRecording(opts: { playAlong?: boolean } = {}): void {
   if (take) return;
+  const rec = recording;
+  if (!rec) {
+    void loadRecording().then(
+      () => startRecording(opts),
+      () => notify('Recording could not be loaded. Check the connection and try again.', 'error'),
+    );
+    return;
+  }
   const s = store.get();
   const loc = locate(s.score, s.selection);
   if (!loc || !s.selection) {
@@ -145,7 +172,7 @@ export function startRecording(opts: { playAlong?: boolean } = {}): void {
   const partId = s.selection.partId;
   const part = score.parts[loc.partIdx];
   const fromBar = loc.measureIdx;
-  const staves = takeStaves(score, partId, view.settings.split);
+  const staves = rec.takeStaves(score, partId, view.settings.split);
   // The click runs on past the end of the score; the staves being recorded (and, if wanted, everyone else) are silent.
   const padded = appendBars(score, RUN_ON_BARS).score;
   const heard: Score = {
@@ -165,6 +192,7 @@ export function startRecording(opts: { playAlong?: boolean } = {}): void {
   const shift = partShift(score, partId, s.concertPitch);
   const bass = staves.length === 1 && clefAt(part, fromBar) === 'bass';
   take = {
+    rec,
     original: { score, selection: s.selection },
     partId,
     partIdx: loc.partIdx,
@@ -204,7 +232,7 @@ function tick(): void {
   if (bar > t.shownBar) {
     t.shownBar = bar;
     if (!t.events.length) return;
-    const res = recordTake(t.original.score, t.events, { partId: t.partId, fromBar: t.fromBar, quantise: view.settings, split: view.settings.split, until: sec, transpose: t.transpose });
+    const res = t.rec.recordTake(t.original.score, t.events, { partId: t.partId, fromBar: t.fromBar, quantise: view.settings, split: view.settings.split, until: sec, transpose: t.transpose });
     store.set({ score: res.score });
   }
 }
@@ -224,7 +252,7 @@ export function finishRecording(): void {
   if (store.get().playing) stopPlayback();
   else player.stop();
   setView({ phase: 'idle' });
-  const res = recordTake(t.original.score, t.events, { partId: t.partId, fromBar: t.fromBar, quantise: view.settings, split: view.settings.split, until: Math.max(0, end), transpose: t.transpose });
+  const res = t.rec.recordTake(t.original.score, t.events, { partId: t.partId, fromBar: t.fromBar, quantise: view.settings, split: view.settings.split, until: Math.max(0, end), transpose: t.transpose });
   const s = store.get();
   if (!res.notes) {
     store.set({ score: t.original.score, selection: t.original.selection, notice: { text: 'Nothing was played, so nothing was written.', kind: 'info' } });

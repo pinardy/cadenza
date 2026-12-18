@@ -30,7 +30,7 @@ import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../mo
 import { HOUSE_STYLES, houseOf } from '../render/house';
 import { openArrange } from './ArrangeDialog';
 import { openBarDialog } from './BarDialog';
-import { saveOpenAsTemplate } from './TemplatePicker';
+import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { COMMAND_BY_ID, COMMANDS, type CommandLayer } from './keymap';
 import type { SearchEntry } from './commandSearch';
 
