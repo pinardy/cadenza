@@ -37,6 +37,7 @@ import { MovementSwitcher } from './MovementsControls';
 import { ExportDialog } from './ExportDialog';
 import { formatBinding } from './keymap';
 import { hintFor, isMac, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
+import { useMenuKeys } from './menuKeys';
 import { RecordButton } from './RecordPanel';
 import { openMicPanel } from '../state/micInput';
 // Review: versions, comments, timeline
@@ -115,11 +116,16 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
     };
   }, [open]);
 
-  const item = (label: string, action: () => void, hint?: string) => (
+  // A WAI-ARIA menu: everything in it is a menu item (group headings and notes too), reached with the arrow keys.
+  const keys = useMenuKeys(open, setOpen);
+
+  const item = (label: string, action: () => void, hint?: string, describedBy?: string) => (
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       className="menu-item"
+      aria-describedby={describedBy}
       onClick={() => {
         setOpen(false);
         action();
@@ -129,6 +135,12 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
       {/* Touch screens without a keyboard: no shortcut hints, they only take room. */}
       {hint && hasKeyboard && <span className="menu-hint">{hint}</span>}
     </button>
+  );
+  // A note where items can't be used yet: a disabled item, so it's read out with the others.
+  const note = (text: string) => (
+    <p role="menuitem" aria-disabled="true" tabIndex={-1} className="menu-note">
+      {text}
+    </p>
   );
 
   // Menu groups: one open at a time; the last one opened stays open next time (this visit only).
@@ -140,23 +152,54 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
   const group = (id: string, label: string, body: React.ReactNode) => {
     const shown = openGroup === id;
     return (
-      <div className={`menu-group-box${shown ? ' is-open' : ''}`}>
-        <button type="button" className="menu-item menu-group-head" aria-expanded={shown} onClick={() => setOpenGroup(shown ? null : id)}>
+      <div className={`menu-group-box${shown ? ' is-open' : ''}`} data-menu-group={id}>
+        <button type="button" role="menuitem" tabIndex={-1} id={`file-menu-${id}`} className="menu-item menu-group-head" aria-expanded={shown} onClick={() => setOpenGroup(shown ? null : id)}>
           <span>{label}</span>
           <span className="menu-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>
         </button>
-        {shown && <div className="menu-group-body">{body}</div>}
+        {shown && (
+          <div className="menu-group-body" role="group" aria-labelledby={`file-menu-${id}`}>
+            {body}
+          </div>
+        )}
       </div>
     );
+  };
+  // → opens a group from its heading, ← closes the group around the focus and goes to its heading.
+  const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const box = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-menu-group]');
+    const id = box?.dataset.menuGroup;
+    if (id && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'ArrowRight') {
+        if (openGroup !== id) setOpenGroup(id);
+      } else {
+        setOpenGroup(null);
+        box.querySelector<HTMLElement>('.menu-group-head')?.focus();
+      }
+      return;
+    }
+    keys.onMenuKeyDown(e);
   };
 
   return (
     <div className="menu-wrap" ref={ref}>
-      <button type="button" className="tool" aria-label="File menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button
+        ref={keys.button}
+        type="button"
+        className="tool"
+        aria-label="File menu"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? 'file-menu' : undefined}
+        onClick={() => setOpen(!open)}
+        onKeyDown={keys.onButtonKeyDown}
+      >
         <Icon name="menu" />
       </button>
       {open && (
-        <div className="menu" role="menu">
+        <div className="menu" role="menu" id="file-menu" aria-label="File" ref={keys.menu} onKeyDown={onMenuKeyDown}>
           {item('Scores…', onLibrary)}
           {item('New score…', onNew)}
           {item('Save as template', () => saveOpenAsTemplate(''))}
@@ -167,17 +210,20 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           {item('Perform (full screen)', startPerformance, hint('perform'))}
           <hr />
           {embedded ? (
-            <p className="menu-note">Your scores are kept in this browser as you work. To save or export files, or print, open the app in its own tab.</p>
+            note('Your scores are kept in this browser as you work. To save or export files, or print, open the app in its own tab.')
           ) : (
             <>
-              <p className="menu-note">Your scores are kept in this browser as you work. Save a file to keep a copy or share it.</p>
+              {/* Not an item: it describes the Save items under it. */}
+              <p className="menu-note" role="none" id="file-menu-save-note">
+                Your scores are kept in this browser as you work. Save a file to keep a copy or share it.
+              </p>
               {canSaveInPlace() ? (
                 <>
-                  {item('Save', saveFile, hint('save'))}
-                  {item('Save as…', saveFileAs, hint('saveAs'))}
+                  {item('Save', saveFile, hint('save'), 'file-menu-save-note')}
+                  {item('Save as…', saveFileAs, hint('saveAs'), 'file-menu-save-note')}
                 </>
               ) : (
-                item('Save a copy as a file', saveFile, hint('save'))
+                item('Save a copy as a file', saveFile, hint('save'), 'file-menu-save-note')
               )}
               {item('Export…', () => setExporting(true))}
               {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
@@ -192,7 +238,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
               {item('Select all', selectAll, hint('selectAll'))}
               {onTranspose && item('Transpose…', onTranspose)}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
-              {hasRange ? <ArrangeItems item={item} /> : <p className="menu-note">Select a passage to explode, reduce or transform it.</p>}
+              {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}
             </>
           ))}
           {group('theory', 'Spelling and theory', (
@@ -212,7 +258,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
               {item('Note to staff above', () => crossStaff(-1), hint('crossStaffUp'))}
               {item('Note to staff below', () => crossStaff(1), hint('crossStaffDown'))}
             </>
-          ) : <p className="menu-note">Select a note or passage first.</p>)}
+          ) : note('Select a note or passage first.'))}
           {group('play', 'Mixer and video', (
             <>
               {onMixer && item('Mixer…', onMixer)}

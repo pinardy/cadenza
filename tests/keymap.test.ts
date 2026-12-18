@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { DurationBase, Step } from '../src/model/types';
 import {
   COMMANDS,
+  ariaShortcut,
   assignBinding,
   bindingFromEvent,
   comboId,
@@ -630,6 +631,15 @@ describe('labels', () => {
     expect(formatBinding({ key: ' ' }, win)).toBe('Space');
     expect(formatBinding({ key: 'Delete' }, { mac: false, compact: true })).toBe('Del');
     expect(formatBinding({ key: '?' }, win)).toBe('?');
+  });
+
+  it('writes shortcuts for aria-keyshortcuts', () => {
+    expect(ariaShortcut({ key: 'z', ctrl: true, shift: true }, false)).toBe('Control+Shift+Z');
+    expect(ariaShortcut({ key: 'l', ctrl: true }, true)).toBe('Meta+L');
+    expect(ariaShortcut({ code: 'Digit2', alt: true }, false)).toBe('Alt+2');
+    expect(ariaShortcut({ key: ' ' }, false)).toBe('Space');
+    expect(ariaShortcut({ key: 'ArrowUp', shift: true }, false)).toBe('Shift+ArrowUp');
+    expect(ariaShortcut({ key: 'j', ctrl: true, then: { key: 't' } }, false)).toBeUndefined();
   });
 
   it('folds families into one Help row', () => {

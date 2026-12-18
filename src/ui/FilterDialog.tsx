@@ -20,6 +20,7 @@ import {
 import { useEditor } from '../state/store';
 import { touch } from './guide';
 import { hintFor, useBindings } from './keymapStore';
+import { useMenuKeys } from './menuKeys';
 import { Modal } from './Modal';
 
 const ARTICS: [Articulation, string][] = [
@@ -163,6 +164,7 @@ export function FilterBar() {
   const filtered = useEditor((s) => s.filtered);
   const bindings = useBindings();
   const [artics, setArtics] = useState(false);
+  const articKeys = useMenuKeys(artics, setArtics);
   if (!filtered) return null;
   const notes = picksNotes(filtered.spec) || filtered.spec.categories.includes('graces');
   const hint = (id: string) => (touch ? '' : hintFor(bindings, id));
@@ -182,16 +184,17 @@ export function FilterBar() {
       {copiesAsLine(filtered.spec) && button('Copy line', copyFilteredLine, 'Copy the filtered notes as one line, to paste on another staff', ' is-wide')}
       {picksNotes(filtered.spec) && (
         <div className="range-arrange">
-          <button type="button" className="range-btn" aria-haspopup="menu" aria-expanded={artics} onClick={() => setArtics(!artics)}>
+          <button ref={articKeys.button} type="button" className="range-btn" aria-haspopup="menu" aria-expanded={artics} onClick={() => setArtics(!artics)} onKeyDown={articKeys.onButtonKeyDown}>
             Artic.
           </button>
           {artics && (
-            <div className="menu range-arrange-menu" role="menu" aria-label="Articulation">
+            <div className="menu range-arrange-menu" role="menu" aria-label="Articulation" ref={articKeys.menu} onKeyDown={articKeys.onMenuKeyDown}>
               {ARTICS.slice(0, 6).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
                   role="menuitem"
+                  tabIndex={-1}
                   className="menu-item"
                   onClick={() => {
                     setArtics(false);

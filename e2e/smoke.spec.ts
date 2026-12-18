@@ -109,6 +109,19 @@ test('works offline after one visit', async ({ page, context }) => {
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
 });
 
+test('has no serious accessibility problems (axe) with the File menu open', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  await page.getByRole('button', { name: 'File menu' }).click();
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  const found = await page.evaluate(async () => {
+    const { axe } = window as unknown as { axe: typeof import('axe-core') };
+    return (await axe.run()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].target}`);
+  });
+  expect(found).toEqual([]);
+});
+
 /** The first four bytes of a download, as text. */
 async function firstBytes(download: Download): Promise<string> {
   for await (const chunk of await download.createReadStream()) return new TextDecoder().decode((chunk as Uint8Array).subarray(0, 4));

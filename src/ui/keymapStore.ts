@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { version } from '../../package.json';
 import {
+  ariaShortcut,
   detectMac,
   exportShortcuts,
   formatBinding,
@@ -124,6 +125,12 @@ export function useKeyHint(id: string): string | undefined {
 export function hintFor(all: Bindings, id: string): string | undefined {
   const b: Binding | undefined = all[id]?.[0];
   return b ? formatBinding(b, { mac: isMac, compact: true }) : undefined;
+}
+
+/** The same key for aria-keyshortcuts ('Control+L', 'Meta+L'). */
+export function ariaShortcutFor(all: Bindings, id: string): string | undefined {
+  const b: Binding | undefined = all[id]?.[0];
+  return b ? ariaShortcut(b, isMac) : undefined;
 }
 
 // --- Is there a keyboard? ------------------------------------------------------------------------
