@@ -634,6 +634,52 @@ kbd {
   }
 }
 
+/* --- Error boundaries (src/ui/ErrorBoundary.tsx): a calm message in place of what failed to draw --- */
+
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--desk);
+  color: var(--text);
+}
+
+.crash-score {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.crash-app {
+  min-height: 100dvh;
+}
+
+.crash-title {
+  margin: 0;
+  font-family: var(--score-text);
+  font-size: 22px;
+}
+
+.crash-detail {
+  max-width: 560px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 /* --- Keypad: the one bold object on the desk ----------------------------------------------- */
 
 .dock {
@@ -1773,6 +1819,179 @@ input[type='range'] {
 
 .dock-keys[hidden] {
   display: none;
+}
+
+/*
+ * Short screens (landscape phones): the score keeps most of the height. The keypad and piano share
+ * one compact band: category bar beside the guide line, two short rows of keys on 12 columns with
+ * the piano beside them. The fold button (only here) brings the dock down to the guide line.
+ * Selectors carry `.dock` so they win over the phone, tablet and floating desktop rules.
+ */
+.dock-toggle {
+  display: none;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .app .desk {
+    padding-right: 28px;
+  }
+
+  .dock .dock-keys:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas:
+      'range range'
+      'cats head'
+      'keys piano';
+    column-gap: 8px;
+    --key: 32px;
+    padding: 3px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  }
+
+  .dock .keypad {
+    display: contents;
+    --key: inherit;
+  }
+
+  .dock .keypad > .range-bar {
+    grid-area: range;
+    grid-template-columns: repeat(7, minmax(0, auto));
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-head {
+    grid-area: head;
+    display: flex;
+    height: 28px;
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-guide {
+    height: 28px;
+    min-height: 0;
+    margin: 0;
+    font-size: 11px;
+    line-height: 14px;
+    -webkit-line-clamp: 2;
+  }
+
+  .dock .keypad-help {
+    margin: 0;
+  }
+
+  .dock .dock-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .dock .keypad-tabs {
+    grid-area: cats;
+    flex-wrap: nowrap;
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-tab {
+    height: 24px;
+    padding: 0 4px;
+  }
+
+  .dock .keys,
+  .dock .keys.is-dense {
+    grid-area: keys;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 5px;
+    row-gap: 4px;
+    height: calc(2 * var(--key) + 4px);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .dock .key-group {
+    grid-column: span var(--phone-span);
+    row-gap: 4px;
+  }
+
+  /* No room for group names: a hairline tells the groups apart (the key names show on a tap). */
+  .dock .key-group-label {
+    display: none;
+  }
+
+  .dock .keys .key-group:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: 7px;
+    bottom: 7px;
+    width: 1px;
+    background: var(--ink-high);
+  }
+
+  .dock .key-hint {
+    display: none;
+  }
+
+  .dock .key {
+    gap: 4px;
+  }
+
+  .dock .key-text {
+    font-size: 12px;
+  }
+
+  .dock .glyph-note,
+  .dock .glyph-rest,
+  .dock .glyph-acc,
+  .dock .glyph-fermata,
+  .dock .glyph-trill,
+  .dock .glyph-upbow,
+  .dock .glyph-downbow,
+  .dock .glyph-dyn {
+    font-size: 24px;
+  }
+
+  .dock .glyph-note {
+    transform: translateY(8px);
+  }
+
+  .dock .glyph-whole {
+    font-size: 28px;
+  }
+
+  .dock .piano {
+    grid-area: piano;
+    height: calc(2 * var(--key) + 4px);
+    padding-top: 4px;
+    border-radius: 8px;
+  }
+
+  .dock .piano-keys {
+    height: 100%;
+  }
+
+  .dock .dock-keys:not(:has(.piano)) .keys {
+    grid-column: 1 / -1;
+  }
+
+  /* Folded: the guide line, help and the fold button in one slim bar. */
+  .dock.is-collapsed .keypad-tabs,
+  .dock.is-collapsed .keys,
+  .dock.is-collapsed .piano {
+    display: none;
+  }
+
+  .dock.is-collapsed .keypad-head {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
 }
 
 .sheet-inner:focus:not(:focus-visible) {

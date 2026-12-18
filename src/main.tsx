@@ -7,6 +7,7 @@ import 'vexflow/bravura';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { embedded } from './env';
+import { AppBoundary } from './ui/ErrorBoundary';
 import { startScores } from './state/scores';
 import './styles.css';
 
@@ -26,7 +27,9 @@ async function fontsReady(): Promise<void> {
 void fontsReady().then(() => {
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
-      <App />
+      <AppBoundary>
+        <App />
+      </AppBoundary>
     </StrictMode>,
   );
 });
