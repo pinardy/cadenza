@@ -64,9 +64,15 @@ export function parseNative(source: string): Score {
   return migrateLayouts(score);
 }
 
-/** Read any supported file: .musicxml / .xml / .mxl, .mid / .midi, .abc, or this app's own .json. */
+/** Read any supported file: .musicxml / .xml / .mxl, .mid / .midi, .abc, .pdf, or this app's own .json. */
 export async function readScoreFile(file: File): Promise<ImportResult> {
   const name = file.name.toLowerCase();
+  // --- PDF (from notation software; the reader is loaded only now) ---
+  if (name.endsWith('.pdf')) {
+    const [{ fromPdf, isPdf }, bytes] = await Promise.all([import('./pdf'), file.arrayBuffer().then((b) => new Uint8Array(b))]);
+    if (!isPdf(bytes)) throw new Error('This is not a PDF file, or it is damaged.');
+    return fromPdf(bytes);
+  }
   // --- MIDI ---
   if (/\.midi?$/.test(name)) {
     const bytes = new Uint8Array(await file.arrayBuffer());

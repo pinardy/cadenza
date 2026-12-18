@@ -5,7 +5,7 @@
 
 export type DropKind = 'score' | 'backup' | 'other';
 
-const SCORE_FILE = /\.(musicxml|xml|mxl|midi?|abc|json)$/i;
+const SCORE_FILE = /\.(musicxml|xml|mxl|midi?|abc|pdf|json)$/i;
 
 /** What a dropped file is, by its name (a .json file may still turn out to be a backup: see openDropped). */
 export function dropKind(name: string): DropKind {
@@ -49,7 +49,7 @@ export async function openDropped(files: readonly File[], act: DropActions): Pro
     } else out.skipped.push(file.name);
   }
   if (out.skipped.length) {
-    act.notify(`${out.skipped.join(', ')}: not a score file. Drop MusicXML (.musicxml, .mxl), MIDI (.mid), ABC (.abc) or Cadenza (.json) files.`, 'error');
+    act.notify(`${out.skipped.join(', ')}: not a score file. Drop MusicXML (.musicxml, .mxl), MIDI (.mid), ABC (.abc), PDF (.pdf) or Cadenza (.json) files.`, 'error');
   }
   return out;
 }
