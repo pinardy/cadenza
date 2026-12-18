@@ -13,6 +13,10 @@ import source from './fixtures/piano.musicxml?raw';
 import museScoreDuet from './fixtures/ms-duet.pdf?inline';
 import lilyPondDuet from './fixtures/ly-duet.pdf?inline';
 import duetSource from './fixtures/duet.musicxml?raw';
+// MuseScore 3 with multi-bar rests and "hide empty staves" on: tempo with a metronome mark, expression
+// text, rehearsal marks, a four-bar rest, and systems of two staves and of one.
+import museScoreTexts from './fixtures/ms-texts.pdf?inline';
+import textsSource from './fixtures/texts.musicxml?raw';
 
 async function pdfjs(): Promise<PdfJs> {
   // jsdom has no web streams; pdf.js needs them.
@@ -26,6 +30,13 @@ const music = (s: Score) => s.parts.map((p) => p.measures.map((m) => voicesOf(m)
 const marks = (s: Score) => [
   s.bars.map((b) => [b.repeatStart, b.repeatEnd, b.ending?.numbers, b.markers ?? b.marker, b.barline]),
   s.parts.map((p) => p.measures.map((m) => m.events.map((e) => [e.graces?.map((g) => `${g.pitches.map(midi)}${g.slash ? '/' : ''}`), e.hairpinStart, e.hairpinEnd, e.dynamic]))),
+];
+
+/** The score's tempo, its rehearsal marks by bar, and each part's tempo (T) and expression (E) text by bar. */
+const texts = (s: Score) => [
+  s.tempo,
+  s.bars.flatMap((b, m) => (b.rehearsal === undefined ? [] : [`${m}:${b.rehearsal}`])),
+  s.parts.map((p) => p.measures.flatMap((m, i) => m.events.flatMap((e) => [e.tempoText ? `${i} T ${e.tempoText}` : '', e.exprText ? `${i} E ${e.exprText}` : ''].filter(Boolean)))),
 ];
 
 describe('PDF import', () => {
@@ -48,6 +59,17 @@ describe('PDF import', () => {
     expect(score.parts.map((p) => p.name)).toEqual(['Flute', 'Violoncello']);
     expect(music(score)).toEqual(music(duet));
     expect(marks(score)).toEqual(marks(duet));
+    expect(texts(score)).toEqual(texts(duet));
+    expect(warnings).toHaveLength(1);
+  }, 30_000);
+
+  test('reads tempo and expression text, rehearsal marks, multi-bar rests and systems that hide empty staves', async () => {
+    const { score, warnings } = await pdfToScore(await pdfjs(), bytes(museScoreTexts));
+    const want = fromMusicXml(textsSource).score;
+    expect(texts(want)).toEqual([120, ['4:', '12:'], [['0 T Allegro ♩ = 120', '0 E dolce', '14 T rit.', '15 T a tempo'], ['4 E espress.'], ['12 E cantabile']]]);
+    expect(texts(score)).toEqual(texts(want));
+    expect(score.parts.map((p) => p.name)).toEqual(['Flute', 'Oboe', 'Violoncello']);
+    expect(music(score)).toEqual(music(want));
     expect(warnings).toHaveLength(1);
   }, 30_000);
 

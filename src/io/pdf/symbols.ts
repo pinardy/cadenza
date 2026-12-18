@@ -11,7 +11,7 @@ export type Artic = 'staccato' | 'staccatissimo' | 'accent' | 'tenuto' | 'marcat
 
 export type Sym =
   | { k: 'head'; type: HeadType }
-  | { k: 'rest'; base: DurationBase | 'dw' | '64' }
+  | { k: 'rest'; base: DurationBase | 'lg' | 'dw' | '64' }
   | { k: 'clef'; sign: 'G' | 'F' | 'C' | 'percussion'; octave: number }
   | { k: 'acc'; alter: number }
   | { k: 'flag'; beams: number }
@@ -28,7 +28,13 @@ export type Sym =
   | { k: 'repeat'; side: 'start' | 'end' | 'both' }
   | { k: 'mark'; mark: 'segno' | 'coda' }
   /** The slash through a grace note's stem (acciaccatura). */
-  | { k: 'graceslash' };
+  | { k: 'graceslash' }
+  /** A note of a metronome mark (♩ = 120), as text fonts with SMuFL glyphs draw it, and its dot. */
+  | { k: 'metnote'; base: MetUnit }
+  | { k: 'metdot' };
+
+/** The beat of a metronome mark, as MusicXML names it. */
+export type MetUnit = 'breve' | 'whole' | 'half' | 'quarter' | 'eighth' | '16th';
 
 const REST_BASES: (DurationBase | 'dw' | '64')[] = ['dw', 'w', 'h', 'q', '8', '16', '32', '64'];
 
@@ -124,6 +130,10 @@ function smufl(cp: number): Sym | null {
   if (cp >= 0xe880 && cp <= 0xe889) return { k: 'tuplet', n: cp - 0xe880 };
   if (cp >= 0xe240 && cp <= 0xe247) return { k: 'flag', beams: ((cp - 0xe240) >> 1) + 1 };
   if (cp >= 0xe4e2 && cp <= 0xe4e9) return { k: 'rest', base: REST_BASES[cp - 0xe4e2] };
+  if (cp === 0xe4e1) return { k: 'rest', base: 'lg' };
+  // Metronome marks: metNoteDoubleWhole ... metNote16thDown, metAugmentationDot.
+  if (cp >= 0xeca0 && cp <= 0xecaa) return { k: 'metnote', base: (['breve', 'breve', 'whole', 'half', 'half', 'quarter', 'quarter', 'eighth', 'eighth', '16th', '16th'] as const)[cp - 0xeca0] };
+  if (cp === 0xecb7) return { k: 'metdot' };
   // Dynamics: single letters, and the combined marks.
   const letters: Record<number, string> = { 0xe520: 'p', 0xe521: 'm', 0xe522: 'f', 0xe523: 'r', 0xe524: 's', 0xe525: 'z', 0xe526: 'n' };
   if (letters[cp]) return { k: 'dyn', text: letters[cp] };
@@ -143,6 +153,7 @@ function emmentaler(name: string): Sym | null {
   let m: RegExpMatchArray | null;
   if ((m = name.match(/^noteheads\.([sud])(M1|0|1|2)/))) return { k: 'head', type: m[2] === 'M1' ? 'dw' : m[2] === '0' ? 'w' : m[2] === '1' ? 'h' : 'q' };
   if ((m = name.match(/^rests\.(M1|0|1|2|3|4|5|6)o?$/))) return { k: 'rest', base: REST_BASES[m[1] === 'M1' ? 0 : Number(m[1]) + 1] };
+  if (/^rests\.M2o?$/.test(name)) return { k: 'rest', base: 'lg' };
   if ((m = name.match(/^clefs\.(G|F|C|percussion)(_change)?$/))) return { k: 'clef', sign: m[1] as 'G' | 'F' | 'C' | 'percussion', octave: 0 };
   if ((m = name.match(/^flags\.[ud]([3-6])$/))) return { k: 'flag', beams: Number(m[1]) - 2 };
   const acc: Record<string, number> = { 'accidentals.sharp': 1, 'accidentals.flat': -1, 'accidentals.natural': 0, 'accidentals.doublesharp': 2, 'accidentals.flatflat': -2 };
@@ -150,7 +161,8 @@ function emmentaler(name: string): Sym | null {
   if (name === 'dots.dot') return { k: 'dot' };
   if (name === 'timesig.C44') return { k: 'timesym', symbol: 'common' };
   if (name === 'timesig.C22') return { k: 'timesym', symbol: 'cut' };
-  const d = DIGITS.indexOf(name);
+  // Plain digits, and the ones over multi-bar rests (four.alt).
+  const d = DIGITS.indexOf(name.replace(/\.alt$/, ''));
   if (d >= 0) return { k: 'digit', n: d };
   if (/^[pmfrsz]$/.test(name)) return { k: 'dyn', text: name };
   if (/^brace/.test(name)) return { k: 'brace' };

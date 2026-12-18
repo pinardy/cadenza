@@ -75,7 +75,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`fea
 
 ## 🚧 Known limits
 
-- PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and most text (tempo, expression, rehearsal marks). Sibelius and Finale fonts are untested.
+- PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
 - Notes shorter than a 32nd, and tuplets nested more than two deep.
 - No syncing between devices without a backup file (there is no server).
 - Microphone input reads one line at a time.
