@@ -4,6 +4,9 @@ import { clone } from '../src/model/score';
 import { engrave, type EngraveOptions, type Layout } from '../src/render/engrave';
 import type { NoteEvent, Score } from '../src/model/types';
 
+// Every test here draws whole scores in jsdom: slow on small CI runners.
+vi.setConfig({ testTimeout: 30_000 });
+
 // jsdom has no canvas: VexFlow then measures text as best it can. Keep its warning out of the output.
 beforeAll(() => {
   HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -168,7 +171,7 @@ describe.each(views)('incremental engraving (%s)', (_, view) => {
     expect(again.length).toBe(kept.length);
     expect(again.filter((svg, i) => svg === kept[i]).length).toBeGreaterThan(0);
     expect(again.filter((svg, i) => svg !== kept[i]).length).toBeGreaterThan(0);
-  }, 30_000); // Many full drawings: slow on small CI runners.
+  });
 
   it('draws everything again when an option or a score setting changes', () => {
     const score = music(1, 24);

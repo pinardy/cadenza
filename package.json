@@ -8,8 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
-    "prepare": "husky"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
+    "prepare": "husky",
+    "e2e": "playwright test",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
@@ -26,16 +28,26 @@
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "1.63.0",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jsdom": "^31.3.0",
     "pepperscore-sounds-core": "^0.1.0",
     "soundfont-for-samplers": "^0.0.3",
     "typescript": "^7.1.2",
+    "typescript-eslint": "^8.76.0",
+    "typescript6": "npm:typescript@~6.0.3",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "typescript": "$typescript"
   }
 }

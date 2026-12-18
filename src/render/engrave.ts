@@ -1049,7 +1049,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
   // Guitar techniques: marks between notes, and the tab notes they join.
   const guitarPass = new GuitarPass();
   const tabNotesDrawn = new Map<string, TabNote>();
-  let pedalDown = parts.map(() => false);
+  const pedalDown = parts.map(() => false);
 
   // --- Performance: reusing systems drawn before. A system is drawn again unless its key (its bars,
   // their surroundings and its place) is the one it was drawn with, and nothing (a tie, slur, hairpin,

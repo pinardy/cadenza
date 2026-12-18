@@ -182,7 +182,7 @@ describe('movements: playback', () => {
   });
 
   it('starts each movement at the score tempo unless it has tempo text', () => {
-    let score = twoMovements();
+    const score = twoMovements();
     expect(tempoTextsIn(score, 4)).toEqual([{ tick: 0, text: 'Tempo I' }]);
     expect(tempoTextsIn(score, 0)).toEqual([]);
     score.parts[0].measures[3].events[0].tempoText = '♩ = 60';
