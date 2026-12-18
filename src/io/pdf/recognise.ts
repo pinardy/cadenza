@@ -8,7 +8,7 @@
  * Pure: no pdf.js and no DOM here (see extract.ts for reading the PDF).
  */
 import type { PdfGlyph, PdfLine, PdfPage, PdfShape } from './types';
-import { isMusicFont, musicFontText, symbolOf, type Artic, type HeadType, type Sym } from './symbols';
+import { isMusicFont, musicFontText, symbolOf, type Artic, type HeadType, type MetUnit, type Sym } from './symbols';
 import { TICKS_PER_QUARTER } from '../../model/durations';
 
 // --- Staves --------------------------------------------------------------------------------------
@@ -141,6 +141,8 @@ interface Chord {
   /** A hairpin starts at this chord, or one ends at it. */
   wedge?: 'crescendo' | 'diminuendo';
   wedgeStop?: boolean;
+  /** Words (tempo, expression) at this chord. */
+  dirs?: Dir[];
 }
 
 interface RestItem {
@@ -150,12 +152,24 @@ interface RestItem {
   dots: number;
   tuplet?: { actual: number; normal: number; start: boolean; stop: boolean };
   staff: Staff;
+  dirs?: Dir[];
+}
+
+/** Words over or under a staff: tempo text (bold, or with a metronome mark), expression text (italic), or plain words. */
+interface Dir {
+  x: number;
+  text: string;
+  style: TextStyle;
+  /** A metronome mark (♩ = 120): the beat's note value, dotted or not, and how many a minute. */
+  metronome?: { unit: MetUnit; dot: boolean; perMinute: number };
+  /** Under the staff. */
+  below: boolean;
 }
 
 type Item = ({ kind: 'chord' } & Chord) | ({ kind: 'rest' } & RestItem);
 
 /** How long an item is, in ticks. */
-const BASE_TICKS: Record<string, number> = { dw: 8, w: 4, h: 2, q: 1, '8': 0.5, '16': 0.25, '32': 0.125, '64': 0.0625 };
+const BASE_TICKS: Record<string, number> = { lg: 16, dw: 8, w: 4, h: 2, q: 1, '8': 0.5, '16': 0.25, '32': 0.125, '64': 0.0625 };
 function baseOfChord(c: Chord): string {
   if (c.type === 'dw' || c.type === 'w' || c.type === 'h') return c.type;
   return ['q', '8', '16', '32', '64'][Math.min(4, c.beams)];
@@ -170,7 +184,7 @@ function ticksOf(item: Item): number {
   return Math.round(t);
 }
 
-const TYPE_NAME: Record<string, string> = { dw: 'breve', w: 'whole', h: 'half', q: 'quarter', '8': 'eighth', '16': '16th', '32': '32nd', '64': '64th' };
+const TYPE_NAME: Record<string, string> = { lg: 'long', dw: 'breve', w: 'whole', h: 'half', q: 'quarter', '8': 'eighth', '16': '16th', '32': '32nd', '64': '64th' };
 
 /** The notes under a tuplet number: how many it stands for (3 in the time of 2, ...). */
 const TUPLET_NORMAL: Record<number, number> = { 2: 3, 3: 2, 4: 3, 5: 4, 6: 4, 7: 4, 9: 8 };
@@ -201,7 +215,7 @@ interface Clef {
 }
 interface Measure {
   /** Per staff of the system, the items in time order and the clef at the start. */
-  staves: { items: Item[]; clef: Clef | null; voices2: boolean }[];
+  staves: Bar[];
   key: number | null;
   time: { beats: number; beatType: number; symbol?: 'common' | 'cut' } | null;
   barline?: 'light-heavy' | 'light-light';
@@ -214,7 +228,21 @@ interface Measure {
   /** Segno and coda signs at the bar's start; D.C., D.S., Fine and To Coda at its end. */
   signs: ('segno' | 'coda')[];
   jumps: string[];
+  /** A rehearsal mark (a boxed or circled letter or number) over the bar. */
+  rehearsal?: string;
+  /** A multi-bar rest: this bar stands for so many empty bars. */
+  multi?: number;
 }
+
+/** One staff's part of a bar: its items in time order, the clef at its start, and words with no item to go on. */
+interface Bar {
+  items: Item[];
+  clef: Clef | null;
+  voices2: boolean;
+  dirs: Dir[];
+}
+
+const emptyBar = (): Bar => ({ items: [], clef: null, voices2: false, dirs: [] });
 
 /** What was seen but not read, counted over the whole score for the warnings. */
 interface Unread {
@@ -222,6 +250,12 @@ interface Unread {
   graces: number;
   hairpins: number;
   endings: number;
+}
+
+interface System {
+  staves: Staff[];
+  page: number;
+  measures: Measure[];
 }
 
 export interface Recognised {
@@ -238,7 +272,7 @@ interface Placed<T> {
 
 export function recognise(pages: PdfPage[]): Recognised {
   const warnings: string[] = [];
-  const systems: { staves: Staff[]; page: number; measures: Measure[] }[] = [];
+  const systems: System[] = [];
   let musicGlyphs = 0;
   let noteCount = 0;
   const texts: { page: number; words: Word[] }[] = [];
@@ -287,11 +321,10 @@ export function recognise(pages: PdfPage[]): Recognised {
   const found = { pages: pages.length, staves: staveCount, notes: noteCount, musicGlyphs };
   if (!systems.length) return { musicXml: '', warnings, found };
 
-  // Parts: every system should have the same staves; a brace joins two into one part (piano).
-  const shape = systems[0].staves.length;
-  const usable = systems.filter((s) => s.staves.length === shape);
-  if (usable.length < systems.length) warnings.push(`${systems.length - usable.length} systems with a different number of staves were left out (hidden empty staves are not read yet).`);
-  const first = usable[0];
+  // Parts: the system with the most staves has them all (others may leave out empty ones); a brace
+  // joins two into one part (piano).
+  const shape = Math.max(...systems.map((s) => s.staves.length));
+  const first = systems.find((s) => s.staves.length === shape) as System;
   const firstPage = pages[first.page];
   const braceGlyphs = firstPage.glyphs.filter((g) => symbolOf(g)?.k === 'brace');
   const groups: number[][] = [];
@@ -308,7 +341,8 @@ export function recognise(pages: PdfPage[]): Recognised {
     } else groups.push([i]);
   }
   const names = partNames(first.staves, groups, texts[first.page].words);
-  const title = titleOf(texts[0]?.words ?? [], first.staves[0]);
+  const title = titleOf(texts[0]?.words ?? [], systems[0].staves[0]);
+  const usable = fillStaves(systems, first, texts, warnings);
 
   pairHairpins(usable);
   return { musicXml: toXml(usable, groups, names, title, warnings), warnings, found };
@@ -322,6 +356,14 @@ interface Word {
   x1: number;
   y: number;
   size: number;
+  /** The font's style, from its name (FreeSerifBold, C059-Italic). */
+  style: TextStyle;
+}
+
+type TextStyle = 'bold' | 'italic' | 'plain';
+
+function styleOf(font: string): TextStyle {
+  return /bold|black|heavy|semibold|demi/i.test(font) ? 'bold' : /italic|oblique/i.test(font) ? 'italic' : 'plain';
 }
 
 /** Text glyphs into words: same baseline, small gaps. */
@@ -344,7 +386,7 @@ function groupWords(glyphs: PdfGlyph[]): Word[] {
         cur.x1 = g.x + g.width;
       } else if (g.unicode !== ' ') {
         if (cur) words.push(cur);
-        cur = { text: g.unicode, x: g.x, x1: g.x + g.width, y: g.y, size: g.size };
+        cur = { text: g.unicode, x: g.x, x1: g.x + g.width, y: g.y, size: g.size, style: styleOf(g.font) };
       } else if (cur) {
         words.push(cur);
         cur = null;
@@ -357,8 +399,15 @@ function groupWords(glyphs: PdfGlyph[]): Word[] {
 
 /** Words on one baseline joined into phrases (a title, an instrument name). */
 function phrases(words: Word[]): Word[] {
+  // By baseline (a hair's difference is the same line), then left to right.
+  const lines: Word[][] = [];
+  for (const w of [...words].sort((a, b) => a.y - b.y)) {
+    const line = lines[lines.length - 1];
+    if (line && Math.abs(line[0].y - w.y) < 1) line.push(w);
+    else lines.push([w]);
+  }
   const out: Word[] = [];
-  for (const w of [...words].sort((a, b) => a.y - b.y || a.x - b.x)) {
+  for (const w of lines.flatMap((l) => l.sort((a, b) => a.x - b.x))) {
     const last = out[out.length - 1];
     if (last && Math.abs(last.y - w.y) < 1 && Math.abs(last.size - w.size) < 0.5 && w.x - last.x1 < w.size * 0.8) {
       last.text += ' ' + w.text;
@@ -386,6 +435,72 @@ function partNames(staves: Staff[], groups: number[][], words: Word[]): string[]
     near.sort((a, b) => Math.abs(a.y - mid) - Math.abs(b.y - mid));
     return near[0]?.text ?? '';
   });
+}
+
+/** The name at the left of each staff of a system, or ''. */
+function staffLabels(staves: Staff[], words: Word[]): string[] {
+  const left = phrases(words.filter((w) => w.x1 < staves[0].x0 + 1 && !/^\d+$/.test(w.text)));
+  return staves.map((st) => {
+    const mid = (top(st) + bottom(st)) / 2;
+    const near = left.filter((w) => w.y > top(st) - st.sp * 2 && w.y < bottom(st) + st.sp * 2).sort((a, b) => Math.abs(a.y - mid) - Math.abs(b.y - mid));
+    return near[0]?.text ?? '';
+  });
+}
+
+/** Whether a short name stands for a full one: its letters in order, from the first (Vc. for Violoncello, Vln. II for Violin II). */
+function abbreviates(short: string, name: string): boolean {
+  const a = short.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const b = name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  if (!a || a[0] !== b[0]) return false;
+  let j = 0;
+  for (const ch of b) if (ch === a[j]) j++;
+  return j === a.length;
+}
+
+const sameClef = (a: Clef, b: Clef) => a.sign === b.sign && a.line === b.line && a.octave === b.octave;
+
+/**
+ * Systems that leave out empty staves (as MuseScore, Dorico and LilyPond can): each staff drawn is
+ * matched to one of the full system's, in order, by the name at its left (later systems show short
+ * names) and by its clef; the staves left out get empty bars.
+ */
+function fillStaves(systems: System[], full: System, texts: { words: Word[] }[], warnings: string[]): System[] {
+  const n = full.staves.length;
+  const fullNames = staffLabels(full.staves, texts[full.page].words);
+  // Each staff's clef so far, to match the next system's clefs against.
+  const clefNow: (Clef | null)[] = full.measures[0]?.staves.map((b) => b.clef) ?? [];
+  let unsure = 0;
+  const out = systems.map((sys) => {
+    let map = sys.staves.map((_, i) => i);
+    if (sys.staves.length < n) {
+      const labels = staffLabels(sys.staves, texts[sys.page].words);
+      const clefs = sys.staves.map((_, i) => sys.measures.find((m) => m.staves[i].clef)?.staves[i].clef ?? null);
+      const fit = (i: number, j: number) => {
+        let v = 0;
+        if (labels[i] && fullNames[j]) v += labels[i] === fullNames[j] ? 12 : abbreviates(labels[i], fullNames[j]) ? 10 : -6;
+        const a = clefs[i];
+        const b = clefNow[j];
+        if (a && b) v += sameClef(a, b) ? 3 : -3;
+        return v;
+      };
+      // The best order-keeping match: best[i][j] for the first i staves drawn among the first j.
+      const k = sys.staves.length;
+      const best = Array.from({ length: k + 1 }, (_, i) => Array.from({ length: n + 1 }, (_, j) => (i === 0 ? 0 : i > j ? -Infinity : 0)));
+      for (let i = 1; i <= k; i++) for (let j = i; j <= n; j++) best[i][j] = Math.max(j > i ? best[i][j - 1] : -Infinity, best[i - 1][j - 1] + fit(i - 1, j - 1));
+      map = [];
+      for (let i = k, j = n; i > 0; j--) {
+        if (j > i && best[i][j] === best[i][j - 1]) continue;
+        map[i - 1] = j - 1;
+        i--;
+      }
+      if (map.some((j, i) => fit(i, j) < 0)) unsure++;
+    }
+    const measures = sys.measures.map((m) => ({ ...m, staves: Array.from({ length: n }, (_, j) => (map.includes(j) ? m.staves[map.indexOf(j)] : emptyBar())) }));
+    for (const m of measures) m.staves.forEach((b, j) => (clefNow[j] = b.clef ?? clefNow[j]));
+    return { ...sys, measures };
+  });
+  if (unsure) warnings.push(`${unsure} systems leave out empty staves, and the staves they show could not all be matched to parts by name or clef; check which part each belongs to.`);
+  return out;
 }
 
 // --- One system ------------------------------------------------------------------------------------
@@ -432,21 +547,29 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   // Noteheads, by staff. Small ones (grace and cue notes) are set aside.
   const heads: Head[] = [];
   const smallHeads: Head[] = [];
+  // Noteheads of metronome marks (♩ = 108): off the staff with no ledger line.
+  const tempoHeads: Placed<Sym & { k: 'head' }>[] = [];
   let normalSize = 0;
   for (const p of mine) if (p.s.k === 'head') normalSize = Math.max(normalSize, p.g.size);
   for (const p of mine) {
     if (p.s.k !== 'head') continue;
     const si = staffAt(staves, p.g.y);
-    if (si < 0) continue;
+    if (si < 0) {
+      tempoHeads.push(p as Placed<Sym & { k: 'head' }>);
+      continue;
+    }
     const st = staves[si];
     const small = p.g.size < normalSize * 0.8;
     const pos = Math.round((bottom(st) - p.g.y) / (st.sp / 2));
     const w = p.g.width || st.sp * 1.18;
-    // Off the staff a note stands on ledger lines; a notehead with none is a tempo mark's (♩ = 108).
+    // Off the staff a note stands on ledger lines, out to its own; a notehead without is a tempo mark's (♩ = 108).
     if (pos >= 10 || pos <= -2) {
-      const ledgerY = pos >= 10 ? top(st) - st.sp : bottom(st) + st.sp;
+      const ledgerY = bottom(st) - ((pos % 2 ? pos - Math.sign(pos) : pos) * st.sp) / 2;
       const ledger = ledgers.some((l) => Math.abs(l.y - ledgerY) < st.sp * 0.3 && l.x0 < p.g.x + w && l.x1 > p.g.x);
-      if (!ledger) continue;
+      if (!ledger) {
+        tempoHeads.push(p as Placed<Sym & { k: 'head' }>);
+        continue;
+      }
     }
     (small ? smallHeads : heads).push({ x: p.g.x, y: p.g.y, w, type: p.s.type, pos, small, staff: st });
   }
@@ -639,7 +762,8 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   // 1st and 2nd endings: a bracket over a staff, hooked down at its left (and at its right when
   // closed), its number under the start ("1.", "2.", "1, 2."). One with no number at the start of a
   // system carries on the ending of the system before.
-  const voltaWords = new Set<Word>();
+  // Words read as something (volta and tuplet numbers, rehearsal marks, lyrics, chord symbols), so not as text.
+  const used = new Set<Word>();
   const brackets: { x0: number; x1: number; numbers: string; closed: boolean }[] = [];
   const hooks = page.lines.filter(vertical);
   const hookAt = (x: number, y: number) => hooks.some((h) => Math.abs(h.x1 - x) < sp * 0.4 && Math.abs(Math.min(h.y1, h.y2) - y) < sp * 0.4 && Math.max(h.y1, h.y2) - y > sp * 0.5 && Math.max(h.y1, h.y2) - y < sp * 4);
@@ -654,12 +778,12 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     // Over a staff, clear of it (and below the staff above, if any).
     const si = staves.findIndex((st) => top(st) > by);
     if (si < 0 || top(staves[si]) - by < sp * 1.2 || top(staves[si]) - by > sp * 10 || (si > 0 && by < bottom(staves[si - 1]) + sp)) continue;
-    const near = words.filter((w) => !voltaWords.has(w) && w.x >= bx0 - sp * 0.5 && w.x < bx0 + sp * 6 && w.y > by && w.y < by + sp * 3.5).sort((a, b) => a.x - b.x);
+    const near = words.filter((w) => !used.has(w) && w.x >= bx0 - sp * 0.5 && w.x < bx0 + sp * 6 && w.y > by && w.y < by + sp * 3.5).sort((a, b) => a.x - b.x);
     const label = near.length && near[0].x < bx0 + sp * 3 ? near.map((w) => w.text).join(' ') : '';
     const numbers = /^\d+[.,]?(\s*[,\u2013-]\s*\d+[.,]?|\s+\d+[.,]?)*$/.test(label) ? (label.match(/\d+/g) ?? []).join(', ') : '';
     const left = hookAt(bx0, by);
     if (numbers && left && near[0].x + (near[0].x1 - near[0].x) / 2 < bx0 + (bx1 - bx0) * 0.4) {
-      near.forEach((w) => voltaWords.add(w));
+      near.forEach((w) => used.add(w));
       brackets.push({ x0: bx0, x1: bx1, numbers, closed: hookAt(bx1, by) });
     } else if (!numbers && !left && bx0 < firstItem && near.length === 0) {
       brackets.push({ x0: bx0, x1: bx1, numbers: '', closed: hookAt(bx1, by) });
@@ -734,12 +858,31 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     }
   }
 
+  // Rehearsal marks: a short label (A, B, AA, 12, 3a) in a box or circle over the system, or a
+  // letter on its own in bold (LilyPond's default).
+  const marks: { x: number; text: string }[] = [];
+  const frames = page.shapes.filter((f) => !f.filled && f.w > sp && f.h > sp && f.h < sp * 6 && overSys(f.x, f.y + f.h));
+  for (const w of words) {
+    if (used.has(w) || !/^([A-Z]{1,2}|[A-Z]?\d{1,3}[a-z]?)$/.test(w.text) || !overSys(w.x, w.y) || w.y > top(staves[0])) continue;
+    const capTop = w.y - w.size * 0.65;
+    const boxed =
+      frames.some((f) => f.x <= w.x + 0.5 && f.x + f.w >= w.x1 - 0.5 && f.y <= capTop + 0.5 && f.y + f.h >= w.y - 0.5 && f.w < w.x1 - w.x + w.size * 2 && f.h < w.size * 2.5) ||
+      // A box drawn as four lines.
+      (flat.some((l) => Math.min(l.x1, l.x2) <= w.x && Math.max(l.x1, l.x2) >= w.x1 && l.y1 < capTop && l.y1 > capTop - w.size * 0.8) &&
+        flat.some((l) => Math.min(l.x1, l.x2) <= w.x && Math.max(l.x1, l.x2) >= w.x1 && l.y1 > w.y - 0.5 && l.y1 < w.y + w.size * 0.8) &&
+        hooks.some((l) => Math.abs(l.x1 - w.x) < w.size && l.x1 < w.x && Math.min(l.y1, l.y2) < capTop && Math.max(l.y1, l.y2) > w.y));
+    const alone = w.style === 'bold' && /^[A-Z]{1,2}$/.test(w.text) && !words.some((o) => o !== w && Math.abs(o.y - w.y) < 1 && o.x < w.x1 + w.size * 0.8 && o.x1 > w.x - w.size * 0.8);
+    if (!boxed && !alone) continue;
+    used.add(w);
+    marks.push({ x: (w.x + w.x1) / 2, text: w.text });
+  }
+
   // Tuplet numbers: over or under a group of notes.
   const tupletNums: { x: number; y: number; n: number }[] = [];
   for (const p of mine) if (p.s.k === 'tuplet') tupletNums.push({ x: p.g.x + p.g.width / 2, y: p.g.y, n: p.s.n });
   const hLines = page.lines.filter((l) => horizontal(l) && inSys(l.x1, l.y1));
   for (const w of words) {
-    if (!/^[2-9]$/.test(w.text) || !inSys(w.x, w.y) || voltaWords.has(w)) continue;
+    if (!/^[2-9]$/.test(w.text) || !inSys(w.x, w.y) || used.has(w)) continue;
     const cx = (w.x + w.x1) / 2;
     // Not a bar number (over the start of the system) or a fingering: a tuplet number sits in a
     // bracket or over a beam.
@@ -748,11 +891,14 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     if (words.some((o) => /[A-Za-z]/.test(o.text) && o.x1 <= w.x + 1 && o.x1 > w.x - sp * 1.5 && Math.abs(o.y - w.y) < sp * 1.5)) continue;
     const bracket = hLines.some((l) => Math.abs(l.y1 - (w.y - w.size * 0.35)) < sp * 1.2 && Math.min(l.x1, l.x2) < cx + sp * 4 && Math.max(l.x1, l.x2) > cx - sp * 4 && Math.abs(l.x2 - l.x1) < sp * 12);
     const beam = beams.some((b) => b.x < cx && b.x + b.w > cx && Math.abs(b.y + b.h / 2 - w.y) < sp * 3);
-    if (bracket || beam) tupletNums.push({ x: cx, y: w.y, n: Number(w.text) });
+    if (bracket || beam) {
+      used.add(w);
+      tupletNums.push({ x: cx, y: w.y, n: Number(w.text) });
+    }
   }
 
   // Everything else by staff and bar.
-  const measures: Measure[] = barXs.map(() => ({ staves: staves.map(() => ({ items: [] as Item[], clef: null as Clef | null, voices2: false })), key: null, time: null, signs: [], jumps: [] }));
+  const measures: Measure[] = barXs.map(() => ({ staves: staves.map(emptyBar), key: null, time: null, signs: [], jumps: [] }));
   const barOf = (x: number) => {
     const i = barXs.findIndex((b) => x < b.x);
     return i < 0 ? barXs.length - 1 : i;
@@ -763,6 +909,29 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     if (b.repeatAfter) measures[i].repeatAfter = true;
   });
   if (leadingRepeat) measures[0].repeatStart = true;
+
+  // Multi-bar rests: a bar with no notes, a number over the staff (in the music font) and a thick bar
+  // along the middle line, or old-style rests (LilyPond's, for fewer than ten bars).
+  const mmDigits = new Set<PdfGlyph>();
+  measures.forEach((m, i) => {
+    const bx0 = i ? barXs[i - 1].x : x0;
+    const bx1 = barXs[i].x;
+    if (chords.some((c) => c.x > bx0 && c.x < bx1)) return;
+    for (const st of staves) {
+      const mid = (top(st) + bottom(st)) / 2;
+      const digits = mine.filter((p) => p.s.k === 'digit' && p.g.x > bx0 && p.g.x < bx1 && p.g.y < top(st) + st.sp * 0.3 && p.g.y > top(st) - st.sp * 5).sort((a, b) => a.g.x - b.g.x);
+      const n = Number(digits.map((d) => (d.s.k === 'digit' ? d.s.n : '')).join(''));
+      if (!digits.length || !(n >= 2)) continue;
+      const along = (y: number, xa: number, xb: number) => Math.abs(y - mid) < st.sp * 0.6 && xa > bx0 && xb < bx1 + 1 && xb - xa > st.sp * 2;
+      const hbar =
+        page.lines.some((l) => horizontal(l) && l.width > st.sp * 0.4 && along((l.y1 + l.y2) / 2, Math.min(l.x1, l.x2), Math.max(l.x1, l.x2))) ||
+        shapes.some((s) => s.filled && !s.curved && s.h > st.sp * 0.4 && s.h < st.sp * 1.5 && along(s.y + s.h / 2, s.x, s.x + s.w));
+      const oldStyle = rests.some((r) => r.staff === st && r.x > bx0 && r.x < bx1 && (r.base.base === 'dw' || r.base.base === 'lg'));
+      if (!hbar && !oldStyle) continue;
+      digits.forEach((d) => mmDigits.add(d.g));
+      m.multi ??= n;
+    }
+  });
 
   // Clefs (at the start of each staff or mid-bar), key and time signatures.
   const firstNoteX = (si: number) => Math.min(x1, ...chords.filter((c) => c.heads[0].staff === staves[si]).map((c) => c.x), ...rests.filter((r) => r.staff === staves[si]).map((r) => r.x));
@@ -816,7 +985,7 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   for (let si = 0; si < staves.length; si++) {
     const st = staves[si];
     const mid = (top(st) + bottom(st)) / 2;
-    const digits = mine.filter((p) => p.s.k === 'digit' && Math.abs(p.g.y - mid) < st.sp * 3 && staffAt(staves, p.g.y) === si && p.g.size >= normalSize * 0.8);
+    const digits = mine.filter((p) => p.s.k === 'digit' && !mmDigits.has(p.g) && Math.abs(p.g.y - mid) < st.sp * 3 && staffAt(staves, p.g.y) === si && p.g.size >= normalSize * 0.8);
     const symbols = mine.filter((p) => p.s.k === 'timesym' && staffAt(staves, p.g.y) === si);
     for (const t of symbols) {
       if (t.s.k !== 'timesym') continue;
@@ -836,8 +1005,11 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       else groups.push([d]);
     }
     for (const g of groups) {
-      const upper = g.filter((d) => d.g.y < mid).sort((a, b) => a.g.x - b.g.x);
-      const lower = g.filter((d) => d.g.y >= mid).sort((a, b) => a.g.x - b.g.x);
+      // Two rows (LilyPond sets the upper one on the middle line, SMuFL fonts centre each on its half).
+      const ys = g.map((d) => d.g.y);
+      const split = Math.max(...ys) - Math.min(...ys) > st.sp ? (Math.max(...ys) + Math.min(...ys)) / 2 : mid;
+      const upper = g.filter((d) => d.g.y < split).sort((a, b) => a.g.x - b.g.x);
+      const lower = g.filter((d) => d.g.y >= split).sort((a, b) => a.g.x - b.g.x);
       if (!upper.length || !lower.length) continue;
       const num = (ds: Placed<Sym>[]) => Number(ds.map((d) => (d.s.k === 'digit' ? d.s.n : '')).join(''));
       const m = barOf(g[0].g.x);
@@ -893,9 +1065,11 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       if (r) r.push(w);
       else rows.push([w]);
     }
-    const lyricRows = rows.filter((r) => r.filter((w) => w.text !== '-' && nearestChord((w.x + w.x1) / 2, si, st.sp * 2.5)).length >= 2 && !r.every((w) => DYN.test(w.text)));
+    // Not a row of dynamics or of expression text (italic).
+    const lyricRows = rows.filter((r) => r.filter((w) => w.text !== '-' && nearestChord((w.x + w.x1) / 2, si, st.sp * 2.5)).length >= 2 && !r.every((w) => DYN.test(w.text) || w.style === 'italic'));
     lyricRows.slice(0, 5).forEach((row, verse) => {
       for (const w of row) {
+        used.add(w);
         if (/^[-–—_]+$/.test(w.text)) continue;
         const c = nearestChord((w.x + w.x1) / 2, si, st.sp * 2.5);
         if (!c) continue;
@@ -903,10 +1077,13 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       }
     });
     const prevBottom = si > 0 ? bottom(staves[si - 1]) : top(st) - st.sp * 12;
-    const above = words.filter((w) => w.y < top(st) - st.sp * 0.5 && w.y > prevBottom + st.sp && /^[A-G][#b♯♭]?(m|maj|min|dim|aug|sus|add|°|ø|\+)?[0-9]*(\(?[#b♯♭]?[0-9]+\)?)*(\/[A-G][#b♯♭]?)?$/.test(w.text));
+    const above = words.filter((w) => !used.has(w) && w.y < top(st) - st.sp * 0.5 && w.y > prevBottom + st.sp && /^[A-G][#b♯♭]?(m|maj|min|dim|aug|sus|add|°|ø|\+)?[0-9]*(\(?[#b♯♭]?[0-9]+\)?)*(\/[A-G][#b♯♭]?)?$/.test(w.text));
     for (const w of above) {
       const c = nearestChord(w.x + st.sp * 0.6, si, st.sp * 2.5);
-      if (c && !c.chordSymbol) c.chordSymbol = w.text.replace('♯', '#').replace('♭', 'b');
+      if (c && !c.chordSymbol) {
+        c.chordSymbol = w.text.replace('♯', '#').replace('♭', 'b');
+        used.add(w);
+      }
     }
   }
 
@@ -923,6 +1100,7 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   // Segno and coda signs (over the barline where they start, or the bar's start); D.C., D.S., Fine and To Coda.
   const JUMP = /^(D\.\s?[CS]\.(\s?al\s(Fine|Coda))?|Da Capo(\sal\s(Fine|Coda))?|Dal Segno(\sal\s(Fine|Coda))?|Fine|To Coda)$/;
   const jumpPhrases = phrases(words.filter((w) => overSys(w.x, w.y))).filter((w) => JUMP.test(w.text));
+  for (const w of words) if (jumpPhrases.some((j) => Math.abs(j.y - w.y) < 1 && w.x >= j.x - 0.1 && w.x1 <= j.x1 + 0.1)) used.add(w);
   for (const p of syms) {
     if (p.s.k !== 'mark' || !overSys(p.g.x, p.g.y)) continue;
     if (jumpPhrases.some((w) => /Coda$/.test(w.text) && Math.abs(w.y - p.g.y) < sp * 2 && p.g.x > w.x1 - sp && p.g.x < w.x1 + sp * 3)) continue; // To Coda ⊕
@@ -932,6 +1110,14 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   for (const w of jumpPhrases) {
     const m = measures[barOf(w.x + sp)];
     if (!m.jumps.includes(w.text)) m.jumps.push(w.text);
+  }
+
+  // Rehearsal marks onto the bar they start (one centred over a barline starts the bar after it).
+  for (const mk of marks) measures[barOf(mk.x + sp * 0.5)].rehearsal ??= mk.text;
+
+  // Tempo and expression text: the words left over, over or under a staff.
+  for (const d of readDirections(staves, words.filter((w) => !used.has(w) && !DYN.test(w.text)), metronomeNotes(mine, tempoHeads, sp), page, { x0, x1, yTop, yBot, firstOnPage: reach.top === -Infinity, lastOnPage: reach.bottom === Infinity })) {
+    measures[barOf(d.x + sp)].staves[d.staff].dirs.push(d);
   }
 
   // Hairpins: two lines opening from a point (crescendo) or closing to one (diminuendo). A piece at
@@ -981,7 +1167,8 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   }
   for (const r of rests) {
     const si = staves.indexOf(r.staff);
-    measures[barOf(r.x)].staves[si].items.push({ kind: 'rest', ...r });
+    // The old-style rests of a multi-bar rest are not bars of their own.
+    if (!measures[barOf(r.x)].multi) measures[barOf(r.x)].staves[si].items.push({ kind: 'rest', ...r });
   }
   for (const m of measures)
     for (const st of m.staves) {
@@ -989,6 +1176,13 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       // Two voices: notes at one moment with stems both ways.
       const cs = st.items.filter((i) => i.kind === 'chord') as (Item & { kind: 'chord' })[];
       st.voices2 = cs.some((a) => a.stem && cs.some((b) => b !== a && b.stem && b.up !== a.up && Math.abs(b.x - a.x) < sp * 0.9));
+      // Words go on the note or rest they stand over (left-aligned with it), else the bar's first.
+      st.dirs = st.dirs.filter((d) => {
+        const at = [...st.items].reverse().find((i) => i.x <= d.x + sp * 1.5) ?? st.items[0];
+        if (!at) return true;
+        (at.dirs ??= []).push(d);
+        return false;
+      });
     }
 
   // Tuplets: the number's group (by beam, else the nearest notes under it).
@@ -1029,6 +1223,89 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     group.forEach((g, i) => (g.tuplet = { actual: t.n, normal, start: i === 0, stop: i === group.length - 1 }));
   }
   return measures;
+}
+
+// --- Tempo and expression text ---------------------------------------------------------------------
+
+const MET_SIGNS: Record<MetUnit, string> = { breve: '𝅜', whole: '𝅝', half: '𝅗𝅥', quarter: '♩', eighth: '♪', '16th': '𝅘𝅥𝅯' };
+const MET_UNITS = new Map(Object.entries(MET_SIGNS).map(([unit, sign]) => [sign, unit as MetUnit]));
+const SIGN = `(?:${Object.values(MET_SIGNS).join('|')})`;
+/** Words, then a metronome mark (perhaps in brackets): "Allegro (♩ = 120)", "♩. = 60". */
+const METRONOME = new RegExp(`^(.*?)\\s*\\(?\\s*(${SIGN})\\s*(\\.?)\\s*=\\s*(\\d{2,3})\\s*\\)?$`, 'u');
+
+interface MetNote {
+  g: PdfGlyph;
+  unit: MetUnit;
+  dot: boolean;
+}
+
+/**
+ * The notes of metronome marks: noteheads off the staff with no ledger line (LilyPond's, with a flag
+ * and a dot perhaps), and SMuFL's metronome notes (MuseScore's tempo text).
+ */
+function metronomeNotes(mine: Placed<Sym>[], tempoHeads: Placed<Sym & { k: 'head' }>[], sp: number): MetNote[] {
+  const out: MetNote[] = [];
+  for (const p of tempoHeads) {
+    let unit: MetUnit = p.s.type === 'dw' ? 'breve' : p.s.type === 'w' ? 'whole' : p.s.type === 'h' ? 'half' : 'quarter';
+    const flag = mine.find((f) => f.s.k === 'flag' && f.g.x > p.g.x - 1 && f.g.x < p.g.x + p.g.width + sp && Math.abs(f.g.y - p.g.y) < sp * 4);
+    if (unit === 'quarter' && flag?.s.k === 'flag') unit = flag.s.beams > 1 ? '16th' : 'eighth';
+    const dot = mine.some((d) => d.s.k === 'dot' && d.g.x > p.g.x + p.g.width * 0.8 && d.g.x < p.g.x + p.g.width + sp * 1.5 && Math.abs(d.g.y - p.g.y) < sp * 0.6);
+    out.push({ g: p.g, unit, dot });
+  }
+  for (const p of mine) {
+    if (p.s.k !== 'metnote') continue;
+    const dot = mine.some((d) => d.s.k === 'metdot' && d.g.x > p.g.x && d.g.x < p.g.x + p.g.width + p.g.size * 0.5 && Math.abs(d.g.y - p.g.y) < p.g.size * 0.3);
+    out.push({ g: p.g, unit: p.s.base, dot });
+  }
+  return out;
+}
+
+/**
+ * Words over and under the staves of a system that nothing else has read: tempo text (bold, or with a
+ * metronome mark), which goes on the top staff, and expression or other text, which goes on the
+ * nearest staff. Leaves out the headings over the first system of a page, the footer under the last,
+ * and numbers (bar numbers, fingering).
+ */
+function readDirections(
+  staves: Staff[],
+  words: Word[],
+  notes: MetNote[],
+  page: PdfPage,
+  area: { x0: number; x1: number; yTop: number; yBot: number; firstOnPage: boolean; lastOnPage: boolean },
+): (Dir & { staff: number })[] {
+  const sp = staves[0].sp;
+  const loose = words.filter((w) => w.x >= area.x0 - sp && w.x1 <= area.x1 + sp * 4 && w.y >= area.yTop && w.y <= area.yBot);
+  // A metronome mark's note becomes a word of its own (♩), on the baseline of the "= 120" after it.
+  for (const n of notes) {
+    const after = loose.find((w) => /^[=\d]/.test(w.text) && Math.abs(w.y - n.g.y) < w.size * 0.6 && w.x > n.g.x && w.x - (n.g.x + n.g.width) < w.size * 1.5);
+    if (after) loose.push({ text: MET_SIGNS[n.unit] + (n.dot ? '.' : ''), x: n.g.x, x1: n.g.x + n.g.width, y: after.y, size: after.size, style: 'plain' });
+  }
+  const signs = new RegExp(`${SIGN}\\.?`, 'gu');
+  const centred = (p: Word) => Math.abs((p.x + p.x1) / 2 - page.width / 2) < sp * 3;
+  const out: (Dir & { staff: number })[] = [];
+  for (const p of phrases(loose)) {
+    const mm = METRONOME.exec(p.text);
+    // The composer (set right), the title and subtitle (centred, in big type) and the lyricist (set left, high up).
+    const high = top(staves[0]) - p.y;
+    if (!mm && area.firstOnPage && high > sp && (p.x1 > area.x1 - sp * 1.5 || (centred(p) && p.size > sp * 2.6) || (high > sp * 7 && p.x < area.x0 + sp))) continue;
+    if (!mm && area.lastOnPage && p.y > bottom(staves[staves.length - 1]) + sp * 4 && centred(p)) continue;
+    const metronome = mm ? { unit: MET_UNITS.get(mm[2]) as MetUnit, dot: !!mm[3], perMinute: Number(mm[4]) } : undefined;
+    const text = (mm ? mm[1] : p.text.replace(signs, '')).replace(/\s+/g, ' ').trim();
+    if (!metronome && !/\p{L}{2}/u.test(text)) continue;
+    let staff = 0;
+    if (!metronome && p.style !== 'bold') {
+      let best = Infinity;
+      staves.forEach((st, i) => {
+        const d = p.y < top(st) ? top(st) - p.y : Math.max(0, p.y - p.size * 0.7 - bottom(st));
+        if (d < best) {
+          best = d;
+          staff = i;
+        }
+      });
+    }
+    out.push({ x: p.x, text, style: p.style, metronome, below: p.y > bottom(staves[staff]), staff });
+  }
+  return out;
 }
 
 /**
@@ -1105,8 +1382,17 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
   out += '<part-list>';
   groups.forEach((g, i) => (out += `<score-part id="P${i + 1}"><part-name>${esc(names[i] || (g.length > 1 ? 'Piano' : `Staff ${i + 1}`))}</part-name></score-part>`));
   out += '</part-list>';
-  // The whole score's bars, system after system.
-  const all = systems.flatMap((s) => s.measures);
+  // The whole score's bars, system after system; a multi-bar rest becomes so many empty bars (the
+  // first keeps what starts the bar, the last what ends it).
+  const all = systems.flatMap((s) =>
+    s.measures.flatMap((m) => {
+      if (!m.multi) return [m];
+      const blank = (): Measure => ({ staves: m.staves.map(emptyBar), key: null, time: null, signs: [], jumps: [] });
+      const first: Measure = { ...m, barline: undefined, repeatEnd: false, repeatAfter: false, jumps: [], multi: undefined };
+      const last: Measure = { ...blank(), barline: m.barline, repeatEnd: m.repeatEnd, repeatAfter: m.repeatAfter, jumps: m.jumps };
+      return [first, ...Array.from({ length: m.multi - 2 }, blank), last];
+    }),
+  );
   // Endings: a bracket carried on to the next system continues; one that is not ends at its last bar.
   const endings = all.map((m) => (m.ending ? { ...m.ending } : undefined));
   endings.forEach((e, i) => {
@@ -1158,6 +1444,7 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
       const endingNo = ending ? ` number="${ending.numbers}"` : '';
       if (repeatStart || ending?.first) out += `<barline location="left">${repeatStart ? '<bar-style>heavy-light</bar-style>' : ''}${ending?.first ? `<ending${endingNo} type="start">${ending.numbers.replace(/(\d+)$/, '$1.')}</ending>` : ''}${repeatStart ? '<repeat direction="forward"/>' : ''}</barline>`;
       if (pi === 0) for (const sign of m.signs) out += `<direction placement="above"><direction-type><${sign}/></direction-type><sound ${sign}="${sign}"/></direction>`;
+      if (pi === 0 && m.rehearsal) out += `<direction placement="above"><direction-type><rehearsal>${esc(m.rehearsal)}</rehearsal></direction-type></direction>`;
       const capacity = Math.round((time.beats * 4 * div) / time.beatType);
       g.forEach((si, k) => {
         const st = m.staves[si];
@@ -1172,7 +1459,15 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
           let used = 0;
           inferTriplets(items, capacity);
           const whole = items.length === 1 && items[0].kind === 'rest' && (items[0].base.base === 'w' || items[0].base.base === 'dw') && !items[0].dots;
+          const staffTag = g.length > 1 ? `<staff>${k + 1}</staff>` : '';
+          if (vi === 0) for (const d of st.dirs) out += directionXml(d, staffTag);
+          if (!st.items.length) {
+            // Nothing drawn (a hidden staff, or a multi-bar rest): a bar's rest.
+            if (vi === 0) out += `<note><rest measure="yes"/><duration>${capacity}</duration><voice>${voice}</voice>${staffTag}</note>`;
+            return;
+          }
           for (const it of items) {
+            for (const d of it.dirs ?? []) out += directionXml(d, staffTag);
             let dur = whole ? capacity : ticksOf(it);
             if (used + dur > capacity) dur = capacity - used;
             if (dur <= 0) {
@@ -1202,6 +1497,22 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
   });
   if (fitted) warnings.push(`${fitted} bars did not add up to their time signature and were filled with rests or cut short; check them against the PDF.`);
   return out + '</score-partwise>';
+}
+
+/** How many quarter notes a metronome mark's beat is. */
+const MET_QUARTERS: Record<MetUnit, number> = { breve: 8, whole: 4, half: 2, quarter: 1, eighth: 0.5, '16th': 0.25 };
+
+/** Words over or under a staff, with their style; a metronome mark with its tempo for playback. */
+function directionXml(d: Dir, staffTag: string): string {
+  const style = d.style === 'bold' ? ' font-weight="bold"' : d.style === 'italic' ? ' font-style="italic"' : '';
+  let types = d.text ? `<direction-type><words${style}>${esc(d.text)}</words></direction-type>` : '';
+  let sound = '';
+  if (d.metronome) {
+    const { unit, dot, perMinute } = d.metronome;
+    types += `<direction-type><metronome><beat-unit>${unit}</beat-unit>${dot ? '<beat-unit-dot/>' : ''}<per-minute>${perMinute}</per-minute></metronome></direction-type>`;
+    sound = `<sound tempo="${Math.round(perMinute * MET_QUARTERS[unit] * (dot ? 1.5 : 1) * 100) / 100}"/>`;
+  }
+  return `<direction placement="${d.below ? 'below' : 'above'}">${types}${staffTag}${sound}</direction>`;
 }
 
 /** The playback meaning of a jump's words. */

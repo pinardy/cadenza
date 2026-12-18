@@ -6,8 +6,8 @@
  */
 import { Modifier, Ornament, Stroke, type RenderContext, type StaveNote } from './vexflow';
 import { eventTicks } from '../model/durations';
-import { octaveAbove, octaveSpanAt, octaveSpans } from '../model/lines';
-import { capacityAt, lane } from '../model/score';
+import { octaveAbove, octaveSpanAt, octaveSpans, type OctaveSpan } from '../model/lines';
+import { barCapacities, capacityAt, lane } from '../model/score';
 import type { NoteEvent, OctaveLine, Part, Score, VoiceNo } from '../model/types';
 import { VOICES } from '../model/voices';
 import { ARTICULATION_GLYPHS, LINE_GLYPHS } from './glyphs';
@@ -150,10 +150,10 @@ export function addArpeggios(score: Score, parts: Part[], m: number, bars: LaneL
 
 // --- Room ------------------------------------------------------------------------------------------
 
-/** Room above (or below) each staff for the octave lines and trill lines on a system. */
-export function addLineRoom(score: Score, parts: Part[], first: number, last: number, room: TextRoom): void {
+/** Room above (or below) each staff for the octave lines and trill lines on a system (`spansOf`: a staff's octave lines). */
+export function addLineRoom(spansOf: (part: Part) => OctaveSpan[], parts: Part[], first: number, last: number, room: TextRoom): void {
   parts.forEach((part, pi) => {
-    const spans = octaveSpans(score, part).filter((s) => s.fromBar <= last && s.toBar >= first);
+    const spans = spansOf(part).filter((s) => s.fromBar <= last && s.toBar >= first);
     if (spans.some((s) => octaveAbove(s.kind))) room.above[pi] += 14;
     if (spans.some((s) => !octaveAbove(s.kind))) room.below[pi] += 16;
     const trills = part.measures.slice(first, last + 1).some((m) => VOICES.some((v) => lane(m, v).some((e) => e.trillStart || e.trillEnd)));
@@ -250,8 +250,9 @@ export class LinePass {
     this.octaves = parts.map((part, pi) => {
       const spans = octaveSpans(score, part);
       const owners = new Map<string, NoteEvent>();
+      const caps = barCapacities(score);
       part.measures.forEach((measure, m) => {
-        const cap = capacityAt(score, m);
+        const cap = caps[m] ?? capacityAt(score, m);
         for (const voice of VOICES) {
           let tick = 0;
           for (const ev of lane(measure, voice)) {

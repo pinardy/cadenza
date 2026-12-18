@@ -25,7 +25,7 @@ import {
   type Seg,
 } from './edit';
 import { diatonic, fromDiatonic, keyAlter, midi, samePitch, spellMidi } from './pitch';
-import { barNumber, capacityAt, clone, eventAtTick, keyAt, lane, locate, measureRest, timeAt, uid } from './score';
+import { barCapacities, barNumber, capacityAt, clone, eventAtTick, keyAt, lane, locate, measureRest, timeAt, uid } from './score';
 import type { Articulation, Clef, Dots, DurationBase, Dynamic, HairpinKind, NoteEvent, Part, Pitch, Score, Selection, TimeSig, TupletRef, VoiceNo } from './types';
 import { hasVoice, setVoiceEvents, VOICES, voiceEvents } from './voices';
 
@@ -52,8 +52,9 @@ export interface Pos {
 
 /** Ticks from the start of the score. Bars past the end count with the last bar's length. */
 export function absTick(score: Score, bar: number, tick: number): number {
+  const caps = barCapacities(score);
   let t = 0;
-  for (let i = 0; i < bar; i++) t += capacityAt(score, i);
+  for (let i = 0; i < bar; i++) t += caps[i] ?? capacityAt(score, i);
   return t + tick;
 }
 
@@ -61,7 +62,8 @@ export function absTick(score: Score, bar: number, tick: number): number {
 export function posAt(score: Score, abs: number): Pos {
   let bar = 0;
   let rest = Math.max(0, abs);
-  for (let cap = capacityAt(score, 0); rest >= cap; cap = capacityAt(score, bar)) {
+  const caps = barCapacities(score);
+  for (let cap = caps[0] ?? capacityAt(score, 0); rest >= cap; cap = caps[bar] ?? capacityAt(score, bar)) {
     rest -= cap;
     bar += 1;
   }

@@ -4,7 +4,7 @@ import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { referencePitch } from '../src/model/cursor';
 import { deleteBar, enterNote, enterNoteAt, insertBar, setPickup, setTime, type EditResult } from '../src/model/edit';
-import { barNumber, capacityAt, clefAt, firstSelection, newScore, validate } from '../src/model/score';
+import { barNumber, capacityAt, clefAt, firstSelection, keyAt, newScore, readingBars, timeAt, validate } from '../src/model/score';
 import { playOrder, setBarline, setClefFrom, setEnding, setMarker, setRepeatTimes } from '../src/model/structure';
 import type { BarAttrs, Pitch, Score, Selection } from '../src/model/types';
 
@@ -265,5 +265,20 @@ describe('MusicXML', () => {
     expect(score.parts[0].clef).toBe('bass');
     expect(score.parts[0].measures[1].clef).toBe('tenor');
     expect(playOrder(score)).toEqual([0, 1, 0]);
+  });
+});
+
+describe('reading bars', () => {
+  it('finds the time, key, bar length and clef in force the same way with the bars indexed', () => {
+    const score = newScore({ bars: 6, time: { beats: 3, beatType: 4 }, key: 2, pickup: Q, instruments: ['piano'] });
+    score.bars[2] = { time: { beats: 6, beatType: 8 }, key: -3 };
+    score.bars[4] = { key: 0 };
+    const part = score.parts[1];
+    part.measures[1].clefChanges = [{ tick: Q, clef: 'tenor' }];
+    part.measures[3].clef = 'treble';
+    part.measures[3].clefChanges = [{ tick: 0, clef: 'alto' }, { tick: 2 * Q, clef: 'bass' }];
+    const read = () =>
+      [-1, 0, 1, 2, 3, 4, 5, 6, 9].map((m) => [timeAt(score, m), keyAt(score, m), capacityAt(score, m), ...[0, Q, 3 * Q, Infinity].map((t) => clefAt(part, m, t))]);
+    expect(readingBars(score, read)).toEqual(read());
   });
 });

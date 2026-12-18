@@ -9,7 +9,7 @@ import { BASE_TICKS, eventTicks } from './durations';
 import type { EditResult } from './edit';
 import { keyAlter, midi, samePitch, spellMidi } from './pitch';
 import type { Range } from './range';
-import { capacityAt, clone, isGroupEnd, isGroupStart, keyAt, lane, locate, timeAt } from './score';
+import { barCapacities, capacityAt, clone, isGroupEnd, isGroupStart, keyAt, lane, locate, timeAt } from './score';
 import type { TheoryKind } from './text';
 import type { Lyric, NoteEvent, Part, Pitch, Score, Selection, Step, VoiceNo } from './types';
 import { hasVoice, VOICES } from './voices';
@@ -519,9 +519,10 @@ function linesOf(score: Score, partIds: string[]): Line[] {
   const lines = new Map<string, Line>();
   let base = 0;
   const starts: number[] = [];
+  const caps = barCapacities(score);
   for (let m = 0; m < score.bars.length; m++) {
     starts.push(base);
-    base += capacityAt(score, m);
+    base += caps[m];
   }
   score.parts.forEach((part, partIdx) => {
     if (!partIds.includes(part.id) || !isHarmonyPart(part)) return;
@@ -529,7 +530,7 @@ function linesOf(score: Score, partIds: string[]): Line[] {
       for (let m = 0; m < part.measures.length && m < score.bars.length; m++) {
         const measure = part.measures[m];
         if (!hasVoice(measure, voice)) continue;
-        const cap = capacityAt(score, m);
+        const cap = caps[m];
         let tick = 0;
         for (const ev of lane(measure, voice)) {
           const len = eventTicks(ev, cap);

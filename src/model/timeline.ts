@@ -2,7 +2,7 @@
  * The timeline: the score as a strip of bars, each as long as it lasts, with what happens at each
  * (rehearsal marks, key, time and tempo changes, repeats, endings, jumps, comments). Pure.
  */
-import { barNumber, capacityAt } from './score';
+import { barNumber, capacityAt, readingBars } from './score';
 import { barMarkers } from './structure';
 import { tempoTextsIn } from './tempo';
 import { rehearsalLabels } from './textmarks';
@@ -49,6 +49,11 @@ export function keyName(fifths: number): string {
 }
 
 export function timelineBars(score: Score): TimelineBar[] {
+  // Performance: what is in force at each bar is found once.
+  return readingBars(score, () => barsOf(score));
+}
+
+function barsOf(score: Score): TimelineBar[] {
   const rehearsal = rehearsalLabels(score);
   let key: number | undefined;
   let time = '';

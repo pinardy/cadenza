@@ -7,7 +7,7 @@ import { instrumentById, type Timbre } from '../model/instruments';
 import { midi as pitchMidi } from '../model/pitch';
 import { drumKit, drumNote, type DrumKit } from '../model/percussion';
 import { nextInVoice } from '../model/gliss';
-import { capacityAt, lane } from '../model/score';
+import { capacityAt, lane, readingBars } from '../model/score';
 import { VOICES, voicesOf } from '../model/voices';
 import { playOrder } from '../model/structure';
 import { tremoloPartner, tremoloStart } from '../model/tremolo';
@@ -164,6 +164,11 @@ export function playFrom(score: Score, fromMeasure = 0): number[] {
 export function buildTimeline(written: Score, fromMeasure = 0): Timeline {
   // Staves: what is heard leaves out cue notes and ossias.
   const score = soundingScore(written);
+  // Performance: what is in force at each bar is found once.
+  return readingBars(score, () => timelineOf(score, fromMeasure));
+}
+
+function timelineOf(score: Score, fromMeasure: number): Timeline {
 
   // A fermata stretches time for every part, so first find where they are in each bar.
   const holds: [number, number][][] = score.bars.map(() => []);

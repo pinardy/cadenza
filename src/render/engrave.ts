@@ -32,7 +32,7 @@ import {
 } from './vexflow';
 import { eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
-import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, timeAt } from '../model/score';
+import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
 import type { Articulation, Clef, NoteEvent, NoteHead, Part, Pitch, Score, TimeSig, TupletRef, VoiceNo } from '../model/types';
 import { headOf, isPercussion, staffLines } from '../model/percussion';
@@ -838,6 +838,13 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
  * A new engraving of the same container stops the one before.
  */
 export function startEngrave(container: HTMLElement, stored: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+  // Transposing instruments: draw written pitch, each staff with its own key signature.
+  const score = displayScore(stored, !!opts.concertPitch);
+  // Performance: what is in force at each bar is found once per step, not searched for at every bar.
+  return readingBars(score, () => engraveJob(container, stored, score, opts, first));
+}
+
+function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
   running.get(container)?.cancel();
   // Performance: what this container showed after the last call, to reuse (forgotten until this call succeeds).
   const before = opts.incremental ? drawnBefore.get(container) : undefined;
@@ -845,9 +852,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
   drawnIds = ids;
   drawnBefore.delete(container);
   if (!before) container.replaceChildren();
-  // Transposing instruments: draw written pitch, each staff with its own key signature.
   const concert = !!opts.concertPitch;
-  const score = displayScore(stored, concert);
   const partKey = (part: Part, m: number) => displayKeyAt(score, part, m, concert);
   // Page layout: on pages the systems are drawn at their real size and the pages scaled for display.
   const paged = opts.page ? pageGeometry(opts.page.size, opts.page.staff) : null;
@@ -908,7 +913,9 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
   const wholeKey = opts.incremental ? scoreKey(stored, opts, [pageW, zoom, density, cuesShown]) : '';
   const reusable = before?.key === wholeKey ? before : undefined;
   const contents = new Contents(before?.contents);
-  const spansOf = opts.incremental ? parts.map((p) => octaveSpans(score, p)) : [];
+  // Lines and ornaments: each staff's octave lines, found once.
+  const spansOf = parts.map((p) => octaveSpans(score, p));
+  const spansFor = (part: Part) => spansOf[parts.indexOf(part)] ?? octaveSpans(score, part);
   /** What a bar's notes are built from: its content and what is in force there. */
   const barKey = (m: number): string => {
     const k: unknown[] = [m, restRuns.has(m), m === 0 ? pickupTicks(score) : 0, timeSpec(timeAt(score, m)), capacityAt(score, m), contents.id(stored.bars[m])];
@@ -1118,7 +1125,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
     });
     const diagrams: { pi: number; text: string; x: number }[] = [];
     // Lines and ornaments: room for octave lines and trill lines.
-    addLineRoom(score, sp, sys.first, sys.last, room);
+    addLineRoom(spansFor, sp, sys.first, sys.last, room);
     // Guitar techniques: room for P.M. and let ring lines.
     addGuitarRoom(sp, sys.first, sys.last, room);
     const text = new SystemText(room, sp.length);
@@ -1361,7 +1368,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
 
     // Lines and ornaments: octave lines (8va, 8vb...) as ink: a band just outside the notes under each one.
     const octaveBands = sp.map((part) =>
-      octaveSpans(score, part)
+      spansFor(part)
         .filter((o) => o.fromBar <= sys.last && o.toBar >= sys.first)
         .flatMap((o) => {
           const from = placed.find((b) => b.mm >= o.fromBar) ?? null;
@@ -1842,9 +1849,11 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
   };
   const step = (stop: () => boolean): Layout => {
     if (done || cancelled) return shown_;
-    drawSome(stop);
-    place();
-    return shown_;
+    return readingBars(score, () => {
+      drawSome(stop);
+      place();
+      return shown_;
+    });
   };
   /** The layout y (unzoomed) down to which everything is drawn and settled. */
   const settledY = () => {

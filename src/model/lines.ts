@@ -14,7 +14,7 @@ import { eventTicks } from './durations';
 import type { EditResult } from './edit';
 import { diatonic, fromDiatonic } from './pitch';
 import type { Range } from './range';
-import { capacityAt, clone, eventAtTick, lane, locate } from './score';
+import { barCapacities, capacityAt, clone, eventAtTick, lane, locate } from './score';
 import type { ArpeggioKind, Articulation, NoteEvent, OctaveLine, Part, Pitch, Score, Selection, VoiceNo } from './types';
 import { VOICES } from './voices';
 import { isPercussion } from './percussion';
@@ -62,8 +62,9 @@ function walkOctaves(score: Pick<Score, 'bars'>, part: Part): Walked {
   const spans: OctaveSpan[] = [];
   const strays: string[] = [];
   let open: { kind: OctaveLine; bar: number; tick: number; id: string } | null = null;
+  const caps = barCapacities(score);
   part.measures.forEach((measure, m) => {
-    const cap = capacityAt(score, m);
+    const cap = caps[m] ?? capacityAt(score, m);
     let tick = 0;
     for (const ev of measure.events) {
       const len = eventTicks(ev, cap);
@@ -92,7 +93,8 @@ export function takesOctaveLines(part: Pick<Part, 'instrument'>): boolean {
 
 /** The octave lines of a staff, in order. Marks without a partner are left out. */
 export function octaveSpans(score: Pick<Score, 'bars'>, part: Part): OctaveSpan[] {
-  return takesOctaveLines(part) ? walkOctaves(score, part).spans : [];
+  // Performance: most staves have no octave line, so skip the walk.
+  return takesOctaveLines(part) && hasOctaveLines(part) ? walkOctaves(score, part).spans : [];
 }
 
 export function hasOctaveLines(part: Part): boolean {
@@ -110,8 +112,9 @@ export function octaveSpanAt(spans: OctaveSpan[], bar: number, tick: number): Oc
 function shiftUnderLines(score: Pick<Score, 'bars'>, part: Part, dir: 1 | -1): void {
   const spans = octaveSpans(score, part);
   if (!spans.length) return;
+  const caps = barCapacities(score);
   part.measures.forEach((measure, m) => {
-    const cap = capacityAt(score, m);
+    const cap = caps[m] ?? capacityAt(score, m);
     for (const voice of VOICES) {
       let tick = 0;
       for (const ev of lane(measure, voice)) {
@@ -157,8 +160,9 @@ export function octaveShiftAt(score: Score, sel: Selection | null): number {
 /** Voice-1 events of a staff in order, with where they are. */
 function voiceOneEvents(score: Score, part: Part): { ev: NoteEvent; bar: number; tick: number; len: number }[] {
   const out: { ev: NoteEvent; bar: number; tick: number; len: number }[] = [];
+  const caps = barCapacities(score);
   part.measures.forEach((measure, m) => {
-    const cap = capacityAt(score, m);
+    const cap = caps[m] ?? capacityAt(score, m);
     let tick = 0;
     for (const ev of measure.events) {
       const len = eventTicks(ev, cap);
@@ -351,8 +355,9 @@ export function trillOverRange(src: Score, r: Range): Score | null {
   const part = score.parts[partIdx];
   const voice = r.voice ?? 1;
   const notes: NoteEvent[] = [];
+  const caps = barCapacities(score);
   part.measures.forEach((measure, m) => {
-    const cap = capacityAt(score, m);
+    const cap = caps[m] ?? capacityAt(score, m);
     let tick = 0;
     for (const ev of lane(measure, voice)) {
       const inside = !before(m, tick, r.fromBar, r.fromTick) && before(m, tick, r.toBar, r.toTick);
