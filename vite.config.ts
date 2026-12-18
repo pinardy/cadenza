@@ -76,7 +76,24 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 1600 },
+  build: {
+    chunkSizeWarningLimit: 1600,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Bundle size: the music fonts loaded at start (src/render/musicFonts.ts) are a chunk of their
+            // own, fetched alongside the app's and kept by the browser and the service worker across app
+            // updates (they never change).
+            { name: 'music-fonts', test: /vexflow[\\/]build[\\/]esm[\\/]src[\\/]fonts[\\/](bravura|academico|academicobold)\.js$/, priority: 2 },
+            // Everything else loaded at start stays in one chunk (without this, naming a group above
+            // splits it into many small ones).
+            { name: 'index', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   // MP3 export: the encoder worker (src/audio/mp3Worker.ts) is an ES module, so lamejs, which it
   // imports dynamically, stays its own unmodified file (assets/lamejs-*.js) instead of being inlined.
   worker: { format: 'es' },
