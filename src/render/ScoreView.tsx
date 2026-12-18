@@ -27,6 +27,7 @@ import { PencilLayer, PencilPalette } from '../ui/PencilLayer';
 import { drawPencilOnPages } from './pencil';
 import { getPencil } from '../state/pencilMarks';
 import { layoutKeyOf } from '../model/layouts';
+import { scoreSurfaceProps } from '../ui/ScoreAnnouncer';
 
 /** CSS pixels per millimetre: a page at 100% is shown at its real size. */
 const PX_PER_MM = 96 / 25.4;
@@ -474,7 +475,7 @@ export function ScoreView() {
           <div
             ref={innerRef}
             className={`sheet-inner${pencil ? ' is-writing' : ''}`}
-            tabIndex={-1}
+            {...scoreSurfaceProps(score.title)}
             onClick={onClick}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -496,7 +497,7 @@ export function ScoreView() {
               <div ref={playRef} className="playline" style={{ left: playLine.x * z, top: playLine.top * z, height: playLine.height * z }} />
             )}
             {layout && <CheckMarks layout={layout} host={hostRef.current} />}
-            <div className="engraving" ref={hostRef} />
+            <div className="engraving" ref={hostRef} aria-hidden="true" />
             {layout?.header && <PageTitleFields header={layout.header} zoom={z} title={score.title} composer={score.composer} />}
             {layout && <TextEntryInScore layout={layout} />}
             {/* Text leftovers: staff and system text: tap targets and the box for typing one. */}

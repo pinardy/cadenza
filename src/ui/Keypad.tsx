@@ -156,7 +156,8 @@ export function Keypad({ onHelp, onTranspose }: { onHelp: () => void; onTranspos
     <section className="keypad" aria-label="Keypad">
       {onTranspose && <RangeBar onTranspose={onTranspose} />}
       <div className="keypad-head">
-        <p className={`keypad-guide${flash ? ' is-flash' : ''}`} role="status">
+        {/* Not a live region: ScoreAnnouncer speaks selections and edits; the score points here (aria-describedby) for what keys do. */}
+        <p id="keypad-guide" className={`keypad-guide${flash ? ' is-flash' : ''}`}>
           {guide}
         </p>
         {/* Previous and next note, for categories without arrow keys of their own. */}

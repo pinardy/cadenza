@@ -1,37 +1,74 @@
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ScoreView } from './render/ScoreView';
 import { dismissNotice } from './state/commands';
 import { useEditor } from './state/store';
-import { HelpDialog, NewScoreDialog } from './ui/Dialogs';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
-import { KeysDialog } from './ui/KeysDialog';
-import { LibrarySheet } from './ui/LibrarySheet';
+import { ScoreAnnouncer } from './ui/ScoreAnnouncer';
 import { Piano } from './ui/Piano';
-import { PracticePanel } from './ui/PracticePanel';
-import { MixerPanel } from './ui/MixerPanel';
-import { SetupPanel } from './ui/SetupPanel';
 import { TextEntryBar } from './ui/TextEntry';
 import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
-import { TransposeDialog } from './ui/TransposeDialog';
 import { ArrangeHost } from './ui/ArrangeDialog';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { CheckPanel } from './ui/CheckPanel';
 import { RecordingBar } from './ui/RecordPanel';
-import { MicBar, MicSheet } from './ui/MicPanel';
-import { VideoPanel } from './ui/VideoPanel';
-import { FilmDialog } from './ui/FilmDialog';
-// Performance mode
-import { PerformanceView } from './ui/PerformanceView';
 // Filters
 import { FilterHost } from './ui/FilterDialog';
-
-// Review: versions, comments, timeline
-import { CompareBar, ReviewOverlays } from './ui/VersionsSheet';
 import { PrintComments } from './ui/ReviewLayer';
 import { Timeline } from './ui/Timeline';
+// The lazily loaded parts below show behind small shells that read only whether they are open.
+import { useMic } from './state/micInput';
+import { usePerformance } from './state/performance';
+import { useReview } from './state/review';
+import { useVideo } from './state/video';
+
+// Bundle size: dialogs, sheets and panels that are not on screen at first load come in chunks of
+// their own, fetched when first opened (the service worker precaches them for offline use).
+const NewScoreDialog = lazy(() => import('./ui/Dialogs').then((m) => ({ default: m.NewScoreDialog })));
+const HelpDialog = lazy(() => import('./ui/Dialogs').then((m) => ({ default: m.HelpDialog })));
+const SetupPanel = lazy(() => import('./ui/SetupPanel').then((m) => ({ default: m.SetupPanel })));
+const LibrarySheet = lazy(() => import('./ui/LibrarySheet').then((m) => ({ default: m.LibrarySheet })));
+const PracticePanel = lazy(() => import('./ui/PracticePanel').then((m) => ({ default: m.PracticePanel })));
+const MixerPanel = lazy(() => import('./ui/MixerPanel').then((m) => ({ default: m.MixerPanel })));
+const TransposeDialog = lazy(() => import('./ui/TransposeDialog').then((m) => ({ default: m.TransposeDialog })));
+const KeysDialog = lazy(() => import('./ui/KeysDialog').then((m) => ({ default: m.KeysDialog })));
+const FilmDialog = lazy(() => import('./ui/FilmDialog').then((m) => ({ default: m.FilmDialog })));
+const VideoPanel = lazy(() => import('./ui/VideoPanel').then((m) => ({ default: m.VideoPanel })));
+// Microphone input
+const MicBar = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicBar })));
+const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicSheet })));
+// Performance mode
+const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
+// Review: versions, comments, timeline
+const CompareBar = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.CompareBar })));
+const ReviewOverlays = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.ReviewOverlays })));
+
+function VideoShell({ onSettings }: { onSettings: () => void }) {
+  const video = useVideo();
+  return video.url && video.shown ? <VideoPanel onSettings={onSettings} /> : null;
+}
+
+function MicBarShell() {
+  return useMic().phase !== 'off' ? <MicBar /> : null;
+}
+
+function MicSheetShell() {
+  return useMic().panel ? <MicSheet /> : null;
+}
+
+function PerformanceShell() {
+  return usePerformance((s) => s.on) ? <PerformanceView /> : null;
+}
+
+function CompareShell() {
+  return useReview((s) => !!s.compare) ? <CompareBar /> : null;
+}
+
+function ReviewShell() {
+  return useReview((s) => !!(s.sheet || s.naming || s.preview)) ? <ReviewOverlays /> : null;
+}
 
 type Overlay = 'none' | 'new' | 'setup' | 'help' | 'library' | 'practice' | 'transpose' | 'keys' | 'mixer' | 'film';
 
@@ -100,13 +137,16 @@ export function App() {
       <Timeline />
       <main className="stage">
         <ScoreView />
+        <ScoreAnnouncer />
         <Notice />
         {/* Theory tools: the part-writing check, beside the score */}
         <CheckPanel />
         <RecordingBar />
         {/* Microphone input */}
-        <MicBar />
-        <CompareBar />
+        <Suspense fallback={null}>
+          <MicBarShell />
+          <CompareShell />
+        </Suspense>
       </main>
       <PrintComments />
       <footer className="dock">
@@ -117,22 +157,28 @@ export function App() {
         {typingText && <TextEntryBar />}
         {typingFree && <FreeTextBar />}
       </footer>
-      {overlay === 'new' && <NewScoreDialog onClose={close} />}
-      {overlay === 'setup' && <SetupPanel onClose={close} onMixer={mixer} />}
-      {overlay === 'help' && <HelpDialog onClose={close} onKeys={keys} />}
-      {overlay === 'library' && <LibrarySheet onClose={close} onNew={() => setOverlay('new')} />}
-      {overlay === 'practice' && <PracticePanel onClose={close} onMixer={mixer} />}
-      {overlay === 'mixer' && <MixerPanel onClose={close} />}
-      {overlay === 'transpose' && <TransposeDialog onClose={close} />}
+      <Suspense fallback={null}>
+        {overlay === 'new' && <NewScoreDialog onClose={close} />}
+        {overlay === 'setup' && <SetupPanel onClose={close} onMixer={mixer} />}
+        {overlay === 'help' && <HelpDialog onClose={close} onKeys={keys} />}
+        {overlay === 'library' && <LibrarySheet onClose={close} onNew={() => setOverlay('new')} />}
+        {overlay === 'practice' && <PracticePanel onClose={close} onMixer={mixer} />}
+        {overlay === 'mixer' && <MixerPanel onClose={close} />}
+        {overlay === 'transpose' && <TransposeDialog onClose={close} />}
+      </Suspense>
       <ArrangeHost />
       <FilterHost />
-      {overlay === 'keys' && <KeysDialog onClose={close} />}
-      {overlay === 'film' && <FilmDialog onClose={close} />}
-      <VideoPanel onSettings={film} />
-      <ReviewOverlays />
-      <MicSheet />
+      <Suspense fallback={null}>
+        {overlay === 'keys' && <KeysDialog onClose={close} />}
+        {overlay === 'film' && <FilmDialog onClose={close} />}
+        <VideoShell onSettings={film} />
+        <ReviewShell />
+        <MicSheetShell />
+      </Suspense>
       <DropOverlay />
-      <PerformanceView />
+      <Suspense fallback={null}>
+        <PerformanceShell />
+      </Suspense>
     </div>
   );
 }

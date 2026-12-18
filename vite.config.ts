@@ -59,10 +59,15 @@ export default defineConfig({
     }),
   ],
   build: { chunkSizeWarningLimit: 1600 },
+  // MP3 export: the encoder worker (src/audio/mp3Worker.ts) is an ES module, so lamejs, which it
+  // imports dynamically, stays its own unmodified file (assets/lamejs-*.js) instead of being inlined.
+  worker: { format: 'es' },
   // PDF export: the gzipped TrueType fonts jsPDF embeds (src/render/pdfFonts), inlined in their own chunks.
   assetsInclude: ['**/*.ttf.gz'],
   test: {
     environment: 'jsdom',
+    // One jsdom per worker instead of one per file (keeps per-file module isolation).
+    pool: 'vmThreads',
     include: ['tests/**/*.test.ts'],
   },
 });

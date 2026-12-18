@@ -1,6 +1,6 @@
 /**
  * Connects the score library (library.ts) to the editor: start-up, switching scores, and the
- * actions of the Scores sheet. Switching scores starts a fresh undo history.
+ * actions of the Scores sheet. Each score keeps its own undo history, across reloads too (history.ts).
  */
 import { download, fileStem, parseNative } from '../io/files';
 import { toMusicXml } from '../io/musicxmlExport';
@@ -26,6 +26,8 @@ import {
 import type { Setlist } from '../model/setlists';
 import { savedAtStart, savedAtStartOrigin, store } from './store';
 import type { ScoreVersion } from '../model/versions';
+import { decodeHistory, encodeHistory, fitHistory, indexedDbHistories, type HistoryBackend, type StoredHistory } from './history';
+import type { EditorState } from './store';
 
 let library: Library | null = null;
 
@@ -51,22 +53,29 @@ export async function startScores(
   channel: () => ChannelLike | null = openChannel,
   // Performance: setlists, in IndexedDB too (kept in memory for this visit if that fails).
   setlists: () => Promise<SetlistBackend> = () => indexedDbSetlists().catch(() => memorySetlists()),
+  // Undo history kept across reloads, in IndexedDB too (none kept if that fails).
+  undoHistories: () => Promise<HistoryBackend | null> = () => indexedDbHistories().catch(() => null),
 ): Promise<void> {
   const kv = storage();
   try {
     if (!kv) throw new Error('No localStorage.');
     const lib = new Library(await backend(), Date.now, await setlists());
+    histories = await undoHistories().catch(() => null);
     const opening = await startLibrary(lib, kv, savedAtStart, () => newScore(), session(), savedAtStartOrigin);
     library = lib;
     lib.attach(channel());
     lib.onRemoteChange(onRemote);
     store.persist = persist;
+    watchHistory();
     const s = store.get();
-    if (opening.score === s.score) store.set({ scoreId: opening.id, library: 'on' });
-    else switchTo(opening.id, opening.score, { library: 'on' });
+    if (opening.score === s.score) {
+      store.set({ scoreId: opening.id, library: 'on' });
+      void loadHistory(opening.id, opening.score);
+    } else switchTo(opening.id, opening.score, { library: 'on' });
     synced = opening.score;
   } catch {
     library = null;
+    histories = null;
     store.set({ library: 'off' });
   }
 }
@@ -143,6 +152,8 @@ async function reloadOpen(message: string | null): Promise<void> {
   lib.adopt(record);
   synced = record.score;
   store.paused = false;
+  // This tab's history no longer fits; the history saved with that version (if any) is loaded below.
+  resetHistory(id);
   const s = store.get();
   if (s.playing) stopPlayback();
   const keep = s.selection && locate(record.score, s.selection) ? s.selection : firstSelection(record.score);
@@ -157,6 +168,7 @@ async function reloadOpen(message: string | null): Promise<void> {
     rangeEnds: null,
     notice: message ? { text: message, kind: 'info' } : null,
   });
+  void loadHistory(id, record.score);
 }
 
 function askAboutConflict(theirs: ScoreRecord): void {
@@ -215,6 +227,7 @@ function switchTo(id: string, score: Score, extra: Parameters<typeof store.set>[
     rangeEnds: null,
     ...extra,
   });
+  void loadHistory(id, score);
 }
 
 /**
@@ -263,13 +276,19 @@ export async function duplicateScore(id: string): Promise<ScoreRecord | undefine
 export interface Removed {
   record: ScoreRecord;
   wasOpen: boolean;
+  /** Its undo history, put back with it. */
+  history?: StoredHistory;
 }
 
 /** Delete a score. If it was open, the most recently edited other score opens (or a fresh one). */
 export async function deleteScore(id: string): Promise<Removed | undefined> {
   if (!library) return undefined;
   const wasOpen = id === store.get().scoreId;
-  if (wasOpen) store.saveNow();
+  if (wasOpen) {
+    store.saveNow();
+    flushHistory();
+  }
+  const history = await takeHistory(id);
   const record = await library.remove(id);
   if (!record) return undefined;
   if (wasOpen) {
@@ -278,13 +297,14 @@ export async function deleteScore(id: string): Promise<Removed | undefined> {
     if (next) switchTo(next.id, next.score);
     else switchTo(newId(), newScore());
   }
-  return { record, wasOpen };
+  return { record, wasOpen, ...(history ? { history } : {}) };
 }
 
 /** Undo a delete: the score comes back as it was, and opens again if it was open. */
-export async function restoreScore({ record, wasOpen }: Removed): Promise<void> {
+export async function restoreScore({ record, wasOpen, history }: Removed): Promise<void> {
   if (!library) return;
   await library.restore(record);
+  if (history) await histories?.put(history).catch(() => undefined);
   if (wasOpen) switchTo(record.id, record.score);
 }
 
@@ -429,4 +449,98 @@ export async function storedScoreIds(): Promise<Set<string>> {
   if (!library) return new Set();
   store.saveNow();
   return new Set((await library.list()).map((r) => r.id));
+}
+
+// --- Undo history across reloads -----------------------------------------------------------------
+//
+// The open score's undo history is written to its own record (history.ts) a moment after it
+// changes, once the score itself is saved (the score saves after 400 ms), when the browser is idle,
+// and when the page is hidden. Opening a score (or reloading the page) brings its history back if
+// it still fits the score as stored. Nothing is kept with the library off, nor while another tab's
+// version waits on Reload / Keep mine. Copies and backups start without history.
+
+let histories: HistoryBackend | null = null;
+const HISTORY_DELAY = 800;
+
+/** The history as last written or loaded, by score: unchanged histories are not written again. */
+let kept: { id: string | null; score: Score | null; past: EditorState['past']; future: EditorState['future'] } = { id: null, score: null, past: [], future: [] };
+/** The state to write, and the timer that writes it. */
+let pending: EditorState | null = null;
+let historyTimer: ReturnType<typeof setTimeout> | null = null;
+let watching = false;
+
+const sameList = (a: unknown[], b: unknown[]) => a === b || (!a.length && !b.length);
+
+function watchHistory(): void {
+  if (watching || !histories) return;
+  watching = true;
+  let last = store.get();
+  store.subscribe(() => {
+    const s = store.get();
+    if (s.scoreId !== last.scoreId) {
+      // Leaving a score: its history is written now. The next score's stored history is not known yet.
+      flushHistory();
+      kept = { id: s.scoreId, score: s.score, past: [], future: [] };
+    }
+    last = s;
+    // A change to the score outside undo (the mixer, an empty extra voice closing) moves the history's present too.
+    const moved = s.score !== kept.score && (s.past.length > 0 || s.future.length > 0);
+    if (s.scoreId && (moved || !sameList(s.past, kept.past) || !sameList(s.future, kept.future))) {
+      pending = s;
+      if (historyTimer !== null) clearTimeout(historyTimer);
+      historyTimer = setTimeout(whenIdle, HISTORY_DELAY);
+    }
+  });
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', flushHistory);
+}
+
+function whenIdle(): void {
+  const idle = (globalThis as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+  if (idle) idle(flushHistory, { timeout: 1000 });
+  else flushHistory();
+}
+
+/** Write the pending history now (if any). */
+export function flushHistory(): void {
+  if (historyTimer !== null) clearTimeout(historyTimer);
+  historyTimer = null;
+  const s = pending;
+  pending = null;
+  const backend = histories;
+  if (!s || !s.scoreId || !backend || store.paused) return;
+  if (kept.id === s.scoreId) kept = { id: s.scoreId, score: s.score, past: s.past, future: s.future };
+  const write = !s.past.length && !s.future.length ? backend.delete(s.scoreId) : backend.put(encodeHistory(s.scoreId, { present: { score: s.score, selection: s.selection }, past: s.past, future: s.future }));
+  // Undo history is a convenience: a failed write only means a fresh history after a reload.
+  write.catch(() => undefined);
+}
+
+/** The open score was replaced by its stored version: forget the pending write, nothing to save. */
+function resetHistory(id: string): void {
+  if (pending?.scoreId === id) pending = null;
+  kept = { id, score: null, past: [], future: [] };
+}
+
+/** Bring back a score's stored history, if the score is still as opened and nothing was undone or edited since. */
+async function loadHistory(id: string, score: Score): Promise<void> {
+  const backend = histories;
+  if (!backend) return;
+  const stored = await backend.get(id).catch(() => undefined);
+  const s = store.get();
+  if (!stored || s.scoreId !== id || s.score !== score || s.past.length || s.future.length) return;
+  const history = decodeHistory(stored);
+  const fit = history && fitHistory(history, score, s.selection);
+  // Damaged, or written for another version of the score: dropped (it is overwritten at the next edit).
+  if (!fit) return;
+  kept = { id, score, past: fit.past, future: fit.future };
+  store.set({ past: fit.past, future: fit.future, coalesce: null });
+}
+
+/** Remove a score's stored history, handing it back (for undoing a delete). */
+async function takeHistory(id: string): Promise<StoredHistory | undefined> {
+  const backend = histories;
+  if (!backend) return undefined;
+  if (pending?.scoreId === id) pending = null;
+  const stored = await backend.get(id).catch(() => undefined);
+  await backend.delete(id).catch(() => undefined);
+  return stored;
 }

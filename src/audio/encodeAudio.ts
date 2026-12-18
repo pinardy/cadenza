@@ -4,6 +4,8 @@
  * - MP3 uses the pure-JS LAME port `@breezystack/lamejs` when it is installed. It is optional: the
  *   module is found with import.meta.glob, so the app builds without it and MP3 shows as unavailable.
  *   Install it (`npm install @breezystack/lamejs`) and MP3 export works with no other change.
+ *   The encoding itself runs in a worker (src/audio/mp3Worker.ts, started by src/audio/mp3Encode.ts),
+ *   which loads lamejs there, so the page stays responsive.
  * - WebM (Opus) uses the browser's MediaRecorder, which records in real time: it takes as long as the
  *   music. Browsers do not record MP3 (audio/mpeg) this way.
  */
@@ -20,6 +22,11 @@ export const MP3_BITRATES = [128, 192, 256, 320] as const;
 export const OPUS_BITRATES = [96, 128, 192] as const;
 
 const LAME = import.meta.glob<Record<string, unknown>>('/node_modules/@breezystack/lamejs/dist/lamejs.js');
+
+/** Whether the MP3 encoder package is in this build (without loading it). */
+export function hasMp3Encoder(): boolean {
+  return Object.keys(LAME).length > 0;
+}
 
 /** The MP3 encoder, or null when the package is not installed. */
 export async function loadMp3Encoder(): Promise<Mp3EncoderCtor | null> {
@@ -47,8 +54,11 @@ export function toInt16(samples: Float32Array): Int16Array {
 /** Samples handed to LAME at a time (a multiple of its 1152-sample frame). */
 const MP3_BLOCK = 1152 * 10;
 
-/** Encode audio as MP3 with the given encoder (injected so it can be tested without lamejs). Mono or stereo. */
-export function encodeMp3(channels: Float32Array[], sampleRate: number, kbps: number, Encoder: Mp3EncoderCtor): Uint8Array {
+/**
+ * Encode audio as MP3 with the given encoder (injected so it can be tested without lamejs). Mono or
+ * stereo. `onProgress` hears the fraction done after each block.
+ */
+export function encodeMp3(channels: Float32Array[], sampleRate: number, kbps: number, Encoder: Mp3EncoderCtor, onProgress?: (fraction: number) => void): Uint8Array {
   const stereo = channels.length > 1;
   const left = toInt16(channels[0] ?? new Float32Array(0));
   const right = stereo ? toInt16(channels[1]) : undefined;
@@ -59,6 +69,7 @@ export function encodeMp3(channels: Float32Array[], sampleRate: number, kbps: nu
   };
   for (let i = 0; i < left.length; i += MP3_BLOCK) {
     keep(encoder.encodeBuffer(left.subarray(i, i + MP3_BLOCK), right?.subarray(i, i + MP3_BLOCK)));
+    onProgress?.(Math.min(1, (i + MP3_BLOCK) / left.length));
   }
   keep(encoder.flush());
   const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));

@@ -38,7 +38,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 🕰️ **Versions, comments and a timeline.** Save named versions of a score, preview, restore or compare them (changed bars are tinted and listed per instrument); stick comments on bars; see every bar on a timeline strip and click to jump or drag to select. Versions travel in the library backup.
 - 🎻 **Performance mode and setlists.** Read from the screen on a stand, tablet or phone: **Perform** shows the score or a part full screen (and keeps the screen awake), one or two pages at a time, turned by a tap, a swipe, the arrow keys, `Space` or a Bluetooth page-turner pedal, with half-page turns, auto-scroll at the tempo and pages that follow playback. Setlists (under **Scores**) play several scores in order and travel in the backup.
 - ✏️ **Pencil marks.** Draw over the score or a part like a pencil on paper (`Ctrl` + `Alt` + `P`, the **Pencil** button or the menu): pencil in graphite, red or blue, a highlighter, an eraser, three thicknesses, stylus pressure, and stamps (circle, breath, V, glasses, up and down bow). Marks stay with their bar when the music reflows, belong to the score or part they were drawn in, undo like any edit, can be hidden, and print.
-- 💾 **Never lose work.** Autosaves in the browser. Save and open score files. Undo and redo everything.
+- 💾 **Never lose work.** Autosaves in the browser. Save and open score files. Undo and redo everything, even after a reload: each score keeps its own undo history.
 - 📚 **Score library.** Keep many scores in the browser. Open, rename, copy, delete (with undo) and search them under **Scores**.
 - 🔀 **Tabs, devices and other apps.** Open tabs keep the library in step; back up every score to one file to move them to another device; paste ABC tunes or MusicXML from other apps, or drop `.musicxml`, `.mxl`, `.mid`, `.abc` files on the window; two-key shortcuts (Ctrl + J then T) and shortcut sets you can export and import.
 - 📤 **Export everything.** One **Export…** dialog for MusicXML (or compressed `.mxl`), MIDI, audio (WAV, MP3 or WebM), SVG or PNG pictures of a passage, a page or every page (1×, 2×, 4×, white or clear; the music font travels inside the SVG), **Copy as image**, and every part in one zip (MusicXML, MIDI and SVG pages, named "Title - Instrument").
@@ -160,7 +160,7 @@ src/
 tests/      Vitest tests
 ```
 
-**How it works:** a score is plain JSON. Every edit makes a new copy and never changes the old one, so undo is just a list of old scores. Every bar is always kept exactly full; the tests check this after each kind of edit.
+**How it works:** a score is plain JSON. Every edit makes a new copy and never changes the old one, so undo is just a list of old scores. That list is kept per score in IndexedDB, each distinct bar stored once, so undo survives a reload. Every bar is always kept exactly full; the tests check this after each kind of edit.
 
 ## 🤝 Contributing
 
@@ -211,5 +211,5 @@ docs: explain keyboard shortcuts
 - Music is drawn with [VexFlow](https://github.com/vexflow/vexflow) (MIT licence), using the Bravura, Academico, Petaluma and Petaluma Script fonts (SIL Open Font License).
 - The interface uses Instrument Sans and EB Garamond (SIL Open Font License).
 - PDF export uses [jsPDF](https://github.com/parallax/jsPDF) and [svg2pdf.js](https://github.com/yWorks/svg2pdf.js) (MIT licence), loaded only when a PDF is made. The fonts it embeds are renamed TrueType derivatives of the fonts above, as the SIL Open Font License asks of modified versions (Bravura as Cadenza PDF Music, Petaluma as Cadenza PDF Music Hand, Academico as Cadenza PDF Text, Petaluma Script as Cadenza PDF Text Hand, EB Garamond as Cadenza PDF Serif, Instrument Sans as Cadenza PDF Sans); they and their licences are in `src/render/pdfFonts`, made by `scripts/pdf-fonts.py`.
-- MP3 export uses [`@breezystack/lamejs`](https://github.com/breezystack/lamejs), a JavaScript port of LAME (LGPL-3.0). It is loaded as its own unmodified file (`assets/lamejs-*.js`), only when an MP3 is exported, so it can be swapped for another build of the library.
+- MP3 export uses [`@breezystack/lamejs`](https://github.com/breezystack/lamejs), a JavaScript port of LAME (LGPL-3.0). It is loaded as its own unmodified file (`assets/lamejs-*.js`), only when an MP3 is exported (by the background worker that encodes it), so it can be swapped for another build of the library.
 - Instrument recordings come from the FluidR3 GM SoundFont by Frank Wen (MIT licence), as rendered to MP3 by Benjamin Gleitzman's [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (published there under CC BY 3.0). They are taken from the npm packages `soundfont-for-samplers` (MIT, by K.G.Studio) and, for the choir, `pepperscore-sounds-core` (its FluidR3 files are CC BY 3.0). The build copies a subset (about one note in three) into `sounds/`; the packs are listed in `scripts/sounds.mjs`.
