@@ -22,6 +22,7 @@ import {
   type Removed,
 } from '../state/scores';
 import { pickFile } from '../io/files';
+import { formatBytes, storageUse } from '../state/persistence';
 import { store, useEditor } from '../state/store';
 import { Icon } from './icons';
 import { Modal } from './Modal';
@@ -235,6 +236,12 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
   // Another tab saved, renamed or deleted a score: the list follows at once.
   useEffect(() => onLibraryChange(() => void refresh()), [refresh]);
 
+  // How much the browser holds for the app, and whether it keeps it when space runs low.
+  const [use, setUse] = useState<{ usage: number; kept: boolean } | null>(null);
+  useEffect(() => {
+    void storageUse().then(setUse);
+  }, [records]);
+
   // --- Backup and restore ---
   const [backupNote, setBackupNote] = useState<{ text: string; error?: boolean } | null>(null);
   const backup = async () => {
@@ -366,6 +373,12 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
           <p className="setup-note">
             Scores live in this browser only; there is no server. To move them to another device, back up here and restore the file there.
           </p>
+          {use && (
+            <p className="setup-note lib-storage">
+              Cadenza uses {formatBytes(use.usage)} of this browser's storage (scores, the offline app and sounds).{' '}
+              {use.kept ? 'The browser keeps it when space runs low.' : 'The browser may clear it when space runs low, so back up now and then.'}
+            </p>
+          )}
           <div className="row wrap">
             {!embedded && (
               <button type="button" className="btn" onClick={() => void backup()}>

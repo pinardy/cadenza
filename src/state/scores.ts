@@ -28,6 +28,7 @@ import { savedAtStart, savedAtStartOrigin, store } from './store';
 import type { ScoreVersion } from '../model/versions';
 import { decodeHistory, encodeHistory, fitHistory, indexedDbHistories, type HistoryBackend, type StoredHistory } from './history';
 import type { EditorState } from './store';
+import { keepStorage } from './persistence';
 
 let library: Library | null = null;
 
@@ -73,6 +74,8 @@ export async function startScores(
       void loadHistory(opening.id, opening.score);
     } else switchTo(opening.id, opening.score, { library: 'on' });
     synced = opening.score;
+    // Ask the browser not to clear the library when space runs low (src/state/persistence.ts).
+    void keepStorage();
   } catch {
     library = null;
     histories = null;
