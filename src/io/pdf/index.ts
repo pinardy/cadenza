@@ -3,43 +3,69 @@
  * LilyPond, Dorico, Cadenza, ...) and turns it into MusicXML, then a score. Scans and photos are
  * pictures, not drawings, so they cannot be read here: the error says where to take them.
  *
- * pdf.js (large) is loaded only when a PDF is opened.
+ * pdf.js (large) is loaded only when a PDF is opened, in a worker (pdfWorker.ts) so that a long PDF does
+ * not freeze the page; progress comes back page by page, and the reading can be cancelled.
  */
 import { fromMusicXml, type ImportResult } from '../musicxmlImport';
-import { readPdf, type PdfJs } from './extract';
-import { recognise } from './recognise';
+import type { PdfJs } from './extract';
+import { pdfToMusicXml, type PdfMusic } from './read';
+import type { PdfReply, PdfRequest } from './pdfWorker';
 
-const OMR_HINT =
-  'Scanned or photographed music needs an OMR program to read it first: try Audiveris (free), MuseScore\u2019s PDF import, PlayScore or SmartScore, save the result as MusicXML and open that here.';
-
-/** Turn PDF bytes into a score with the pdf.js given (the browser build or, in tests, the Node one). */
-export async function fromPdfWith(pdfjs: PdfJs, data: Uint8Array): Promise<ImportResult> {
-  let pages;
-  try {
-    pages = await readPdf(pdfjs, data);
-  } catch {
-    throw new Error('This PDF could not be read (it may be damaged or password-protected).');
-  }
-  const r = recognise(pages);
-  if (!r.found.staves) {
-    const drawn = pages.some((p) => p.glyphs.length > 20 || p.lines.length > 20);
-    throw new Error(drawn ? `No music staves were found in this PDF. ${OMR_HINT}` : `This PDF looks like a scan (it holds pictures, not music notation). ${OMR_HINT}`);
-  }
-  if (!r.found.musicGlyphs) {
-    throw new Error(`This PDF has staves but its music font is not one Cadenza knows (SMuFL fonts such as Bravura, and LilyPond\u2019s Emmentaler, are). ${OMR_HINT}`);
-  }
-  const result = fromMusicXml(r.musicXml);
-  return {
-    score: result.score,
-    warnings: ['Read from a PDF: check the notes against the original.', ...r.warnings, ...result.warnings],
-  };
+export interface PdfOpenOptions {
+  /** Pages read so far, of how many. */
+  onProgress?: (done: number, of: number) => void;
+  /** Cancels the reading: the promise then rejects with an AbortError. */
+  signal?: AbortSignal;
+  /** Read at most this many pages (default 60). */
+  maxPages?: number;
 }
 
-/** Turn PDF bytes into a score (browser). */
-export async function fromPdf(data: Uint8Array): Promise<ImportResult> {
-  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  return fromPdfWith(pdfjs as unknown as PdfJs, data);
+function toScore({ musicXml, warnings }: PdfMusic): ImportResult {
+  const result = fromMusicXml(musicXml);
+  return { score: result.score, warnings: ['Read from a PDF: check the notes against the original.', ...warnings, ...result.warnings] };
+}
+
+/** Turn PDF bytes into a score with the pdf.js given, on this thread (tests). */
+export async function fromPdfWith(pdfjs: PdfJs, data: Uint8Array, opts: PdfOpenOptions = {}): Promise<ImportResult> {
+  return toScore(await pdfToMusicXml(pdfjs, data, { maxPages: opts.maxPages, onPage: opts.onProgress, signal: opts.signal }));
+}
+
+/** Turn PDF bytes into a score (browser): read in a worker. The bytes are handed to it, so `data` is empty afterwards. */
+export async function fromPdf(data: Uint8Array, opts: PdfOpenOptions = {}): Promise<ImportResult> {
+  opts.signal?.throwIfAborted();
+  if (typeof Worker === 'undefined') throw new Error('This browser cannot read PDFs (it has no web workers).');
+  const worker = new Worker(new URL('./pdfWorker.ts', import.meta.url), { type: 'module', name: 'pdf' });
+  const music = await new Promise<PdfMusic>((resolve, reject) => {
+    const stop = () => {
+      worker.terminate();
+      reject(opts.signal?.reason ?? new DOMException('Cancelled', 'AbortError'));
+    };
+    opts.signal?.addEventListener('abort', stop, { once: true });
+    const end = () => {
+      worker.terminate();
+      opts.signal?.removeEventListener('abort', stop);
+    };
+    worker.onmessage = (e: MessageEvent<PdfReply>) => {
+      const reply = e.data;
+      // pdf.js inside the worker posts messages of its own (no type).
+      if (reply?.type === 'progress') opts.onProgress?.(reply.done, reply.of);
+      else if (reply?.type === 'done') {
+        end();
+        resolve(reply);
+      } else if (reply?.type === 'error') {
+        end();
+        reject(new Error(reply.message));
+      }
+    };
+    worker.onerror = (e) => {
+      e.preventDefault();
+      end();
+      reject(new Error(`The PDF reader could not start${e.message ? ` (${e.message})` : ''}.`));
+    };
+    const request: PdfRequest = { data };
+    worker.postMessage(request, [data.buffer as ArrayBuffer]);
+  });
+  return toScore(music);
 }
 
 export function isPdf(bytes: Uint8Array): boolean {

@@ -51,6 +51,16 @@ describe('PDF import', () => {
     expect(warnings).toHaveLength(1);
   }, 30_000);
 
+  test('says when it stops at the page limit, and can be cancelled', async () => {
+    const { warnings } = await fromPdfWith(await pdfjs(), bytes(museScoreDuet), { maxPages: 2 });
+    expect(warnings).toContain('This PDF has 3 pages; only the first 2 were read.');
+    const abort = new AbortController();
+    const pages: number[] = [];
+    const read = fromPdfWith(await pdfjs(), bytes(museScoreDuet), { signal: abort.signal, onProgress: (done) => (pages.push(done), abort.abort()) });
+    await expect(read).rejects.toThrow(/abort/i);
+    expect(pages).toEqual([1]);
+  }, 30_000);
+
   test('says a PDF without drawn music is a scan', async () => {
     const empty = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
     await expect(fromPdfWith(await pdfjs(), new TextEncoder().encode(empty))).rejects.toThrow(/scan.*Audiveris/);

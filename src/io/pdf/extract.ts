@@ -65,13 +65,29 @@ const CLOSE = 4;
 /** Below this thickness a filled box is a line (staff line, stem, barline), in points. */
 const THIN = 1.6;
 
-export async function readPdf(pdfjs: PdfJs, data: Uint8Array, maxPages = 60): Promise<PdfPage[]> {
-  const task = pdfjs.getDocument({ data, fontExtraProperties: true, disableFontFace: false, isEvalSupported: false, verbosity: 0 });
+export interface ReadOptions {
+  /** Pages past this many are not read (default 60). */
+  maxPages?: number;
+  /** Called as each page is read: how many are done, of how many to read. */
+  onPage?: (done: number, of: number) => void;
+  /** Stops reading at the next page; the read then rejects with an AbortError. */
+  signal?: AbortSignal;
+}
+
+/** The pages read, and how many the PDF has (more than were read when it is over the limit). */
+export async function readPdf(pdfjs: PdfJs, data: Uint8Array, opts: ReadOptions = {}): Promise<{ pages: PdfPage[]; total: number }> {
+  // No font faces: the glyphs are read, not drawn (and a worker has no document to add fonts to).
+  const task = pdfjs.getDocument({ data, fontExtraProperties: true, disableFontFace: true, isEvalSupported: false, verbosity: 0 });
   const doc = await task.promise;
   try {
     const pages: PdfPage[] = [];
-    for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) pages.push(await readPage(pdfjs.OPS, await doc.getPage(n)));
-    return pages;
+    const count = Math.min(doc.numPages, opts.maxPages ?? 60);
+    for (let n = 1; n <= count; n++) {
+      opts.signal?.throwIfAborted();
+      pages.push(await readPage(pdfjs.OPS, await doc.getPage(n)));
+      opts.onPage?.(n, count);
+    }
+    return { pages, total: doc.numPages };
   } finally {
     void task.destroy();
   }
