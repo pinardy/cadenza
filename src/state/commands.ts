@@ -838,13 +838,29 @@ export async function openFile(): Promise<void> {
  * library. With its handle, a Cadenza file is then saved back to with Ctrl+S (src/state/saveFile.ts).
  */
 export async function openScoreFile(file: File, handle?: ScoreFileHandle): Promise<void> {
+  // A PDF is read page by page: the notice shows how far it has got, with Cancel.
+  const abort = new AbortController();
+  let pdf: Parameters<typeof readScoreFile>[1];
+  if (/\.pdf$/i.test(file.name)) {
+    const actions = [{ label: 'Cancel', run: () => abort.abort() }];
+    let shown: EditorState['notice'] = { text: `Reading ${file.name}…`, kind: 'info', actions };
+    store.set({ notice: shown });
+    pdf = {
+      signal: abort.signal,
+      onProgress: (done, of) => {
+        if (store.get().notice !== shown) return;
+        shown = { text: `Reading ${file.name}… page ${done} of ${of}`, kind: 'info', actions };
+        store.set({ notice: shown });
+      },
+    };
+  }
   try {
-    if (/\.pdf$/i.test(file.name)) notify(`Reading ${file.name}…`);
-    const { score, warnings } = await readScoreFile(file);
+    const { score, warnings } = await readScoreFile(file, pdf);
     openScore(score, warnings.length ? `Opened with changes: ${warnings.join(' ')}` : `Opened ${file.name}.`);
     linkOpenedFile(file, handle);
   } catch (err) {
-    notify(err instanceof Error ? err.message : 'This file could not be opened.', 'error');
+    if (abort.signal.aborted) notify(`Stopped reading ${file.name}.`);
+    else notify(err instanceof Error ? err.message : 'This file could not be opened.', 'error');
   }
 }
 

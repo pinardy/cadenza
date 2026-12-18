@@ -21,7 +21,14 @@ export type Sym =
   | { k: 'tuplet'; n: number }
   | { k: 'dyn'; text: string }
   | { k: 'artic'; artic: Artic }
-  | { k: 'brace' };
+  | { k: 'brace' }
+  /** One of the two dots of a repeat barline (a plain dot can be one too). */
+  | { k: 'repdot' }
+  /** A whole repeat barline drawn as one glyph. */
+  | { k: 'repeat'; side: 'start' | 'end' | 'both' }
+  | { k: 'mark'; mark: 'segno' | 'coda' }
+  /** The slash through a grace note's stem (acciaccatura). */
+  | { k: 'graceslash' };
 
 const REST_BASES: (DurationBase | 'dw' | '64')[] = ['dw', 'w', 'h', 'q', '8', '16', '32', '64'];
 
@@ -71,6 +78,27 @@ function smufl(cp: number): Sym | null {
       return { k: 'dot' };
     case 0xe000:
       return { k: 'brace' };
+    case 0xe040:
+      return { k: 'repeat', side: 'start' };
+    case 0xe041:
+      return { k: 'repeat', side: 'end' };
+    case 0xe042:
+      return { k: 'repeat', side: 'both' };
+    case 0xe043:
+    case 0xe044:
+      return { k: 'repdot' };
+    case 0xe047:
+      return { k: 'mark', mark: 'segno' };
+    case 0xe048:
+    case 0xe049:
+      return { k: 'mark', mark: 'coda' };
+    case 0xe560:
+    case 0xe561:
+    case 0xe564:
+    case 0xe565:
+    case 0xe566:
+    case 0xe567:
+      return { k: 'graceslash' };
     case 0xe4a0:
     case 0xe4a1:
       return { k: 'artic', artic: 'accent' };
@@ -126,6 +154,9 @@ function emmentaler(name: string): Sym | null {
   if (d >= 0) return { k: 'digit', n: d };
   if (/^[pmfrsz]$/.test(name)) return { k: 'dyn', text: name };
   if (/^brace/.test(name)) return { k: 'brace' };
+  if (name === 'scripts.segno') return { k: 'mark', mark: 'segno' };
+  if (name === 'scripts.coda' || name === 'scripts.varcoda') return { k: 'mark', mark: 'coda' };
+  if (/^flags\.[ud]grace$/.test(name)) return { k: 'graceslash' };
   const scripts: Record<string, Artic> = {
     'scripts.staccato': 'staccato', 'scripts.ustaccatissimo': 'staccatissimo', 'scripts.dstaccatissimo': 'staccatissimo', 'scripts.sforzato': 'accent',
     'scripts.tenuto': 'tenuto', 'scripts.umarcato': 'marcato', 'scripts.dmarcato': 'marcato', 'scripts.ufermata': 'fermata', 'scripts.dfermata': 'fermata',
@@ -156,6 +187,13 @@ export function symbolOf(g: PdfGlyph): Sym | null {
   }
   if (LILY_FONT.test(g.font) && /brace/i.test(g.font)) return { k: 'brace' };
   return null;
+}
+
+/** Text set in a music font (LilyPond's volta numbers: fattened.one, period), as plain text, or ''. */
+export function musicFontText(g: PdfGlyph): string {
+  const m = g.name?.match(/^fattened\.([a-z]+)$/);
+  if (m && DIGITS.includes(m[1])) return String(DIGITS.indexOf(m[1]));
+  return g.name === 'period' ? '.' : g.name === 'comma' ? ',' : '';
 }
 
 /** True for glyphs of a music font (read or not), so they are not taken for text. */

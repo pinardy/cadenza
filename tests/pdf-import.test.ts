@@ -9,6 +9,10 @@ import type { Score } from '../src/model/types';
 import museScore from './fixtures/ms-piano.pdf?inline';
 import lilyPond from './fixtures/ly-piano.pdf?inline';
 import source from './fixtures/piano.musicxml?raw';
+// Three pages, two parts: repeats, 1st and 2nd endings, segno, coda and jumps, hairpins, grace notes.
+import museScoreDuet from './fixtures/ms-duet.pdf?inline';
+import lilyPondDuet from './fixtures/ly-duet.pdf?inline';
+import duetSource from './fixtures/duet.musicxml?raw';
 
 async function pdfjs(): Promise<PdfJs> {
   // jsdom has no web streams; pdf.js needs them.
@@ -18,6 +22,11 @@ async function pdfjs(): Promise<PdfJs> {
 const bytes = (dataUrl: string) => Uint8Array.from(atob(dataUrl.split(',')[1]), (c) => c.charCodeAt(0));
 /** Every bar as pitches and lengths. */
 const music = (s: Score) => s.parts.map((p) => p.measures.map((m) => voicesOf(m).map((v) => v.events.map((e) => `${e.pitches.map((x) => midi(x)).join('+') || 'r'}:${eventTicks(e, 0)}`).join(' '))));
+/** The bar structure, and the grace notes, hairpins and dynamics on each note. */
+const marks = (s: Score) => [
+  s.bars.map((b) => [b.repeatStart, b.repeatEnd, b.ending?.numbers, b.markers ?? b.marker, b.barline]),
+  s.parts.map((p) => p.measures.map((m) => m.events.map((e) => [e.graces?.map((g) => `${g.pitches.map(midi)}${g.slash ? '/' : ''}`), e.hairpinStart, e.hairpinEnd, e.dynamic]))),
+];
 
 describe('PDF import', () => {
   const want = music(fromMusicXml(source).score);
@@ -28,6 +37,28 @@ describe('PDF import', () => {
     const { score } = await fromPdfWith(await pdfjs(), bytes(pdf));
     expect(score.title).toBe('Piano Test');
     expect(music(score)).toEqual(want);
+  }, 30_000);
+
+  const duet = fromMusicXml(duetSource).score;
+  test.each([
+    ['MuseScore', museScoreDuet],
+    ['LilyPond', lilyPondDuet],
+  ])('reads repeats, endings, jumps, hairpins and grace notes over three pages (%s)', async (_, pdf) => {
+    const { score, warnings } = await fromPdfWith(await pdfjs(), bytes(pdf));
+    expect(score.parts.map((p) => p.name)).toEqual(['Flute', 'Violoncello']);
+    expect(music(score)).toEqual(music(duet));
+    expect(marks(score)).toEqual(marks(duet));
+    expect(warnings).toHaveLength(1);
+  }, 30_000);
+
+  test('says when it stops at the page limit, and can be cancelled', async () => {
+    const { warnings } = await fromPdfWith(await pdfjs(), bytes(museScoreDuet), { maxPages: 2 });
+    expect(warnings).toContain('This PDF has 3 pages; only the first 2 were read.');
+    const abort = new AbortController();
+    const pages: number[] = [];
+    const read = fromPdfWith(await pdfjs(), bytes(museScoreDuet), { signal: abort.signal, onProgress: (done) => (pages.push(done), abort.abort()) });
+    await expect(read).rejects.toThrow(/abort/i);
+    expect(pages).toEqual([1]);
   }, 30_000);
 
   test('says a PDF without drawn music is a scan', async () => {
