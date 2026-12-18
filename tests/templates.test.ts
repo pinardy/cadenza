@@ -55,7 +55,7 @@ describe('built-in templates', () => {
   it('SATB: vocal names, choir bracket; with piano the piano is braced and outside the bracket', () => {
     const choir = scoreFromTemplate(t('satb'));
     expect(choir.parts.map((p) => p.name)).toEqual(['Soprano', 'Alto', 'Tenor', 'Bass']);
-    expect(choir.parts.map((p) => p.clef)).toEqual(['treble', 'treble', 'treble', 'bass']);
+    expect(choir.parts.map((p) => p.clef)).toEqual(['treble', 'treble', 'treble8vb', 'bass']);
     const withPiano = scoreFromTemplate(t('satb-piano'));
     expect(withPiano.parts).toHaveLength(6);
     const [rh, lh] = withPiano.parts.slice(4);

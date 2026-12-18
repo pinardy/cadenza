@@ -470,7 +470,7 @@ K:F
     expect(parseKey('Gmix').fifths).toBe(0);
     expect(parseKey('Bb').fifths).toBe(-2);
     expect(parseKey('F#m clef=bass')).toEqual({ fifths: 3, clef: 'bass' });
-    expect(parseMeter('C|')).toEqual({ beats: 2, beatType: 2 });
+    expect(parseMeter('C|')).toEqual({ beats: 2, beatType: 2, symbol: 'cut' });
     expect(parseMeter('6/8')).toEqual({ beats: 6, beatType: 8 });
   });
 

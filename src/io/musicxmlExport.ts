@@ -41,8 +41,9 @@ export const TYPE_NAMES: Record<DurationBase, string> = {
   '32': '32nd',
 };
 
-const CLEF_XML: Record<Clef, { sign: string; line: number }> = {
+const CLEF_XML: Record<Clef, { sign: string; line: number; octave?: number }> = {
   treble: { sign: 'G', line: 2 },
+  treble8vb: { sign: 'G', line: 2, octave: -1 },
   bass: { sign: 'F', line: 4 },
   alto: { sign: 'C', line: 3 },
   tenor: { sign: 'C', line: 4 },
@@ -358,7 +359,7 @@ function attributesXml(score: Score, m: number, block: Part[], unit: number): st
   if (m === 0 || bar.key !== undefined) xml += `<key><fifths>${displayKeyAt(score, block[0], m, false)}</fifths></key>`;
   if (m === 0 || bar.time) {
     const t = timeAt(score, m);
-    xml += `<time><beats>${t.beats}</beats><beat-type>${t.beatType}</beat-type></time>`;
+    xml += `<time${t.symbol ? ` symbol="${t.symbol}"` : ''}><beats>${t.beats}</beats><beat-type>${t.beatType}</beat-type></time>`;
   }
   if (m === 0) {
     if (block.length > 1) xml += `<staves>${block.length}</staves>`;
@@ -368,7 +369,7 @@ function attributesXml(score: Score, m: number, block: Part[], unit: number): st
       // Guitar and rhythm section: tablature only is a TAB clef on a staff of one line per string.
       const tab = tabMode(part);
       if (tab === 'only') xml += `<clef${number}><sign>TAB</sign><line>5</line></clef>`;
-      else xml += `<clef${number}><sign>${c.sign}</sign><line>${c.line}</line></clef>`;
+      else xml += `<clef${number}><sign>${c.sign}</sign><line>${c.line}</line>${c.octave ? `<clef-octave-change>${c.octave}</clef-octave-change>` : ''}</clef>`;
     });
     block.forEach((part, si) => (xml += staffDetailsXml(part, block.length > 1 ? si + 1 : null)));
     // Percussion: a single-line staff says so.
@@ -381,7 +382,7 @@ function attributesXml(score: Score, m: number, block: Part[], unit: number): st
       const clef = clefAt(part, m);
       if (clef === clefAtEnd(part, m - 1)) return;
       const c = CLEF_XML[clef];
-      xml += `<clef${block.length > 1 ? ` number="${si + 1}"` : ''}><sign>${c.sign}</sign><line>${c.line}</line></clef>`;
+      xml += `<clef${block.length > 1 ? ` number="${si + 1}"` : ''}><sign>${c.sign}</sign><line>${c.line}</line>${c.octave ? `<clef-octave-change>${c.octave}</clef-octave-change>` : ''}</clef>`;
     });
   }
   return `${xml}</attributes>\n`;
@@ -598,7 +599,7 @@ function midBarClefs(part: Part, m: number, cap: number, voice: VoiceNo, staff: 
   for (const spot of clefSpots(part, m, cap)) {
     if (spot.voice !== voice) continue;
     const c = CLEF_XML[spot.clef];
-    out.set(spot.at, (out.get(spot.at) ?? '') + `      <attributes><clef${staff ? ` number="${staff}"` : ''}><sign>${c.sign}</sign><line>${c.line}</line></clef></attributes>\n`);
+    out.set(spot.at, (out.get(spot.at) ?? '') + `      <attributes><clef${staff ? ` number="${staff}"` : ''}><sign>${c.sign}</sign><line>${c.line}</line>${c.octave ? `<clef-octave-change>${c.octave}</clef-octave-change>` : ''}</clef></attributes>\n`);
   }
   return out;
 }

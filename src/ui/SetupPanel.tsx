@@ -8,7 +8,7 @@ import { displayShift, soundsHint } from '../model/written';
 import { keyLabel } from '../model/pitch';
 import { barNumber, clefAt, isGroupEnd, keyAt, locate, timeAt } from '../model/score';
 import { barlineKind, barMarkers, endingRun, MARKER_LABELS, repeatTimes, type BarlineKind } from '../model/structure';
-import { barTicks } from '../model/durations';
+import { barTicks, parseTimeId, timeId } from '../model/durations';
 import type { BarMarker, Clef, Score, TimeSig } from '../model/types';
 import {
   addBarAtEnd,
@@ -62,9 +62,11 @@ export const TIME_CHOICES: TimeSig[] = [
   { beats: 2, beatType: 4 },
   { beats: 3, beatType: 4 },
   { beats: 4, beatType: 4 },
+  { beats: 4, beatType: 4, symbol: 'common' },
   { beats: 5, beatType: 4 },
   { beats: 6, beatType: 4 },
   { beats: 2, beatType: 2 },
+  { beats: 2, beatType: 2, symbol: 'cut' },
   { beats: 3, beatType: 2 },
   { beats: 3, beatType: 8 },
   { beats: 6, beatType: 8 },
@@ -74,10 +76,76 @@ export const TIME_CHOICES: TimeSig[] = [
   { beats: 7, beatType: 8 },
 ];
 
+const BEAT_TYPES = [1, 2, 4, 8, 16, 32];
+const OTHER = 'other';
+
+function timeName(t: TimeSig): string {
+  return t.symbol === 'common' ? 'C (common time)' : t.symbol === 'cut' ? '¢ (cut time)' : timeId(t);
+}
+
+/** Time signature: the usual ones, or any other (1 to 32 beats over 1, 2, 4, 8, 16 or 32). */
+export function TimeField({ value, onChange }: { value: TimeSig; onChange: (t: TimeSig) => void }) {
+  const listed = TIME_CHOICES.some((t) => timeId(t) === timeId(value));
+  const [picked, setOther] = useState(false);
+  const other = picked || !listed;
+  return (
+    <>
+      <label className="labelled">
+        <span>Time signature</span>
+        <select
+          className="field"
+          value={other ? OTHER : timeId(value)}
+          onChange={(e) => {
+            const t = parseTimeId(e.target.value);
+            setOther(!t);
+            if (t) onChange(t);
+          }}
+        >
+          {TIME_CHOICES.map((t) => (
+            <option key={timeId(t)} value={timeId(t)}>
+              {timeName(t)}
+            </option>
+          ))}
+          <option value={OTHER}>Other…</option>
+        </select>
+      </label>
+      {other && (
+        <div className="row">
+          <label className="labelled">
+            <span>Beats</span>
+            <input
+              className="field"
+              type="number"
+              min={1}
+              max={32}
+              value={value.beats}
+              onChange={(e) => {
+                const t = parseTimeId(`${Math.round(Number(e.target.value))}/${value.beatType}`);
+                if (t) onChange(t);
+              }}
+            />
+          </label>
+          <label className="labelled">
+            <span>Beat value</span>
+            <select className="field" value={value.beatType} onChange={(e) => onChange({ beats: value.beats, beatType: Number(e.target.value) })}>
+              {BEAT_TYPES.map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </>
+  );
+}
+
 export const KEY_CHOICES = [-7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7];
 
 const CLEFS: { id: Clef; label: string }[] = [
   { id: 'treble', label: 'Treble' },
+  { id: 'treble8vb', label: 'Treble 8vb' },
   { id: 'alto', label: 'Alto' },
   { id: 'tenor', label: 'Tenor' },
   { id: 'bass', label: 'Bass' },
@@ -102,8 +170,6 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   // Staves: ossias are not instruments.
   const parts = realParts(score.parts);
   const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
-  const timeId = (t: TimeSig) => `${t.beats}/${t.beatType}`;
-  const timeChoices = TIME_CHOICES.some((t) => timeId(t) === timeId(time)) ? TIME_CHOICES : [time, ...TIME_CHOICES];
 
   return (
     <Modal title="Score setup" kind="sheet" onClose={onClose}>
@@ -206,23 +272,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
 
       <SetupSection id="bar" title={`Bar ${barNumber(score, bar)} onwards`}>
         <p className="setup-note">Changes start at the selected bar and run until the next change.</p>
-        <label className="labelled">
-          <span>Time signature</span>
-          <select
-            className="field"
-            value={timeId(time)}
-            onChange={(e) => {
-              const [beats, beatType] = e.target.value.split('/').map(Number);
-              setTimeAtSelection({ beats, beatType });
-            }}
-          >
-            {timeChoices.map((t) => (
-              <option key={timeId(t)} value={timeId(t)}>
-                {timeId(t)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <TimeField key={bar} value={time} onChange={setTimeAtSelection} />
         <label className="labelled">
           {/* Transposing instruments: the key is chosen at concert pitch; their staves show it transposed. */}
           <span>Key signature{parts.some((p) => displayShift(p.instrument, true) === null && displayShift(p.instrument, false)) ? ' (concert pitch)' : ''}</span>
