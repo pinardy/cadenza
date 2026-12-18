@@ -9,6 +9,23 @@ import { togglePerformance } from '../state/performance';
 import { togglePencilMarks } from '../state/pencilMarks';
 import { dispatch, ignoreKey, type CommandLayer } from './keymap';
 import { keymap, onSequenceMiss, sequencer } from './keymapStore';
+import { openCommandSearch } from './commandSearch';
+
+/** What the keymap's commands run against (also used by the menu bar and command search). */
+export function commandLayer(onHelp: () => void): CommandLayer {
+  return {
+    ...cmd,
+    ...review,
+    togglePencilMarks,
+    toggleRecording,
+    toggleMic,
+    state: () => filteredAsRange(store.get()),
+    help: onHelp,
+    perform: togglePerformance,
+    commandSearch: openCommandSearch,
+    embedded,
+  };
+}
 
 /**
  * Desktop keyboard entry, modelled on Sibelius where it has a convention.
@@ -18,7 +35,7 @@ import { keymap, onSequenceMiss, sequencer } from './keymapStore';
  */
 export function useShortcuts(onHelp: () => void): void {
   useEffect(() => {
-    const layer: CommandLayer = { ...cmd, ...review, togglePencilMarks, toggleRecording, toggleMic, state: () => filteredAsRange(store.get()), help: onHelp, perform: togglePerformance, embedded };
+    const layer = commandLayer(onHelp);
     onSequenceMiss((text) => store.set({ notice: { text, kind: 'info' } }));
     function onKey(e: KeyboardEvent) {
       if (dispatch(e, layer, keymap.bindings(), undefined, sequencer)) return;

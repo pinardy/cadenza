@@ -1,6 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ScoreView } from './render/ScoreView';
-import { closeGoToBar, dismissNotice } from './state/commands';
+import { closeGoToBar, dismissNotice, toggleProperties, toggleSidePanel } from './state/commands';
 import { useEditor } from './state/store';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
@@ -187,6 +187,10 @@ export function App() {
     </main>
   );
 
+  const properties = useEditor((s) => s.properties);
+  const sidePanelMenu = useMemo(() => ({ shown: sidePanel, toggle: () => toggleSidePanel() }), [sidePanel]);
+  const propertiesMenu = useMemo(() => ({ shown: properties, toggle: () => toggleProperties() }), [properties]);
+
   return (
     <div className="app">
       <TopBar
@@ -199,6 +203,8 @@ export function App() {
         onKeys={keys}
         onFilm={film}
         onMixer={mixer}
+        sidePanel={desktop ? sidePanelMenu : undefined}
+        properties={desktop ? propertiesMenu : undefined}
       />
       <Timeline />
       <PrintComments />
