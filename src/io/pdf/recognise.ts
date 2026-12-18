@@ -8,7 +8,7 @@
  * Pure: no pdf.js and no DOM here (see extract.ts for reading the PDF).
  */
 import type { PdfGlyph, PdfLine, PdfPage, PdfShape } from './types';
-import { isMusicFont, symbolOf, type Artic, type HeadType, type Sym } from './symbols';
+import { isMusicFont, musicFontText, symbolOf, type Artic, type HeadType, type Sym } from './symbols';
 import { TICKS_PER_QUARTER } from '../../model/durations';
 
 // --- Staves --------------------------------------------------------------------------------------
@@ -134,6 +134,13 @@ interface Chord {
   up: boolean;
   slurStart?: boolean;
   slurStop?: boolean;
+  /** Grace notes leading into this chord, in order (small chords of their own). */
+  graces?: Chord[];
+  /** A grace chord: whether its stem is slashed (acciaccatura). */
+  grace?: { slash: boolean };
+  /** A hairpin starts at this chord, or one ends at it. */
+  wedge?: 'crescendo' | 'diminuendo';
+  wedgeStop?: boolean;
 }
 
 interface RestItem {
@@ -198,6 +205,23 @@ interface Measure {
   key: number | null;
   time: { beats: number; beatType: number; symbol?: 'common' | 'cut' } | null;
   barline?: 'light-heavy' | 'light-light';
+  /** Repeat barlines: a start repeat at the bar's left (or right after its right barline), an end repeat at its right. */
+  repeatStart?: boolean;
+  repeatAfter?: boolean;
+  repeatEnd?: boolean;
+  /** A 1st (2nd, ...) ending bracket over the bar: its numbers ('' for one carried on from the system before). */
+  ending?: { numbers: string; first: boolean; last: boolean; closed: boolean };
+  /** Segno and coda signs at the bar's start; D.C., D.S., Fine and To Coda at its end. */
+  signs: ('segno' | 'coda')[];
+  jumps: string[];
+}
+
+/** What was seen but not read, counted over the whole score for the warnings. */
+interface Unread {
+  cues: number;
+  graces: number;
+  hairpins: number;
+  endings: number;
 }
 
 export interface Recognised {
@@ -218,6 +242,7 @@ export function recognise(pages: PdfPage[]): Recognised {
   let musicGlyphs = 0;
   let noteCount = 0;
   const texts: { page: number; words: Word[] }[] = [];
+  const unread: Unread = { cues: 0, graces: 0, hairpins: 0, endings: 0 };
 
   pages.forEach((page, pageNo) => {
     const syms: Placed<Sym>[] = [];
@@ -225,7 +250,13 @@ export function recognise(pages: PdfPage[]): Recognised {
     for (const g of page.glyphs) {
       const s = symbolOf(g);
       if (s) syms.push({ g, s });
-      else if (!isMusicFont(g) && g.unicode && g.unicode.trim()) textGlyphs.push(g);
+      else if (!isMusicFont(g)) {
+        if (g.unicode && g.unicode.trim()) textGlyphs.push(g);
+      } else {
+        // Digits set in the music font (LilyPond's volta numbers).
+        const text = musicFontText(g);
+        if (text) textGlyphs.push({ ...g, unicode: text });
+      }
     }
     musicGlyphs += syms.length;
     const words = groupWords(textGlyphs);
@@ -233,13 +264,25 @@ export function recognise(pages: PdfPage[]): Recognised {
     const staves = findStaves(page, pageNo);
     if (!staves.length) return;
     const braces = syms.filter((p) => p.s.k === 'brace').map((p) => p.g);
-    for (const sys of findSystems(staves, page, braces)) {
-      const measures = readSystem(sys, syms, page, words, warnings);
+    const pageSystems = findSystems(staves, page, braces);
+    pageSystems.forEach((sys, k) => {
+      // What lies between two systems goes to the nearer one.
+      const above = pageSystems[k - 1];
+      const below = pageSystems[k + 1];
+      const reach = {
+        top: above ? (bottom(above[above.length - 1]) + top(sys[0])) / 2 : -Infinity,
+        bottom: below ? (bottom(sys[sys.length - 1]) + top(below[0])) / 2 : Infinity,
+      };
+      const measures = readSystem(sys, syms, page, words, unread, reach);
       for (const m of measures) for (const st of m.staves) for (const it of st.items) if (it.kind === 'chord') noteCount += it.heads.length;
       systems.push({ staves: sys, page: pageNo, measures });
-    }
+    });
   });
 
+  if (unread.cues) warnings.push(`${unread.cues} small notes (cue notes) were left out.`);
+  if (unread.graces) warnings.push(`${unread.graces} grace notes with no note after them were left out.`);
+  if (unread.hairpins) warnings.push(`${unread.hairpins} hairpins (crescendo or diminuendo wedges) could not be matched to notes and were left out.`);
+  if (unread.endings) warnings.push(`${unread.endings} 1st or 2nd ending brackets without a readable number were left out.`);
   const staveCount = systems.reduce((n, s) => n + s.staves.length, 0);
   const found = { pages: pages.length, staves: staveCount, notes: noteCount, musicGlyphs };
   if (!systems.length) return { musicXml: '', warnings, found };
@@ -267,6 +310,7 @@ export function recognise(pages: PdfPage[]): Recognised {
   const names = partNames(first.staves, groups, texts[first.page].words);
   const title = titleOf(texts[0]?.words ?? [], first.staves[0]);
 
+  pairHairpins(usable);
   return { musicXml: toXml(usable, groups, names, title, warnings), warnings, found };
 }
 
@@ -361,34 +405,41 @@ function staffAt(staves: Staff[], y: number): number {
   return best;
 }
 
-function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: Word[], warnings: string[]): Measure[] {
+/**
+ * The staff a dynamic or hairpin belongs to: the one above when it stands between two (they go under
+ * their staff), else the nearest.
+ */
+function markStaff(staves: Staff[], y: number): number {
+  const i = staves.findIndex((s, k) => k + 1 < staves.length && y > bottom(s) && y < top(staves[k + 1]));
+  return i >= 0 ? i : staffAt(staves, y);
+}
+
+function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: Word[], unread: Unread, reach: { top: number; bottom: number }): Measure[] {
   const sp = staves[0].sp;
   const x0 = Math.min(...staves.map((s) => s.x0));
   const x1 = Math.max(...staves.map((s) => s.x1));
-  const yTop = top(staves[0]) - sp * 10;
-  const yBot = bottom(staves[staves.length - 1]) + sp * 10;
+  const yTop = Math.max(reach.top, top(staves[0]) - sp * 10);
+  const yBot = Math.min(reach.bottom, bottom(staves[staves.length - 1]) + sp * 10);
   const inSys = (x: number, y: number) => x >= x0 - sp * 3 && x <= x1 + sp && y >= yTop && y <= yBot;
+  // Endings, segno and jumps stand over the system, however close the system above.
+  const overSys = (x: number, y: number) => x >= x0 - sp * 3 && x <= x1 + sp && y >= top(staves[0]) - sp * 10 && y <= bottom(staves[staves.length - 1]);
   const mine = syms.filter((p) => inSys(p.g.x, p.g.y));
   const verticals = page.lines.filter((l) => vertical(l) && inSys(l.x1, (l.y1 + l.y2) / 2));
   const shapes = page.shapes.filter((s) => inSys(s.x + s.w / 2, s.y + s.h / 2));
 
   // Short horizontal lines: ledger lines.
   const ledgers = page.lines.filter((l) => horizontal(l) && Math.abs(l.x2 - l.x1) < sp * 4 && inSys(l.x1, l.y1)).map((l) => ({ y: (l.y1 + l.y2) / 2, x0: Math.min(l.x1, l.x2), x1: Math.max(l.x1, l.x2) }));
-  // Noteheads, by staff. Small ones (grace and cue notes) are noted and set aside.
+  // Noteheads, by staff. Small ones (grace and cue notes) are set aside.
   const heads: Head[] = [];
+  const smallHeads: Head[] = [];
   let normalSize = 0;
   for (const p of mine) if (p.s.k === 'head') normalSize = Math.max(normalSize, p.g.size);
-  let graces = 0;
   for (const p of mine) {
     if (p.s.k !== 'head') continue;
     const si = staffAt(staves, p.g.y);
     if (si < 0) continue;
     const st = staves[si];
     const small = p.g.size < normalSize * 0.8;
-    if (small) {
-      graces++;
-      continue;
-    }
     const pos = Math.round((bottom(st) - p.g.y) / (st.sp / 2));
     const w = p.g.width || st.sp * 1.18;
     // Off the staff a note stands on ledger lines; a notehead with none is a tempo mark's (♩ = 108).
@@ -397,9 +448,8 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       const ledger = ledgers.some((l) => Math.abs(l.y - ledgerY) < st.sp * 0.3 && l.x0 < p.g.x + w && l.x1 > p.g.x);
       if (!ledger) continue;
     }
-    heads.push({ x: p.g.x, y: p.g.y, w, type: p.s.type, pos, small, staff: st });
+    (small ? smallHeads : heads).push({ x: p.g.x, y: p.g.y, w, type: p.s.type, pos, small, staff: st });
   }
-  if (graces) warnings.push(`${graces} small notes (grace or cue notes) were left out.`);
 
   // Stems: thin vertical lines touching a notehead at one end.
   const stems: Stem[] = [];
@@ -438,35 +488,6 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     st.beams = n;
   }
 
-  // Barlines: vertical lines running the height of a staff that are not stems.
-  const bars: { x: number; thick: boolean }[] = [];
-  for (const l of barlineCandidates) {
-    const ly0 = Math.min(l.y1, l.y2);
-    const ly1 = Math.max(l.y1, l.y2);
-    const lx = (l.x1 + l.x2) / 2;
-    if (!staves.some((s) => ly0 <= top(s) + s.sp * 0.4 && ly1 >= bottom(s) - s.sp * 0.4)) continue;
-    if (lx < x0 + sp * 0.5) continue; // the system's own line at its left
-    bars.push({ x: lx, thick: l.width > sp * 0.3 });
-  }
-  // Thick barlines may be filled boxes too wide to be read as lines.
-  for (const s of shapes) if (s.filled && !s.curved && s.w > sp * 0.3 && s.w < sp * 0.9 && staves.some((st) => s.y <= top(st) + 1 && s.y + s.h >= bottom(st) - 1)) bars.push({ x: s.x + s.w / 2, thick: true });
-  bars.sort((a, b) => a.x - b.x);
-  const barXs: { x: number; final: boolean; double: boolean }[] = [];
-  for (const b of bars) {
-    const last = barXs[barXs.length - 1];
-    if (last && b.x - last.x < sp * 1.2) {
-      // The same line drawn again (one piece per staff) is not a second line.
-      if (b.x - last.x > sp * 0.15) {
-        if (b.thick) last.final = true;
-        else last.double = true;
-      } else if (b.thick) last.final = true;
-      last.x = b.x;
-      continue;
-    }
-    barXs.push({ x: b.x, final: b.thick, double: false });
-  }
-  if (!barXs.length || barXs[barXs.length - 1].x < x1 - sp * 2) barXs.push({ x: x1, final: false, double: false });
-
   // Chords: heads sharing a stem, or stemless heads at one x.
   const chords: Chord[] = [];
   const taken = new Set<Head>();
@@ -493,9 +514,160 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     rests.push({ x: p.g.x, y: p.g.y, base: p.s, dots: 0, staff: staves[si] });
   }
 
+  // Grace notes: small heads (with their own small stems, flags and beams) just before a note. A run
+  // of small notes with no note right after it is a cue passage, which is not read.
+  const graceChords: Chord[] = [];
+  const graceStems = verticals.filter((l) => l.width < sp * 0.3);
+  const takenSmall = new Set<Head>();
+  for (const hd of [...smallHeads].sort((a, b) => a.x - b.x)) {
+    if (takenSmall.has(hd)) continue;
+    const touch = sp * 0.25;
+    const stem = graceStems.find((l) => {
+      const lx = (l.x1 + l.x2) / 2;
+      const ly0 = Math.min(l.y1, l.y2);
+      const ly1 = Math.max(l.y1, l.y2);
+      return (Math.abs(lx - hd.x) < touch || Math.abs(lx - (hd.x + hd.w)) < touch) && (Math.abs(hd.y - ly0) < sp * 0.6 || Math.abs(hd.y - ly1) < sp * 0.6) && ly1 - ly0 > sp;
+    });
+    const sx = stem ? (stem.x1 + stem.x2) / 2 : hd.x;
+    const sy0 = stem ? Math.min(stem.y1, stem.y2) : hd.y;
+    const sy1 = stem ? Math.max(stem.y1, stem.y2) : hd.y;
+    // The other heads of a grace chord: on the same stem, or at the same x.
+    const hs = smallHeads.filter((o) => !takenSmall.has(o) && o.staff === hd.staff && (stem ? (Math.abs(sx - o.x) < touch || Math.abs(sx - (o.x + o.w)) < touch) && o.y >= sy0 - sp * 0.6 && o.y <= sy1 + sp * 0.6 : Math.abs(o.x - hd.x) < sp * 0.5));
+    hs.forEach((o) => takenSmall.add(o));
+    const up = stem ? Math.abs(Math.max(...hs.map((o) => o.y)) - sy1) < sp * 0.6 : hd.pos < 4;
+    const end = up ? sy0 : sy1;
+    let beamCount = 0;
+    if (stem) {
+      for (const p of mine) if (p.s.k === 'flag' && Math.abs(p.g.x - sx) < sp * 0.6 && Math.abs(p.g.y - end) < sp) beamCount = Math.max(beamCount, p.s.beams);
+      for (const b of beams) {
+        if (sx < b.x - sp * 0.2 || sx > b.x + b.w + sp * 0.2) continue;
+        const [yt, yb] = beamAt(b, sx);
+        if (Math.abs((yt + yb) / 2 - end) < sp * 1.5) beamCount++;
+      }
+    }
+    // An acciaccatura's slash: a glyph, or a short slanted line across the stem.
+    const slash =
+      mine.some((p) => p.s.k === 'graceslash' && Math.abs(p.g.x - sx) < sp && p.g.y > sy0 - sp && p.g.y < sy1 + sp) ||
+      (!!stem &&
+        page.lines.some((l) => {
+          const dx = Math.abs(l.x2 - l.x1);
+          const dy = Math.abs(l.y2 - l.y1);
+          return dx > sp * 0.4 && dy > sp * 0.3 && dx < sp * 2 && Math.min(l.x1, l.x2) < sx && Math.max(l.x1, l.x2) > sx && Math.max(l.y1, l.y2) > sy0 - sp * 0.3 && Math.min(l.y1, l.y2) < sy1 + sp * 0.3;
+        }));
+    const type = stem ? 'q' : hd.type;
+    graceChords.push({ x: Math.min(...hs.map((o) => o.x)), heads: hs, type, stem: null, beams: stem ? Math.max(1, beamCount) : 0, dots: 0, acc: new Map(), tieStart: new Set(), artics: [], up, grace: { slash } });
+  }
+  graceChords.sort((a, b) => a.x - b.x);
+  for (let i = 0; i < graceChords.length; ) {
+    // A run of grace chords close together on one staff, then the note they lead into.
+    const st = graceChords[i].heads[0].staff;
+    const run = [graceChords[i]];
+    let j = i + 1;
+    for (; j < graceChords.length && graceChords[j].heads[0].staff === st && graceChords[j].x - run[run.length - 1].x < sp * 3.5; j++) run.push(graceChords[j]);
+    const last = run[run.length - 1];
+    const main = chords.filter((c) => c.heads[0].staff === st && c.x > last.x && c.x - last.x < sp * 6).sort((a, b) => a.x - b.x)[0];
+    const cue = run.length > 4 || run.some((g) => g.heads.some((hd) => hd.type === 'h' || hd.type === 'w'));
+    if (main && !cue) main.graces = [...(main.graces ?? []), ...run];
+    else if (cue || run.length > 2) unread.cues += run.reduce((n, g) => n + g.heads.length, 0);
+    else unread.graces += run.length;
+    i = j;
+  }
+
+  // Barlines: vertical lines running the height of a staff that are not stems.
+  const bars: { x: number; thick: boolean; repeat?: 'start' | 'end' | 'both' }[] = [];
+  for (const l of barlineCandidates) {
+    const ly0 = Math.min(l.y1, l.y2);
+    const ly1 = Math.max(l.y1, l.y2);
+    const lx = (l.x1 + l.x2) / 2;
+    if (!staves.some((s) => ly0 <= top(s) + s.sp * 0.4 && ly1 >= bottom(s) - s.sp * 0.4)) continue;
+    if (lx < x0 + sp * 0.5) continue; // the system's own line at its left
+    bars.push({ x: lx, thick: l.width > sp * 0.3 });
+  }
+  // Thick barlines may be filled boxes too wide to be read as lines.
+  for (const s of shapes) if (s.filled && !s.curved && s.w > sp * 0.3 && s.w < sp * 0.9 && staves.some((st) => s.y <= top(st) + 1 && s.y + s.h >= bottom(st) - 1)) bars.push({ x: s.x + s.w / 2, thick: true });
+  // A repeat barline drawn as one glyph.
+  for (const p of mine) if (p.s.k === 'repeat') bars.push({ x: p.g.x + p.g.width / 2, thick: true, repeat: p.s.side });
+  bars.sort((a, b) => a.x - b.x);
+  // Lines close together make one barline: thin-thin (double), thin-thick (final), thick-thin (a start repeat's).
+  const clusters: { x0: number; x: number; lines: { thick: boolean }[]; repeat?: 'start' | 'end' | 'both' }[] = [];
+  for (const b of bars) {
+    const last = clusters[clusters.length - 1];
+    if (last && b.x - last.x < sp * 1.2) {
+      // The same line drawn again (one piece per staff, perhaps a little apart) is not a second line.
+      if (b.x - last.x > sp * 0.3) last.lines.push({ thick: b.thick });
+      else if (b.thick) last.lines[last.lines.length - 1].thick = true;
+      last.x = b.x;
+      last.repeat ??= b.repeat;
+      continue;
+    }
+    clusters.push({ x0: b.x, x: b.x, lines: [{ thick: b.thick }], repeat: b.repeat });
+  }
+  // Repeat dots: two dots in the middle spaces of a staff, just left (end repeat) or right (start repeat) of a barline.
+  const dotLike = mine.filter((p) => p.s.k === 'dot' || p.s.k === 'repdot');
+  const usedDots = new Set<PdfGlyph>();
+  const repeatDots = (cx0: number, cx1: number, side: 'l' | 'r') => {
+    let found = false;
+    for (const st of staves) {
+      const mid = (top(st) + bottom(st)) / 2;
+      const ds = dotLike.filter((p) => Math.abs(p.g.y - mid) < st.sp * 1.1 && (side === 'l' ? p.g.x < cx0 && cx0 - (p.g.x + p.g.width) < st.sp * 1.1 : p.g.x > cx1 && p.g.x - cx1 < st.sp * 1.2));
+      const pair = ds.some((a) => ds.some((b) => b !== a && Math.abs(a.g.x - b.g.x) < st.sp * 0.3 && Math.abs(Math.abs(a.g.y - b.g.y) - st.sp) < st.sp * 0.25));
+      if (pair || ds.some((d) => d.s.k === 'repdot')) {
+        ds.forEach((d) => usedDots.add(d.g));
+        found = true;
+      }
+    }
+    return found;
+  };
+  // Where the music starts: a barline before it (after the clef and key) is a start repeat, not a bar.
+  const firstItem = Math.min(...chords.map((c) => c.x), ...rests.map((r) => r.x), ...graceChords.map((g) => g.x));
+  let leadingRepeat = false;
+  const barXs: { x: number; style?: 'light-light' | 'light-heavy'; repeatEnd: boolean; repeatAfter: boolean }[] = [];
+  for (const c of clusters) {
+    const kinds = c.lines.map((l) => (l.thick ? 'H' : 'L')).join('');
+    const repeatEnd = c.repeat === 'end' || c.repeat === 'both' || repeatDots(c.x0, c.x, 'l');
+    const repeatAfter = c.repeat === 'start' || c.repeat === 'both' || repeatDots(c.x0, c.x, 'r');
+    if (c.x < firstItem && firstItem < x1) {
+      leadingRepeat ||= repeatAfter;
+      continue;
+    }
+    // A repeat barline's style goes with the repeat.
+    const style = repeatEnd || repeatAfter ? undefined : /LH$|^H$/.test(kinds) ? 'light-heavy' : kinds.length > 1 ? 'light-light' : undefined;
+    barXs.push({ x: c.x, style, repeatEnd, repeatAfter });
+  }
+  if (!barXs.length || barXs[barXs.length - 1].x < x1 - sp * 2) barXs.push({ x: x1, repeatEnd: false, repeatAfter: false });
+
+  // 1st and 2nd endings: a bracket over a staff, hooked down at its left (and at its right when
+  // closed), its number under the start ("1.", "2.", "1, 2."). One with no number at the start of a
+  // system carries on the ending of the system before.
+  const voltaWords = new Set<Word>();
+  const brackets: { x0: number; x1: number; numbers: string; closed: boolean }[] = [];
+  const hooks = page.lines.filter(vertical);
+  const hookAt = (x: number, y: number) => hooks.some((h) => Math.abs(h.x1 - x) < sp * 0.4 && Math.abs(Math.min(h.y1, h.y2) - y) < sp * 0.4 && Math.max(h.y1, h.y2) - y > sp * 0.5 && Math.max(h.y1, h.y2) - y < sp * 4);
+  const flat = page.lines.filter(horizontal);
+  for (const l of flat) {
+    const bx0 = Math.min(l.x1, l.x2);
+    const bx1 = Math.max(l.x1, l.x2);
+    const by = (l.y1 + l.y2) / 2;
+    if (bx1 - bx0 < sp * 4 || !overSys(bx0, by)) continue;
+    // Not a staff line (of the system above): those come in fives, a space apart.
+    if (flat.some((o) => Math.abs(Math.abs((o.y1 + o.y2) / 2 - by) - sp) < sp * 0.1 && Math.min(o.x1, o.x2) < bx1 && Math.max(o.x1, o.x2) > bx0)) continue;
+    // Over a staff, clear of it (and below the staff above, if any).
+    const si = staves.findIndex((st) => top(st) > by);
+    if (si < 0 || top(staves[si]) - by < sp * 1.2 || top(staves[si]) - by > sp * 10 || (si > 0 && by < bottom(staves[si - 1]) + sp)) continue;
+    const near = words.filter((w) => !voltaWords.has(w) && w.x >= bx0 - sp * 0.5 && w.x < bx0 + sp * 6 && w.y > by && w.y < by + sp * 3.5).sort((a, b) => a.x - b.x);
+    const label = near.length && near[0].x < bx0 + sp * 3 ? near.map((w) => w.text).join(' ') : '';
+    const numbers = /^\d+[.,]?(\s*[,\u2013-]\s*\d+[.,]?|\s+\d+[.,]?)*$/.test(label) ? (label.match(/\d+/g) ?? []).join(', ') : '';
+    const left = hookAt(bx0, by);
+    if (numbers && left && near[0].x + (near[0].x1 - near[0].x) / 2 < bx0 + (bx1 - bx0) * 0.4) {
+      near.forEach((w) => voltaWords.add(w));
+      brackets.push({ x0: bx0, x1: bx1, numbers, closed: hookAt(bx1, by) });
+    } else if (!numbers && !left && bx0 < firstItem && near.length === 0) {
+      brackets.push({ x0: bx0, x1: bx1, numbers: '', closed: hookAt(bx1, by) });
+    } else if (!numbers && left && hookAt(bx1, by) && bx1 - bx0 > sp * 8 && near.length === 0 && top(staves[si]) - by > sp * 2) unread.endings++;
+  }
+
   // Dots after heads and rests (augmentation dots, not staccato: those are other glyphs).
   const dots = mine.filter((p) => p.s.k === 'dot').map((p) => p.g);
-  const usedDots = new Set<PdfGlyph>();
   const countDots = (right: number, ys: number[]) => {
     let n = 0;
     let at = right;
@@ -516,7 +688,7 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   for (const a of accs) {
     let best: { c: Chord; h: Head } | null = null;
     let dist = Infinity;
-    for (const c of chords)
+    for (const c of [...chords, ...graceChords])
       for (const hd of c.heads) {
         const dx = hd.x - a.g.x;
         if (dx > 0 && dx < sp * 3.5 && Math.abs(hd.y - a.g.y) < sp * 0.35 && dx < dist) {
@@ -534,6 +706,8 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
     const pts = cv.points;
     const left = pts.reduce((a, b) => (b[0] < a[0] ? b : a));
     const right = pts.reduce((a, b) => (b[0] > a[0] ? b : a));
+    // A slur from a grace note to its main note says nothing more.
+    if (graceChords.some((g) => g.heads.some((hd) => Math.abs(hd.x + hd.w / 2 - left[0]) < sp * 1.2 && Math.abs(hd.y - left[1]) < sp * 1.6))) continue;
     const near = (pt: [number, number], side: 'l' | 'r') => {
       let best: { c: Chord; h: Head } | null = null;
       let dist = Infinity;
@@ -565,7 +739,7 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   for (const p of mine) if (p.s.k === 'tuplet') tupletNums.push({ x: p.g.x + p.g.width / 2, y: p.g.y, n: p.s.n });
   const hLines = page.lines.filter((l) => horizontal(l) && inSys(l.x1, l.y1));
   for (const w of words) {
-    if (!/^[2-9]$/.test(w.text) || !inSys(w.x, w.y)) continue;
+    if (!/^[2-9]$/.test(w.text) || !inSys(w.x, w.y) || voltaWords.has(w)) continue;
     const cx = (w.x + w.x1) / 2;
     // Not a bar number (over the start of the system) or a fingering: a tuplet number sits in a
     // bracket or over a beam.
@@ -578,15 +752,17 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   }
 
   // Everything else by staff and bar.
-  const measures: Measure[] = barXs.map(() => ({ staves: staves.map(() => ({ items: [] as Item[], clef: null as Clef | null, voices2: false })), key: null, time: null }));
+  const measures: Measure[] = barXs.map(() => ({ staves: staves.map(() => ({ items: [] as Item[], clef: null as Clef | null, voices2: false })), key: null, time: null, signs: [], jumps: [] }));
   const barOf = (x: number) => {
     const i = barXs.findIndex((b) => x < b.x);
     return i < 0 ? barXs.length - 1 : i;
   };
   barXs.forEach((b, i) => {
-    if (b.final) measures[i].barline = 'light-heavy';
-    else if (b.double) measures[i].barline = 'light-light';
+    measures[i].barline = b.style;
+    if (b.repeatEnd) measures[i].repeatEnd = true;
+    if (b.repeatAfter) measures[i].repeatAfter = true;
   });
+  if (leadingRepeat) measures[0].repeatStart = true;
 
   // Clefs (at the start of each staff or mid-bar), key and time signatures.
   const firstNoteX = (si: number) => Math.min(x1, ...chords.filter((c) => c.heads[0].staff === staves[si]).map((c) => c.x), ...rests.filter((r) => r.staff === staves[si]).map((r) => r.x));
@@ -694,7 +870,7 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
   const DYN = /^(p{1,4}|f{1,4}|mp|mf|sfz|sf|rfz|rf|fp|sfp|fz|sffz)$/;
   for (const d of dynRuns) {
     if (!DYN.test(d.text)) continue;
-    const si = staffAt(staves, d.y);
+    const si = markStaff(staves, d.y);
     if (si < 0) continue;
     const c = nearestChord(d.x + sp, si, sp * 4);
     if (c && !c.dynamic) c.dynamic = d.text;
@@ -733,6 +909,70 @@ function readSystem(staves: Staff[], syms: Placed<Sym>[], page: PdfPage, words: 
       if (c && !c.chordSymbol) c.chordSymbol = w.text.replace('♯', '#').replace('♭', 'b');
     }
   }
+
+  // Endings onto the bars they span.
+  for (const b of brackets) {
+    const covered = measures.map((_, i) => i).filter((i) => barXs[i].x > b.x0 + sp && (i ? barXs[i - 1].x : x0) < b.x1 - sp);
+    covered.forEach((i, k) => {
+      if (measures[i].ending) return; // the same bracket over another part's staff
+      const runsOn = !b.closed && b.x1 > x1 - sp * 1.5;
+      measures[i].ending = { numbers: b.numbers, first: k === 0 && !!b.numbers, last: k === covered.length - 1 && !runsOn, closed: b.closed };
+    });
+  }
+
+  // Segno and coda signs (over the barline where they start, or the bar's start); D.C., D.S., Fine and To Coda.
+  const JUMP = /^(D\.\s?[CS]\.(\s?al\s(Fine|Coda))?|Da Capo(\sal\s(Fine|Coda))?|Dal Segno(\sal\s(Fine|Coda))?|Fine|To Coda)$/;
+  const jumpPhrases = phrases(words.filter((w) => overSys(w.x, w.y))).filter((w) => JUMP.test(w.text));
+  for (const p of syms) {
+    if (p.s.k !== 'mark' || !overSys(p.g.x, p.g.y)) continue;
+    if (jumpPhrases.some((w) => /Coda$/.test(w.text) && Math.abs(w.y - p.g.y) < sp * 2 && p.g.x > w.x1 - sp && p.g.x < w.x1 + sp * 3)) continue; // To Coda ⊕
+    const m = measures[Math.min(measures.length - 1, barOf(p.g.x + p.g.width / 2 + sp * 1.5))];
+    if (!m.signs.includes(p.s.mark)) m.signs.push(p.s.mark);
+  }
+  for (const w of jumpPhrases) {
+    const m = measures[barOf(w.x + sp)];
+    if (!m.jumps.includes(w.text)) m.jumps.push(w.text);
+  }
+
+  // Hairpins: two lines opening from a point (crescendo) or closing to one (diminuendo). A piece at
+  // the start of a system carries one on from the system before; one running to the end goes on.
+  const slants = page.lines
+    .filter((l) => {
+      const dx = Math.abs(l.x2 - l.x1);
+      const dy = Math.abs(l.y2 - l.y1);
+      return dx > sp * 2 && dy > 0.05 && dy < dx * 0.25 && inSys((l.x1 + l.x2) / 2, (l.y1 + l.y2) / 2);
+    })
+    .map((l) => (l.x1 <= l.x2 ? l : { ...l, x1: l.x2, y1: l.y2, x2: l.x1, y2: l.y1 }));
+  const pairedSlants = new Set<PdfLine>();
+  for (const a of slants)
+    for (const b of slants) {
+      if (a === b || pairedSlants.has(a) || pairedSlants.has(b)) continue;
+      if (Math.abs(a.x1 - b.x1) > sp * 0.4 || Math.abs(a.x2 - b.x2) > sp * 0.4 || Math.sign(a.y2 - a.y1) === Math.sign(b.y2 - b.y1)) continue;
+      const gl = Math.abs(a.y1 - b.y1);
+      const gr = Math.abs(a.y2 - b.y2);
+      if (Math.max(gl, gr) < sp * 0.5 || Math.max(gl, gr) > sp * 3 || Math.abs(gl - gr) < sp * 0.4) continue;
+      pairedSlants.add(a);
+      pairedSlants.add(b);
+      const kind = gl < gr ? 'crescendo' : 'diminuendo';
+      const hx0 = Math.min(a.x1, b.x1);
+      const hx1 = Math.max(a.x2, b.x2);
+      const si = markStaff(staves, (a.y1 + a.y2 + b.y1 + b.y2) / 4);
+      const onStaff = si < 0 ? [] : chords.filter((c) => c.heads[0].staff === staves[si]).sort((p, q) => p.x - q.x);
+      if (!onStaff.length) {
+        unread.hairpins++;
+        continue;
+      }
+      const startsHere = !(kind === 'crescendo' && gl > sp * 0.25) && hx0 > firstNoteX(si) - sp;
+      const endsHere = !(kind === 'diminuendo' && gr > sp * 0.25) && hx1 < x1 - sp * 0.6;
+      if (startsHere) {
+        const from = [...onStaff].reverse().find((c) => c.x <= hx0 + sp * 0.5) ?? onStaff[0];
+        from.wedge = kind;
+      }
+      if (endsHere) {
+        const to = [...onStaff].reverse().find((c) => c.x <= hx1 + sp * 0.5) ?? onStaff[0];
+        to.wedgeStop = true;
+      }
+    }
 
   // Into bars, in time order.
   for (const c of chords) {
@@ -827,6 +1067,30 @@ function beamAt(b: PdfShape, x: number): [number, number] {
   return [yt, yb];
 }
 
+/**
+ * Hairpins over the whole score, staff by staff: each start gets an end (at the note before the
+ * next start, or the staff's last note), and an end with no start (a piece carried on from a system
+ * that was not read) is dropped.
+ */
+function pairHairpins(systems: { measures: Measure[] }[]): void {
+  const staffCount = systems[0]?.measures[0]?.staves.length ?? 0;
+  for (let si = 0; si < staffCount; si++) {
+    let open = false;
+    let prev: Chord | null = null;
+    for (const sys of systems)
+      for (const m of sys.measures)
+        for (const it of m.staves[si].items) {
+          if (it.kind !== 'chord') continue;
+          if (it.wedge && open && prev) prev.wedgeStop = true;
+          if (it.wedge) open = true;
+          else if (it.wedgeStop && !open) it.wedgeStop = false;
+          if (it.wedgeStop) open = false;
+          prev = it;
+        }
+    if (open && prev) prev.wedgeStop = true;
+  }
+}
+
 // --- MusicXML ---------------------------------------------------------------------------------------
 
 function esc(s: string): string {
@@ -843,6 +1107,21 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
   out += '</part-list>';
   // The whole score's bars, system after system.
   const all = systems.flatMap((s) => s.measures);
+  // Endings: a bracket carried on to the next system continues; one that is not ends at its last bar.
+  const endings = all.map((m) => (m.ending ? { ...m.ending } : undefined));
+  endings.forEach((e, i) => {
+    if (!e) return;
+    const before = endings[i - 1];
+    if (!e.numbers) {
+      if (!before?.numbers || before.last) {
+        endings[i] = undefined;
+        return;
+      }
+      e.numbers = before.numbers;
+    }
+    const after = endings[i + 1];
+    if (!e.last && !(after && !after.first && (!after.numbers || after.numbers === e.numbers))) e.last = true;
+  });
   // Running state per staff: clef; and the key and time.
   let fitted = 0;
   groups.forEach((g, pi) => {
@@ -873,6 +1152,12 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
         }
       });
       if (attrs) out += `<attributes>${attrs}</attributes>`;
+      // Repeats and endings at the bar's start; segno and coda signs over it (on the top part, as MusicXML has it).
+      const ending = endings[mi];
+      const repeatStart = m.repeatStart || all[mi - 1]?.repeatAfter;
+      const endingNo = ending ? ` number="${ending.numbers}"` : '';
+      if (repeatStart || ending?.first) out += `<barline location="left">${repeatStart ? '<bar-style>heavy-light</bar-style>' : ''}${ending?.first ? `<ending${endingNo} type="start">${ending.numbers.replace(/(\d+)$/, '$1.')}</ending>` : ''}${repeatStart ? '<repeat direction="forward"/>' : ''}</barline>`;
+      if (pi === 0) for (const sign of m.signs) out += `<direction placement="above"><direction-type><${sign}/></direction-type><sound ${sign}="${sign}"/></direction>`;
       const capacity = Math.round((time.beats * 4 * div) / time.beatType);
       g.forEach((si, k) => {
         const st = m.staves[si];
@@ -908,13 +1193,39 @@ function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: numb
           }
         });
       });
-      if (m.barline) out += `<barline location="right"><bar-style>${m.barline}</bar-style></barline>`;
+      if (pi === 0) for (const jump of m.jumps) out += `<direction placement="above"><direction-type><words>${esc(jump)}</words></direction-type>${jumpSound(jump)}</direction>`;
+      const style = m.repeatEnd ? 'light-heavy' : m.barline;
+      if (style || m.repeatEnd || ending?.last) out += `<barline location="right">${style ? `<bar-style>${style}</bar-style>` : ''}${ending?.last ? `<ending${endingNo} type="${ending.closed ? 'stop' : 'discontinue'}"/>` : ''}${m.repeatEnd ? '<repeat direction="backward"/>' : ''}</barline>`;
       out += '</measure>';
     });
     out += '</part>';
   });
   if (fitted) warnings.push(`${fitted} bars did not add up to their time signature and were filled with rests or cut short; check them against the PDF.`);
   return out + '</score-partwise>';
+}
+
+/** The playback meaning of a jump's words. */
+function jumpSound(text: string): string {
+  if (/^(D\.\s?C\.|Da Capo)/.test(text)) return '<sound dacapo="yes"/>';
+  if (/^(D\.\s?S\.|Dal Segno)/.test(text)) return '<sound dalsegno="segno"/>';
+  if (/^To Coda/.test(text)) return '<sound tocoda="coda"/>';
+  return '<sound fine="yes"/>';
+}
+
+const ACCIDENTAL: Record<string, string> = { '-2': 'flat-flat', '-1': 'flat', '0': 'natural', '1': 'sharp', '2': 'double-sharp' };
+
+/** A head's pitch, and its written accidental (which holds to the end of the bar). */
+function pitchOf(hd: Head, it: Chord, clef: Clef, key: number, inBar: Map<number, number>): { pitch: string; accidental: string } {
+  const dia = bottomLine(clef.sign, clef.line, clef.octave) + hd.pos;
+  const step = ((dia % 7) + 7) % 7;
+  const octave = Math.floor(dia / 7);
+  const written = it.acc.get(hd);
+  if (written !== undefined) inBar.set(dia, written);
+  const alter = inBar.get(dia) ?? keyAlter(key, step);
+  return {
+    pitch: `<pitch><step>${STEPS[step]}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`,
+    accidental: written !== undefined ? `<accidental>${ACCIDENTAL[String(written)]}</accidental>` : '',
+  };
 }
 
 function noteXml(it: Item, dur: number, voice: number, staffNo: number, clef: Clef, key: number, inBar: Map<number, number>, whole: boolean): string {
@@ -926,16 +1237,20 @@ function noteXml(it: Item, dur: number, voice: number, staffNo: number, clef: Cl
     return `<note><rest${whole ? ' measure="yes"' : ''}/><duration>${dur}</duration><voice>${voice}</voice>${type}${tup}${staffTag}${tupN ? `<notations>${tupN}</notations>` : ''}</note>`;
   }
   const base = baseOfChord(it);
-  const bl = bottomLine(clef.sign, clef.line, clef.octave);
   const heads = [...it.heads].sort((a, b) => a.pos - b.pos);
-  let s = '';
+  const direction = (wedge: string) => `<direction placement="below"><direction-type><wedge type="${wedge}"/></direction-type>${staffTag}</direction>`;
+  let s = it.dynamic ? `<direction placement="below"><direction-type><dynamics><${it.dynamic}/></dynamics></direction-type>${staffTag}</direction>` : '';
+  if (it.wedge) s += direction(it.wedge);
+  // Grace notes: before the note, taking no time.
+  for (const g of it.graces ?? [])
+    [...g.heads]
+      .sort((a, b) => a.pos - b.pos)
+      .forEach((hd, i) => {
+        const { pitch, accidental } = pitchOf(hd, g, clef, key, inBar);
+        s += `<note><grace${g.grace?.slash ? ' slash="yes"' : ''}/>${i > 0 ? '<chord/>' : ''}${pitch}<voice>${voice}</voice><type>${TYPE_NAME[baseOfChord(g)]}</type>${accidental}<stem>${g.up ? 'up' : 'down'}</stem>${staffTag}</note>`;
+      });
   heads.forEach((hd, i) => {
-    const dia = bl + hd.pos;
-    const step = ((dia % 7) + 7) % 7;
-    const octave = Math.floor(dia / 7);
-    const written = it.acc.get(hd);
-    if (written !== undefined) inBar.set(dia, written);
-    const alter = inBar.get(dia) ?? keyAlter(key, step);
+    const { pitch, accidental } = pitchOf(hd, it, clef, key, inBar);
     const notations: string[] = [];
     if (i === 0 && tupN) notations.push(tupN);
     if (it.tieStart.has(hd)) notations.push('<tied type="start"/>');
@@ -946,12 +1261,12 @@ function noteXml(it: Item, dur: number, voice: number, staffNo: number, clef: Cl
       if (arts.length) notations.push(`<articulations>${arts.join('')}</articulations>`);
       if (it.artics.includes('fermata')) notations.push('<fermata/>');
     }
-    if (i === 0 && it.dynamic) notations.push(`<dynamics><${it.dynamic}/></dynamics>`);
     const lyrics = i === 0 && it.lyric ? it.lyric.map((t, v) => (t ? `<lyric number="${v + 1}"><text>${esc(t)}</text></lyric>` : '')).join('') : '';
     const harmony = i === 0 && it.chordSymbol ? chordXml(it.chordSymbol) : '';
     s += harmony;
-    s += `<note>${i > 0 ? '<chord/>' : ''}<pitch><step>${STEPS[step]}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch><duration>${dur}</duration>${it.tieStart.has(hd) ? '<tie type="start"/>' : ''}<voice>${voice}</voice><type>${TYPE_NAME[base]}</type>${'<dot/>'.repeat(it.dots)}${written !== undefined ? `<accidental>${{ '-2': 'flat-flat', '-1': 'flat', '0': 'natural', '1': 'sharp', '2': 'double-sharp' }[String(written)]}</accidental>` : ''}${tup}<stem>${it.up ? 'up' : 'down'}</stem>${staffTag}${notations.length ? `<notations>${notations.join('')}</notations>` : ''}${lyrics}</note>`;
+    s += `<note>${i > 0 ? '<chord/>' : ''}${pitch}<duration>${dur}</duration>${it.tieStart.has(hd) ? '<tie type="start"/>' : ''}<voice>${voice}</voice><type>${TYPE_NAME[base]}</type>${'<dot/>'.repeat(it.dots)}${accidental}${tup}<stem>${it.up ? 'up' : 'down'}</stem>${staffTag}${notations.length ? `<notations>${notations.join('')}</notations>` : ''}${lyrics}</note>`;
   });
+  if (it.wedgeStop) s += direction('stop');
   return s;
 }
 
