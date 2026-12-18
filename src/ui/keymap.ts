@@ -1006,6 +1006,15 @@ export function formatBinding(b: Binding, opts: LabelOptions): string {
   return b.then ? `${one}${opts.compact ? ' ' : ' then '}${formatBinding(firstPress(b.then), opts)}` : one;
 }
 
+/** A binding as aria-keyshortcuts wants it ('Control+Shift+Z', 'Alt+2', 'Space'); none for sequences. */
+export function ariaShortcut(b: Binding, mac: boolean): string | undefined {
+  if (b.then) return undefined;
+  const key = b.code ? keyName(b) : b.key === ' ' ? 'Space' : b.key && b.key.length === 1 ? b.key.toUpperCase() : b.key;
+  if (!key) return undefined;
+  const shift = b.shift && !(b.key && isSymbol(b.key));
+  return [b.ctrl && (mac ? 'Meta' : 'Control'), b.alt && 'Alt', shift && 'Shift', key].filter(Boolean).join('+');
+}
+
 /** All of a command's bindings, for a table cell. */
 export function formatBindings(list: Binding[], opts: LabelOptions): string {
   return list.map((b) => formatBinding(b, opts)).join(', ');

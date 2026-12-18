@@ -65,6 +65,15 @@ describe('keypad layout', () => {
     }
   });
 
+  it('names each key with the word it shows, for voice control', () => {
+    for (const { key } of allKeys()) {
+      for (const v of [1, 2, 3, 4] as VoiceNo[]) {
+        const caption = resolve(key.caption, ctx(v));
+        if (caption) expect(resolve(key.label, ctx(v)).toLowerCase(), key.id).toContain(caption.toLowerCase());
+      }
+    }
+  });
+
   it('fits each group in one phone row, and each category in the phone dock', () => {
     for (const c of KEYPAD) {
       for (const g of c.groups) {

@@ -862,7 +862,7 @@ kbd {
   box-shadow: none;
 }
 
-.key:disabled > :not(.key-hint) {
+.key:disabled > * {
   opacity: 0.7;
 }
 
@@ -887,7 +887,9 @@ kbd {
   box-shadow: inset 0 -2px 0 #05593b;
 }
 
-.key-hint {
+/* The key hint: drawn from data-hint (see Keypad.tsx), shown only on the desktop keypad. */
+.key[data-hint]::after {
+  content: attr(data-hint);
   display: none;
 }
 
@@ -1529,7 +1531,7 @@ input[type='range'] {
     margin-bottom: -2px;
   }
 
-  .key-hint {
+  .key[data-hint]::after {
     display: block;
     position: absolute;
     top: 4px;
@@ -1540,15 +1542,15 @@ input[type='range'] {
     color: var(--on-ink-dim);
   }
 
-  .key.is-on .key-hint {
+  .key.is-on::after {
     color: #5c4507;
   }
 
-  .key-voice.is-on .key-hint {
+  .key-voice.is-on::after {
     color: #bfe8d6;
   }
 
-  .key:disabled .key-hint {
+  .key:disabled::after {
     color: var(--on-ink-off);
   }
 
@@ -1581,7 +1583,7 @@ input[type='range'] {
 }
 
 @media (hover: none) {
-  .key-hint {
+  .key[data-hint]::after {
     display: none;
   }
 }
@@ -1944,7 +1946,7 @@ input[type='range'] {
     background: var(--ink-high);
   }
 
-  .dock .key-hint {
+  .dock .key[data-hint]::after {
     display: none;
   }
 
@@ -2057,6 +2059,11 @@ input[type='range'] {
 .key-sample {
   font-family: var(--score-text);
   line-height: 1;
+}
+
+.key-sample[data-face]::before,
+.key-sample [data-face]::before {
+  content: attr(data-face);
 }
 
 .key-sample-lyric {
@@ -3343,11 +3350,11 @@ details:not([open]) > .setup-summary::after {
   box-shadow: inset 0 -2px 0 #8a1157;
 }
 
-.key-voice-3.is-on .key-hint {
+.key-voice-3.is-on::after {
   color: #ffe0c2;
 }
 
-.key-voice-4.is-on .key-hint {
+.key-voice-4.is-on::after {
   color: #ffd0ea;
 }
 

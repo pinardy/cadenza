@@ -226,7 +226,7 @@ const notes: KeyCategory = {
       keys: [
         {
           id: 'voice',
-          label: (c) => `Voice ${c.voice}: press for voice ${nextVoice(c.voice)} on this staff`,
+          label: (c) => `V${c.voice}: writing in voice ${c.voice}; press for voice ${nextVoice(c.voice)} on this staff`,
           caption: (c) => `V${c.voice}`,
           cmd: 'setVoice',
           args: (c) => [nextVoice(c.voice)],
@@ -256,7 +256,7 @@ const notes: KeyCategory = {
         },
         {
           id: 'triplet',
-          label: 'Triplet: three notes in the time of two',
+          label: 'Triplet: 3 notes in the time of 2',
           face: { icon: 'triplet', size: 26 },
           cmd: 'tuplet',
           args: [3],
@@ -378,7 +378,7 @@ const marks: KeyCategory = {
 
 const TUPLETS: [number, string][] = [
   [2, 'Duplet: 2 in the time of 3'],
-  [3, 'Triplet: three notes in the time of two'],
+  [3, 'Triplet: 3 notes in the time of 2'],
   [4, 'Quadruplet: 4 in the time of 3'],
   [5, 'Quintuplet: 5 in the time of 4'],
   [6, 'Sextuplet: 6 in the time of 4'],
@@ -550,7 +550,7 @@ const text: KeyCategory = {
         },
         {
           id: 'chordSymbol',
-          label: 'Chord symbol: C, Am7, G7 above the staff',
+          label: 'Chords: chord symbols such as C, Am7, G7 above the staff',
           face: { sample: 'C', sup: '7', cls: 'key-sample-chord' },
           caption: 'Chords',
           span: 2,
@@ -638,7 +638,7 @@ const text: KeyCategory = {
         },
         {
           id: 'expressionText',
-          label: 'Expression text: dolce, espressivo below the staff',
+          label: 'Expr.: expression text such as dolce, espressivo below the staff',
           face: { sample: 'dolce', cls: 'key-sample-expr' },
           caption: 'Expr.',
           span: 2,
@@ -896,8 +896,8 @@ const strings: KeyCategory = {
           id: 'twoNoteTremolo',
           label: (c) =>
             c.marked?.tremolo2
-              ? `Two-note tremolo (now ${c.marked.tremolo2} beam${c.marked.tremolo2 > 1 ? 's' : ''}): press for more beams, then off`
-              : 'Two-note tremolo: this note alternates with the next one (enter both at half the value)',
+              ? `2-note tremolo (now ${c.marked.tremolo2} beam${c.marked.tremolo2 > 1 ? 's' : ''}): press for more beams, then off`
+              : '2-note tremolo: this note alternates with the next one (enter both at half the value)',
           face: { glyph: '\uE1D3\uE222\uE1D3', cls: 'glyph-trem2' },
           caption: '2-note',
           span: 2,
@@ -918,7 +918,7 @@ const strings: KeyCategory = {
       keys: [
         {
           id: 'fingering',
-          label: 'Fingering: 0 to 4 above the note',
+          label: 'Finger: fingering 0 to 4 above the note',
           face: { sample: '13', cls: 'key-sample-finger', stack: true },
           caption: 'Finger',
           span: 2,
@@ -1137,7 +1137,7 @@ const percussion: KeyCategory = {
           id: `drum.${i + 1}`,
           label: (c) => {
             const sound = kitAt(c)?.sounds[i];
-            return sound ? `${sound.name}: write it at the cursor` : `Drum sound ${i + 1}: select a percussion staff first`;
+            return sound ? `${sound.short}: ${sound.name}, written at the cursor` : `Drum sound ${i + 1}: select a percussion staff first`;
           },
           face: { sample: (c) => kitAt(c)?.sounds[i]?.short ?? String(i + 1), cls: 'key-sample-drum' },
           cmd: 'drumSound',

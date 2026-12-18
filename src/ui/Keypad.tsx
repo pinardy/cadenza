@@ -8,7 +8,7 @@ import { move } from '../state/commands';
 import { useEditor } from '../state/store';
 import { guideText, touch } from './guide';
 import { Icon } from './icons';
-import { hintFor, useBindings } from './keymapStore';
+import { ariaShortcutFor, hintFor, useBindings } from './keymapStore';
 import { KEYPAD, groupsFor, resolve, runKey, type Face, type KeyCtx, type KeyDef, type KeyGroup } from './keypadLayout';
 import { RangeBar } from './RangeBar';
 import { useShownScore } from './useShown';
@@ -33,15 +33,17 @@ function KeyFace({ face, c }: { face: Face; c: KeyCtx }) {
   if ('icon' in face) return <Icon name={face.icon} size={face.size} />;
   if ('tuplet' in face) return <TupletMark n={face.tuplet} />;
   const text = resolve(face.sample, c);
+  // A picture of what the key writes ('dolce', 'C7'), drawn from data-face in CSS like the key hint:
+  // not text of the key, so voice control goes by the key's name and caption.
   return (
-    <span className={`key-sample ${face.cls}`} aria-hidden="true">
-      {face.stack ? [...text].map((ch, i) => <span key={i}>{ch}</span>) : text}
-      {face.sup && <sup>{face.sup}</sup>}
+    <span className={`key-sample ${face.cls}`} aria-hidden="true" data-face={face.stack ? undefined : text}>
+      {face.stack && [...text].map((ch, i) => <span key={i} data-face={ch} />)}
+      {face.sup && <sup data-face={face.sup} />}
     </span>
   );
 }
 
-function Key({ def, c, hint }: { def: KeyDef; c: KeyCtx; hint?: string }) {
+function Key({ def, c, hint, shortcut }: { def: KeyDef; c: KeyCtx; hint?: string; shortcut?: string }) {
   const label = resolve(def.label, c);
   const on = def.on?.(c);
   const caption = resolve(def.caption, c);
@@ -52,16 +54,19 @@ function Key({ def, c, hint }: { def: KeyDef; c: KeyCtx; hint?: string }) {
       className={`key${on ? ' is-on' : ''}${def.span ? ' is-wide' : ''}${extra ? ` ${extra}` : ''}`}
       style={def.span ? { gridColumn: `span ${def.span}` } : undefined}
       aria-label={label}
+      aria-keyshortcuts={shortcut}
       aria-pressed={def.on ? !!on : undefined}
       title={hint ? `${label} (${hint})` : label}
       disabled={def.disabled?.(c)}
       data-key={def.id}
       data-quiet={def.quiet || undefined}
+      // The key hint is drawn from data-hint in CSS: not text in the key, so voice control and the
+      // accessible name go by the label alone (aria-keyshortcuts carries the key for assistive tech).
+      data-hint={hint}
       onClick={() => runKey(def, c)}
     >
       {def.face && <KeyFace face={def.face} c={c} />}
       {caption && <span className="key-text">{caption}</span>}
-      {hint && <span className="key-hint">{hint}</span>}
     </button>
   );
 }
@@ -242,7 +247,7 @@ export function Keypad({
             </span>
             {g.keys.map((k) => {
               const id = resolve(k.hint, c);
-              return <Key key={k.id} def={k} c={c} hint={k.hintText ?? (id ? hintFor(bindings, id) : undefined)} />;
+              return <Key key={k.id} def={k} c={c} hint={k.hintText ?? (id ? hintFor(bindings, id) : undefined)} shortcut={id ? ariaShortcutFor(bindings, id) : undefined} />;
             })}
           </div>
         ))}
