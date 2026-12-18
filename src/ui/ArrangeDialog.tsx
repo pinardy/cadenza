@@ -35,7 +35,7 @@ export function ArrangeItems({ item }: { item: (label: string, action: () => voi
     <>
       {item('Explode…', () => openArrange('explode'))}
       {item('Reduce…', () => openArrange('reduce'))}
-      <button type="button" className="menu-item menu-sub" aria-expanded={transform} onClick={() => setTransform(!transform)}>
+      <button type="button" role="menuitem" tabIndex={-1} className="menu-item menu-sub" aria-expanded={transform} onClick={() => setTransform(!transform)}>
         <span>Transform</span>
         <span className="menu-hint" aria-hidden="true">
           {transform ? '▾' : '▸'}

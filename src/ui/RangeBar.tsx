@@ -8,6 +8,7 @@ import { touch } from './guide';
 // Filters
 import { openFilter } from '../state/commands';
 import { FilterBar } from './FilterDialog';
+import { useMenuKeys } from './menuKeys';
 
 /** Actions for a selected passage. It sits at the top of the keypad, so it never covers the score. */
 export function RangeBar({ onTranspose }: { onTranspose: () => void }) {
@@ -15,6 +16,7 @@ export function RangeBar({ onTranspose }: { onTranspose: () => void }) {
   // Arrange: a menu of Explode, Reduce and Transform over the passage.
   const [arrangeOpen, setArrangeOpen] = useState(false);
   const arrangeRef = useRef<HTMLDivElement>(null);
+  const arrangeKeys = useMenuKeys(arrangeOpen, setArrangeOpen);
   useEffect(() => {
     if (!arrangeOpen) return;
     const close = (e: Event) => {
@@ -37,6 +39,7 @@ export function RangeBar({ onTranspose }: { onTranspose: () => void }) {
     <button
       type="button"
       role="menuitem"
+      tabIndex={-1}
       className="menu-item"
       onClick={() => {
         setArrangeOpen(false);
@@ -60,11 +63,20 @@ export function RangeBar({ onTranspose }: { onTranspose: () => void }) {
       {button('Paste', () => void paste(), hint('Ctrl V'))}
       {button('Transpose…', onTranspose, undefined, ' is-wide')}
       <div className="range-arrange" ref={arrangeRef}>
-        <button type="button" className="range-btn" aria-haspopup="menu" aria-expanded={arrangeOpen} title="Explode, reduce or transform the passage" onClick={() => setArrangeOpen(!arrangeOpen)}>
+        <button
+          ref={arrangeKeys.button}
+          type="button"
+          className="range-btn"
+          aria-haspopup="menu"
+          aria-expanded={arrangeOpen}
+          title="Explode, reduce or transform the passage"
+          onClick={() => setArrangeOpen(!arrangeOpen)}
+          onKeyDown={arrangeKeys.onButtonKeyDown}
+        >
           Arrange
         </button>
         {arrangeOpen && (
-          <div className="menu range-arrange-menu" role="menu" aria-label="Arrange">
+          <div className="menu range-arrange-menu" role="menu" aria-label="Arrange" ref={arrangeKeys.menu} onKeyDown={arrangeKeys.onMenuKeyDown}>
             <ArrangeItems item={menuItem} />
           </div>
         )}
