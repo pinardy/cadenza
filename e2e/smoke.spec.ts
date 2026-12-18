@@ -1,6 +1,10 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 
 // Smoke tests of the built app in a real browser (`npm run build`, then `npm run e2e`).
+// They run on desktop (Chromium; in CI also Firefox and WebKit) and on a phone (`isMobile`: iPhone 13 in
+// Chromium), where menus are in the File drawer and there is no hardware keyboard or menu bar.
+
+const KEYBOARD_ONLY = 'keyboard shortcuts and a mouse wheel: not how a phone is used';
 
 let errors: string[] = [];
 
@@ -20,7 +24,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => expect(errors).toEqual([]));
 
-/** Open a menu: on desktop (as here, 1280 × 720 with a mouse) the menu bar's, else the File drawer. */
+/** Open a menu: on desktop (1280 × 720 with a mouse) the menu bar's, else (phone) the File drawer. */
 async function openMenu(page: Page, name = 'File') {
   const bar = page.getByRole('menubar');
   if (await bar.isVisible()) await bar.getByRole('menuitem', { name, exact: true }).click();
@@ -57,7 +61,9 @@ test('opens the example score, plays and pauses with Space, exports a PDF', asyn
   expect(await firstBytes(await download)).toBe('%PDF');
 });
 
-test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page }) => {
+test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page, isMobile, browserName }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
+  test.skip(browserName !== 'chromium', 'Ctrl + wheel may zoom the page itself in Firefox and WebKit');
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   const value = page.locator('.zoom-value');
@@ -79,7 +85,8 @@ test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page }) => 
   await drawsNotes(page);
 });
 
-test('runs a command from the command search (Ctrl + /)', async ({ page }) => {
+test('runs a command from the command search (Ctrl + /)', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   await page.keyboard.press('Control+/');
@@ -92,7 +99,8 @@ test('runs a command from the command search (Ctrl + /)', async ({ page }) => {
   await expect(page.locator('.zoom-value')).toHaveText('110%');
 });
 
-test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page }) => {
+test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   await page.keyboard.press('Control+Alt+KeyG');
@@ -112,7 +120,8 @@ test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page
   await expect(field).toBeHidden();
 });
 
-test('changes the time signature of the selected bar in Properties (desktop), and undoes it', async ({ page }) => {
+test('changes the time signature of the selected bar in Properties (desktop), and undoes it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the Properties panel is desktop only');
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   const heads = page.locator('.engraving .vf-notehead');
@@ -152,7 +161,8 @@ test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   await openFile(page, () => page.keyboard.press('Control+o'), 'tests/fixtures/piano.musicxml', 'Opened piano.musicxml');
 });
 
-test('works offline after one visit', async ({ page, context }) => {
+test('works offline after one visit', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', "Playwright's service worker and offline support is surest in Chromium");
   // The service worker takes over once it has cached the app.
   await page.waitForFunction(async () => !!(await navigator.serviceWorker.ready) && !!navigator.serviceWorker.controller);
   await context.setOffline(true);
@@ -163,7 +173,8 @@ test('works offline after one visit', async ({ page, context }) => {
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
 });
 
-test('desktop: the keypad is docked beside the score page, under a status bar', async ({ page }) => {
+test('desktop: the keypad is docked beside the score page, under a status bar', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the desktop layout');
   const keypad = (await page.getByRole('region', { name: 'Keypad' }).boundingBox())!;
   const paper = (await page.locator('.paper').boundingBox())!;
   expect(keypad.x).toBeGreaterThanOrEqual(paper.x + paper.width);
@@ -172,6 +183,28 @@ test('desktop: the keypad is docked beside the score page, under a status bar', 
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeHidden();
   await page.getByRole('button', { name: 'Show the keypad panel' }).click();
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
+});
+
+test('phone: the keypad is docked at the bottom, writes a note from the piano keys, and the File drawer opens', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the phone layout');
+  const keypad = page.getByRole('region', { name: 'Keypad' });
+  const box = (await keypad.boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(box.y + box.height).toBeGreaterThanOrEqual(screen.height - 2);
+  expect(box.width).toBeGreaterThanOrEqual(screen.width - 2);
+  await expect(page.getByRole('menubar')).toBeHidden();
+
+  const heads = page.locator('.engraving .vf-notehead');
+  const before = await heads.count();
+  await keypad.getByRole('button', { name: 'Piano keys' }).click();
+  await page.getByRole('button', { name: 'C5', exact: true }).click();
+  await expect.poll(() => heads.count()).toBeGreaterThan(before);
+  await expect(page.getByText('to write your first note')).toBeHidden();
+
+  await page.getByRole('button', { name: 'File menu' }).click();
+  await expect(page.getByRole('menu', { name: 'File' }).getByRole('menuitem', { name: 'Export PDF' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'File' })).toBeHidden();
 });
 
 test('has no serious accessibility problems (axe) on the start page, light and dark, and with the File menu open', async ({ page }) => {
