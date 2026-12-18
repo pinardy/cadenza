@@ -179,6 +179,8 @@ docs: explain keyboard shortcuts
 - **pre-commit** checks types and runs the tests.
 - **commit-msg** uses [commitlint](https://commitlint.js.org) to reject badly formed messages.
 
+On GitHub, CI (`.github/workflows/ci.yml`) checks types, runs the tests and builds every pull request and every push to `main`.
+
 ## 🚧 Not done yet
 
 - Two-note tremolos between eighths or shorter (written as beamed notes), and lines on free text
