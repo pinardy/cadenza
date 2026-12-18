@@ -38,7 +38,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Sampled sounds are too big to precache: each pack is cached the first time it is played
         // (CacheFirst, so after that it never goes back to the network). src/audio/sounds.ts

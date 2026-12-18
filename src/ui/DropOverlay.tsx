@@ -57,7 +57,7 @@ export function DropOverlay() {
     <div className="drop-overlay" role="status">
       <div className="drop-overlay-card">
         Drop to open
-        <small>MusicXML, MIDI, ABC or Cadenza files open as new scores</small>
+        <small>MusicXML, MIDI, ABC, PDF or Cadenza files open as new scores</small>
       </div>
     </div>
   );

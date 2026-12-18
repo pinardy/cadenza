@@ -26,6 +26,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - ⌨️ **Keyboard or touch.** Sibelius-style shortcuts, or a touch keypad, an on-screen piano and Write mode.
 - 🎛️ **Your own shortcuts.** Change any shortcut under **Help** → **Change shortcuts…**; Help and the keypad show your keys.
 - 🔁 **MusicXML.** Export `.musicxml`. Import `.musicxml`, `.xml` and `.mxl` from other notation apps; what has to be approximated (64th notes, rarer dynamics, other octave clefs) is listed when the file opens.
+- 📄 **Open PDFs from notation software.** Open (or drop) a PDF exported by MuseScore, LilyPond, Cadenza or another app that writes a SMuFL music font (Bravura and friends) or LilyPond's Emmentaler: staves, parts, clefs, keys, times, notes, chords, rests, dots, beams, ties, slurs, tuplets, two voices, articulations, dynamics, lyrics, chord symbols, title and composer are read from the drawing, in the browser and offline. Scanned or photographed music is a picture, not a drawing: Cadenza says so and points to an OMR program (Audiveris, MuseScore's PDF import, PlayScore, SmartScore) whose MusicXML opens here.
 - 🎹 **MIDI.** Export and open `.mid` files, and play notes in from a MIDI keyboard (Chrome or Edge; turn it on in **Score setup**).
 - 🎹 **Chord playback.** Chord symbols play along as block chords, piano comping, guitar strumming, bass and chords, or jazz (walking bass under drop-2 voicings or guitar shells), with voicings that move as little as they can; N.C. is silent and slash bars play too. Own **Chords** strip in the mixer, a switch in Practice, and its own tracks in MIDI export: **Score setup** → **Chord playback**.
 - 🎸 **Guitar and rhythm section.** Tablature under a guitar or bass guitar staff, or in its place, with frets worked out from the notes (string numbers pick the string) in standard, drop D and other tunings; chord diagrams over chord symbols; beat and rhythm slashes for chord charts (they play silent). Tablature, tunings and slashes travel through MusicXML.
@@ -40,7 +41,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - ✏️ **Pencil marks.** Draw over the score or a part like a pencil on paper (`Ctrl` + `Alt` + `P`, the **Pencil** button or the menu): pencil in graphite, red or blue, a highlighter, an eraser, three thicknesses, stylus pressure, and stamps (circle, breath, V, glasses, up and down bow). Marks stay with their bar when the music reflows, belong to the score or part they were drawn in, undo like any edit, can be hidden, and print.
 - 💾 **Never lose work.** Autosaves in the browser. Save and open score files. Undo and redo everything, even after a reload: each score keeps its own undo history.
 - 📚 **Score library.** Keep many scores in the browser. Open, rename, copy, delete (with undo) and search them under **Scores**.
-- 🔀 **Tabs, devices and other apps.** Open tabs keep the library in step; back up every score to one file to move them to another device; paste ABC tunes or MusicXML from other apps, or drop `.musicxml`, `.mxl`, `.mid`, `.abc` files on the window; two-key shortcuts (Ctrl + J then T) and shortcut sets you can export and import.
+- 🔀 **Tabs, devices and other apps.** Open tabs keep the library in step; back up every score to one file to move them to another device; paste ABC tunes or MusicXML from other apps, or drop `.musicxml`, `.mxl`, `.mid`, `.abc`, `.pdf` files on the window; two-key shortcuts (Ctrl + J then T) and shortcut sets you can export and import.
 - 📤 **Export everything.** One **Export…** dialog for MusicXML (or compressed `.mxl`), MIDI, audio (WAV, MP3 or WebM), SVG or PNG pictures of a passage, a page or every page (1×, 2×, 4×, white or clear; the music font travels inside the SVG), **Copy as image**, and every part in one zip (MusicXML, MIDI and SVG pages, named "Title - Instrument").
 - 📄 **Pages, parts and printing.** Page view on A4 or Letter with your choice of staff size, or continuous view that fits the screen. Parts get multi-bar rests. Add system and page breaks, then print the score, one part or every part, or save them as PDF.
 - 🖨️ **PDF without the print dialog.** Save the score, the part shown, every part in one PDF (a bookmark for each instrument) or each part as its own PDF in a zip, as sharp vector pages on A4 or Letter with the music and text fonts inside (File menu → **Export PDF**, `Ctrl` + `Alt` + `E`, or **Export…** → PDF).
@@ -154,7 +155,7 @@ src/
   model/    The score and every edit to it (plain TypeScript, no React)
   render/   Draws the score with VexFlow
   audio/    Playback with the Web Audio API
-  io/       MusicXML, MIDI and score files
+  io/       MusicXML, MIDI, PDF reading and score files
   state/    App state, autosave, undo, and the commands the UI calls
   ui/       Top bar, keypad, piano, setup panel, dialogs, shortcuts
 tests/      Vitest tests
@@ -183,6 +184,7 @@ On GitHub, CI (`.github/workflows/ci.yml`) checks types, runs the tests and buil
 
 ## 🚧 Not done yet
 
+- PDF import of scans (use an OMR program), of Sibelius's Opus and Finale's Maestro fonts (untested), of more than two voices on a staff, grace notes, hidden or empty staves left out of a system, and repeats, endings, hairpins and other lines
 - Two-note tremolos between eighths or shorter (written as beamed notes), and lines on free text
 - Tuplets nested more than two deep, and nested pairs that need finer timing (5 in 5, 7 in 7, 4 in 4, 2 in 4, 4 in 2, 9 with 3, 6 or 9)
 - Sampled glockenspiel (it uses the built-in synth), and recordings at more than one dynamic level

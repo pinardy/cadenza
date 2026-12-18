@@ -821,7 +821,7 @@ export function openExample(): void {
 }
 
 export async function openFile(): Promise<void> {
-  const file = await pickFile('.musicxml,.xml,.mxl,.mid,.midi,.json,.abc,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/json,text/vnd.abc');
+  const file = await pickFile('.musicxml,.xml,.mxl,.mid,.midi,.json,.abc,.pdf,application/pdf,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/json,text/vnd.abc');
   if (!file) return;
   await openScoreFile(file);
 }
@@ -829,6 +829,7 @@ export async function openFile(): Promise<void> {
 /** Open a score file (picked, or dropped on the window) as a new score in the library. */
 export async function openScoreFile(file: File): Promise<void> {
   try {
+    if (/\.pdf$/i.test(file.name)) notify(`Reading ${file.name}…`);
     const { score, warnings } = await readScoreFile(file);
     openScore(score, warnings.length ? `Opened with changes: ${warnings.join(' ')}` : `Opened ${file.name}.`);
   } catch (err) {
