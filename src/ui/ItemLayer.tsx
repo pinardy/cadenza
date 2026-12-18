@@ -6,7 +6,7 @@
  * handle at each end, a selected slur a handle at each end (its arch is its body). Each drop is one
  * undo step. Boxes are read back from the drawn SVG (render/items.ts measureItems).
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { GROUP_KINDS, ITEM_LABELS, offsetOf, parseItemKey, verticalOnly } from '../model/offsets';
 import type { OffsetKind, Score } from '../model/types';
 import type { Layout } from '../render/engrave';
@@ -49,14 +49,19 @@ export function ItemLayer({ layout, host, hidden }: { layout: Layout; host: HTML
   const drag = useRef<Drag | null>(null);
   const z = layout.zoom;
 
-  // Read the boxes back once the page is drawn (and again once the fonts have loaded).
-  useLayoutEffect(() => {
+  // Read the boxes back once the page is drawn and shown (and again once the fonts have loaded).
+  // Reading them forces the browser to lay out the drawing, so it waits until the browser is idle
+  // instead of holding up the frame that shows an edit; systems not drawn again are not measured again.
+  useEffect(() => {
     if (!host) return;
-    setBoxes(measureItems(host, z));
     let live = true;
-    void document.fonts?.ready.then(() => live && setBoxes(measureItems(host, z)));
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const task = idle(() => live && setBoxes(measureItems(host, z)), { timeout: 500 });
+    void document.fonts?.ready.then(() => live && setBoxes(measureItems(host, z, true)));
     return () => {
       live = false;
+      cancel(task);
     };
   }, [layout, host, z]);
 
