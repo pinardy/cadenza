@@ -157,18 +157,27 @@ test('desktop: the keypad is docked beside the score page, under a status bar', 
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
 });
 
-test('has no serious accessibility problems (axe) with the File menu open', async ({ page }) => {
+test('has no serious accessibility problems (axe) on the start page, light and dark, and with the File menu open', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.getByText('to write your first note')).toBeVisible();
+  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
+  expect(await axeProblems(page)).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  expect(await axeProblems(page)).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'light' });
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   await openMenu(page);
-  await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
-  const found = await page.evaluate(async () => {
+  expect(await axeProblems(page)).toEqual([]);
+});
+
+/** Serious or critical axe findings on the page as it is (axe is already loaded). */
+async function axeProblems(page: Page): Promise<string[]> {
+  return page.evaluate(async () => {
     const { axe } = window as unknown as { axe: typeof import('axe-core') };
     return (await axe.run()).violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes[0].target}`);
   });
-  expect(found).toEqual([]);
-});
+}
 
 /** The first four bytes of a download, as text. */
 async function firstBytes(download: Download): Promise<string> {

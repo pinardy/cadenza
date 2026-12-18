@@ -46,6 +46,8 @@
   --paper: #ffffff;
   --cobalt: #1f55e0;
   --cobalt-wash: rgba(31, 85, 224, 0.1);
+  /* Text links: cobalt, a shade darker so it reads on the grey desk as well as on white. */
+  --link: #1a4bc8;
   --vermilion: #d4471a;
   /* Sibelius marks voice 2 in green (voices 3 and 4 below). */
   --voice2: #0a8a5c;
@@ -84,6 +86,7 @@
     --surface-hover: #253760;
     --text: #e9edf5;
     --muted: #a3b1cc;
+    --link: #8fb0ff;
     --line: #344a78;
     --line-soft: #2a3d66;
     --focus: var(--brass);
@@ -575,7 +578,7 @@ button:disabled {
   margin: 12px auto 0;
   padding: 0 16px;
   text-align: center;
-  color: #535e72;
+  color: var(--muted);
   line-height: 1.6;
 }
 
@@ -595,7 +598,7 @@ kbd {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cobalt);
+  color: var(--link);
   font-weight: 550;
   text-decoration: underline;
   text-decoration-thickness: 1px;
@@ -3701,7 +3704,7 @@ details:not([open]) > .setup-summary::after {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--cobalt);
+  color: var(--link);
   font: inherit;
   text-decoration: underline;
   cursor: pointer;
