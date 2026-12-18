@@ -48,6 +48,8 @@ const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.Mi
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
 // Go to bar
 const GoToBarDialog = lazy(() => import('./ui/GoToBarDialog').then((m) => ({ default: m.GoToBarDialog })));
+// Properties panel (desktop): a chunk of its own, since phones and tablets never show it.
+const PropertiesPanel = lazy(() => import('./ui/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
 // Review: versions, comments, timeline
 const CompareBar = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.CompareBar })));
 const ReviewOverlays = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.ReviewOverlays })));
@@ -209,7 +211,9 @@ export function App() {
             </div>
             {sidePanel ? (
               <SidePanel onHelp={help} onTranspose={transpose} typingText={typingText} typingFree={typingFree}>
-                {/* Properties (the PropertiesPanel) goes here, below the keypad. */}
+                <Suspense fallback={null}>
+                  <PropertiesPanel onTranspose={transpose} />
+                </Suspense>
               </SidePanel>
             ) : (
               <SidePanelToggle open={false} />

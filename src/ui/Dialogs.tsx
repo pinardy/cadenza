@@ -14,7 +14,7 @@ import { touch } from './guide';
 import { GROUPS, formatBinding, helpRows, type Group } from './keymap';
 import { isMac, labelOptions, useBindings, useHasKeyboard } from './keymapStore';
 import { Modal } from './Modal';
-import { KEY_CHOICES, TimeField } from './SetupPanel';
+import { KEY_CHOICES, TimeField } from './BarSettings';
 
 export function NewScoreDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
