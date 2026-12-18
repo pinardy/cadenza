@@ -50,6 +50,28 @@ test('opens the example score, plays and pauses with Space, exports a PDF', asyn
   expect(await firstBytes(await download)).toBe('%PDF');
 });
 
+test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const value = page.locator('.zoom-value');
+  await page.keyboard.press('Control+Equal');
+  await expect(value).toHaveText('110%');
+  await page.keyboard.press('Control+Minus');
+  await page.keyboard.press('Control+Minus');
+  await expect(value).toHaveText('90%');
+  await page.keyboard.press('Control+0');
+  await expect(value).toHaveText('100%');
+  // The page itself must not zoom: only the score does.
+  const box = (await page.locator('.engraving').first().boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 100);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -300);
+  await page.keyboard.up('Control');
+  await expect(value).not.toHaveText('100%');
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
+  await drawsNotes(page);
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');

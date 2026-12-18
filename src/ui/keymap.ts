@@ -57,6 +57,9 @@ type LayerFns = Pick<
   | 'slur'
   | 'slurShorter'
   | 'tuplet'
+  | 'zoomIn'
+  | 'zoomOut'
+  | 'resetZoom'
   | 'nestTuplet'
   | 'hairpin'
   | 'gliss'
@@ -167,6 +170,7 @@ export const FAMILIES: Record<string, string> = {
   gliss: 'Glissando to the next note: straight or wavy; again to remove it',
   step: 'Move the note (or a passage, in its key) by a step',
   octave: 'Move the note by an octave',
+  zoom: 'Zoom in, zoom out, or back to 100% (Ctrl + scroll wheel zooms too)',
   noteNav: 'Previous or next note',
   barNav: 'Previous or next bar',
   staffNav: 'Staff above or below',
@@ -302,6 +306,10 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'romanNumeral', label: 'Roman numeral under the staff (V7/V, ii6, viio7, Cad64, N6, Ger+6). Space moves on', group: 'Text', keys: [{ code: 'KeyR', ctrl: true, alt: true }], strict: true, run: (c) => c.startText('roman') },
 
   // --- Navigation --------------------------------------------------------------------------
+  // Zoom: Ctrl + = or + (with or without Shift), Ctrl + -, Ctrl + 0, in place of the browser's page zoom.
+  { id: 'zoomIn', label: 'Zoom in', group: 'Navigation', family: 'zoom', keys: [{ key: '=', ctrl: true }, { key: '+', ctrl: true }], run: (c) => c.zoomIn() },
+  { id: 'zoomOut', label: 'Zoom out', group: 'Navigation', family: 'zoom', keys: [{ key: '-', ctrl: true }], run: (c) => c.zoomOut() },
+  { id: 'resetZoom', label: 'Zoom to 100%', group: 'Navigation', family: 'zoom', keys: [{ key: '0', ctrl: true }], run: (c) => c.resetZoom() },
   { id: 'stepUp', label: 'Move the note (or a passage, in its key) up a step', group: 'Navigation', family: 'step', keys: [{ key: 'ArrowUp' }], run: (c) => c.nudge(1) },
   { id: 'stepDown', label: 'Move the note (or a passage, in its key) down a step', group: 'Navigation', family: 'step', keys: [{ key: 'ArrowDown' }], run: (c) => c.nudge(-1) },
   { id: 'octaveUp', label: 'Move the note up an octave', group: 'Navigation', family: 'octave', keys: [{ key: 'ArrowUp', ctrl: true }], run: (c) => c.nudge(7) },

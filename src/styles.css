@@ -320,10 +320,19 @@ button:disabled {
 
 .zoom-value {
   min-width: 44px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
   text-align: center;
   font-variant-numeric: tabular-nums;
   font-size: 13px;
   color: var(--on-ink-dim);
+  cursor: pointer;
+}
+.zoom-value:hover {
+  color: var(--on-ink);
 }
 
 .wide-only {

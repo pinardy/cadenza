@@ -488,15 +488,47 @@ export function ScoreView() {
       if (after === before) el.style.transform = '';
       else pinchDone.current = { fx: cx, fy: cy, ratio: after / before };
     };
+    // Ctrl + scroll wheel (and a trackpad pinch, which browsers send as Ctrl + wheel) zooms the
+    // score, not the page: scaled at once like a pinch, drawn again once the wheel rests.
+    const desk = el.closest('.desk') as HTMLElement | null;
+    let wheel: { zoom0: number; scale: number; cx: number; cy: number; timer: number } | null = null;
+    const commitWheel = () => {
+      if (!wheel) return;
+      const { zoom0, scale, cx, cy } = wheel;
+      wheel = null;
+      const before = store.get().zoom;
+      setZoom(zoom0 * scale);
+      const after = store.get().zoom;
+      if (after === before) el.style.transform = '';
+      else pinchDone.current = { fx: cx, fy: cy, ratio: after / before };
+    };
+    const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (!wheel) {
+        const rect = el.getBoundingClientRect();
+        wheel = { zoom0: store.get().zoom, scale: 1, cx: e.clientX - rect.left, cy: e.clientY - rect.top, timer: 0 };
+        el.style.transformOrigin = `${wheel.cx}px ${wheel.cy}px`;
+      }
+      // Lines (Firefox) and pages to pixels; a mouse notch (about 100 px) is about 20%.
+      const px = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1);
+      wheel.scale = Math.max(0.5 / wheel.zoom0, Math.min(2 / wheel.zoom0, wheel.scale * Math.exp(-px * 0.002)));
+      el.style.transform = `scale(${wheel.scale})`;
+      window.clearTimeout(wheel.timer);
+      wheel.timer = window.setTimeout(commitWheel, 200);
+    };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
     el.addEventListener('touchend', onEnd);
     el.addEventListener('touchcancel', onEnd);
+    desk?.addEventListener('wheel', onWheel, { passive: false });
     return () => {
       el.removeEventListener('touchstart', onStart);
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onEnd);
       el.removeEventListener('touchcancel', onEnd);
+      desk?.removeEventListener('wheel', onWheel);
+      if (wheel) window.clearTimeout(wheel.timer);
     };
   }, []);
 

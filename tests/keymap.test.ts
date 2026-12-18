@@ -80,7 +80,10 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && lower === 'y') cmd.redo();
   else if (mod && lower === 's') {
     if (!embedded) e.shiftKey ? cmd.saveFileAs() : cmd.saveFile();
-  } else if (mod && lower === 'o') void cmd.openFile();
+  } else if (mod && !e.altKey && (key === '=' || key === '+')) cmd.zoomIn();
+  else if (mod && !e.altKey && key === '-') cmd.zoomOut();
+  else if (mod && !e.altKey && key === '0') cmd.resetZoom();
+  else if (mod && lower === 'o') void cmd.openFile();
   else if (mod && lower === 'b') cmd.addBarAtEnd();
   else if (mod && !e.altKey && lower === 'a') cmd.selectAll();
   else if (mod && !e.altKey && lower === 'c') cmd.copySelection();
@@ -336,6 +339,10 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Ctrl+S', () => press('s', { ctrl: true }), {}, ['saveFile()']],
   ['Ctrl+S embedded', () => press('s', { ctrl: true }), { embedded: true }, []],
   ['Ctrl+Shift+S', () => press('s', { ctrl: true, shift: true }), {}, ['saveFileAs()']],
+  ['Ctrl+=', () => press('=', { ctrl: true }), {}, ['zoomIn()']],
+  ['Ctrl++', () => press('+', { ctrl: true, shift: true }), {}, ['zoomIn()']],
+  ['Ctrl+-', () => press('-', { ctrl: true }), {}, ['zoomOut()']],
+  ['Ctrl+0', () => press('0', { ctrl: true }), {}, ['resetZoom()']],
   ['Ctrl+O', () => press('o', { ctrl: true }), {}, ['openFile()']],
   ['Ctrl+B', () => press('b', { ctrl: true }), {}, ['addBarAtEnd()']],
   ['Ctrl+A', () => press('a', { ctrl: true }), {}, ['selectAll()']],
