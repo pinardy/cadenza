@@ -23,7 +23,7 @@ export async function pdfToMusicXml(pdfjs: PdfJs, data: Uint8Array, opts: ReadOp
     read = await readPdf(pdfjs, data, { maxPages: MAX_PAGES, ...opts });
   } catch (err) {
     if (opts.signal?.aborted) throw err;
-    throw new Error('This PDF could not be read (it may be damaged or password-protected).');
+    throw new Error('This PDF could not be read (it may be damaged or password-protected).', { cause: err });
   }
   const { pages, total } = read;
   const r = recognise(pages);
