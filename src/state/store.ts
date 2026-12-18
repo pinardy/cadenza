@@ -91,6 +91,9 @@ export interface EditorState {
   sidePanel: boolean;
   /** Its width in CSS pixels, dragged at its edge. Kept in this browser. */
   sidePanelWidth: number;
+  // --- Properties panel ---
+  /** The Properties panel is shown (desktop layout only; View → Properties). Kept in this browser. */
+  properties: boolean;
 }
 
 /** The side panel's width: dragged between these, 320 px at first. */
@@ -199,9 +202,9 @@ function loadStart(): { score: Score | null; origin: QuickOrigin } {
   }
 }
 
-function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth'>> & { page?: Partial<PageSettings> } {
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> } {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth'>> & { page?: Partial<PageSettings> };
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> };
   } catch {
     return {};
   }
@@ -255,6 +258,7 @@ function initialState(): EditorState {
     goToBarDialog: false,
     sidePanel: prefs.sidePanel !== false,
     sidePanelWidth: clampPanelWidth(prefs.sidePanelWidth ?? SIDE_PANEL_WIDTH),
+    properties: prefs.properties !== false,
   };
 }
 
@@ -309,7 +313,7 @@ class Store {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();
     }
-    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth) this.savePrefs();
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.properties !== prev.properties) this.savePrefs();
     if (this.state.practice !== prev.practice) this.savePractice();
     for (const l of this.listeners) l();
   };
@@ -350,7 +354,7 @@ class Store {
 
   private savePrefs(): void {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, properties: this.state.properties }));
     } catch {
       // Preferences are a convenience only.
     }

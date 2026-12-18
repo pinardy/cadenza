@@ -92,6 +92,23 @@ test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page
   await expect(field).toBeHidden();
 });
 
+test('changes the time signature of the selected bar in Properties (desktop), and undoes it', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const heads = page.locator('.engraving .vf-notehead');
+  const before = await heads.count();
+  const note = (await page.locator('.engraving .vf-notehead').nth(2).boundingBox())!;
+  await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2);
+  const props = page.getByRole('region', { name: 'Properties' });
+  await expect(props.getByRole('heading', { name: 'Note' })).toBeVisible();
+  await props.getByLabel('Time signature').selectOption('3/4');
+  // In 3/4 from bar 1, the last beat of each 4/4 bar no longer fits: the score redraws with fewer notes.
+  await expect.poll(() => heads.count()).toBeLessThan(before);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => heads.count()).toBe(before);
+  await expect(props.getByLabel('Time signature')).toHaveValue('4/4');
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');

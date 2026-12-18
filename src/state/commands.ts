@@ -22,6 +22,8 @@ import { addFreeText, DEFAULT_STYLE, findFreeText, moveFreeText, removeFreeText,
 import { cycleTremoloPair } from '../model/tremolo';
 // Drag items: marks moved by hand.
 import { GROUP_KINDS, moveItem, parseItemKey, pruneOffsets, removeItem, resetItem, resetOffsets, verticalOnly } from '../model/offsets';
+// Properties panel
+import { findOwner, setOffset, type ItemGroup } from '../model/offsets';
 import type { Offset, OffsetKind } from '../model/types';
 import { voicesOf } from '../model/voices';
 import { rangeContains } from '../model/range';
@@ -942,15 +944,7 @@ export function commitText(move: 1 | -1 | 0, hyphen = false): void {
     store.set({ textEntry: null });
     return;
   }
-  apply(
-    entry.kind === 'lyric'
-      ? setLyric(s.score, sel, entry.draft, hyphen)
-      : entry.kind === 'chord'
-        ? setChordSymbol(s.score, sel, entry.draft)
-        : entry.kind === 'figured' || entry.kind === 'roman'
-          ? theory.setTheoryText(s.score, sel, entry.kind, entry.draft)
-          : setTextMark(s.score, sel, entry.kind, entry.draft, hyphen),
-  );
+  apply(textEdit(s.score, sel, entry.kind, entry.draft, hyphen));
   const now = store.get();
   const next = move && now.selection ? textStep(now.score, now.selection, entry.kind, move) : null;
   if (!next) {
@@ -959,6 +953,14 @@ export function commitText(move: 1 | -1 | 0, hyphen = false): void {
   }
   select(next);
   store.set({ textEntry: { kind: entry.kind, draft: textAt(now.score, next, entry.kind) } });
+}
+
+/** Set the text of one kind (a lyric, chord symbol, tempo text...) at a note or rest; empty text removes it. */
+function textEdit(score: Score, sel: Selection, kind: TextKind, text: string, hyphen = false): EditResult | null {
+  if (kind === 'lyric') return setLyric(score, sel, text, hyphen);
+  if (kind === 'chord') return setChordSymbol(score, sel, text);
+  if (kind === 'figured' || kind === 'roman') return theory.setTheoryText(score, sel, kind, text);
+  return setTextMark(score, sel, kind, text, hyphen);
 }
 
 // --- Text and string markings --------------------------------------------------------------------
@@ -2656,4 +2658,119 @@ export function guitarTech(key: GuitarKey): void {
   }
   if (target !== selection) result.selection = selection;
   apply(result);
+}
+
+// --- Properties panel: the selection's properties, edited beside the score (desktop) ----------------
+//
+// Most controls of the panel call the commands above. These are the few edits only the panel makes:
+// the text, level or offset of a selected mark, a selected staff or system text, and a bar's tempo.
+
+/** Show or hide the Properties panel (View → Properties). */
+export function toggleProperties(on?: boolean): void {
+  store.set({ properties: on ?? !store.get().properties });
+}
+
+/** Text kinds of the marks that are text, by item group. */
+export const ITEM_TEXT_KINDS: Partial<Record<ItemGroup, TextKind>> = {
+  expr: 'expr',
+  tempo: 'tempo',
+  chord: 'chord',
+  fingering: 'finger',
+  lyric: 'lyric',
+  lyric2: 'lyric2',
+  lyric3: 'lyric3',
+  lyric4: 'lyric4',
+  lyric5: 'lyric5',
+  figured: 'figured',
+  roman: 'roman',
+};
+
+/** A mark (the selected one by default) and the note or rest it belongs to. */
+function itemOwner(key: string | null = store.get().item): { key: string; group: ItemGroup; sel: Selection } | null {
+  const s = store.get();
+  const item = parseItemKey(key);
+  const owner = item && findOwner(s.score, item.owner);
+  if (!item || !owner || owner.kind !== 'event' || !key) return null;
+  return { key, group: item.group, sel: { partId: owner.partId, eventId: owner.ev.id } };
+}
+
+/**
+ * Change the words of a text mark (a lyric, chord symbol, tempo or expression text...); empty
+ * removes it. `key` names the mark (the selected one by default), so a field left by clicking
+ * elsewhere in the score still changes the mark it was showing.
+ */
+export function setItemText(text: string, key: string | null = store.get().item): void {
+  const found = itemOwner(key);
+  const kind = found && ITEM_TEXT_KINDS[found.group];
+  if (!found || !kind) return;
+  const s = store.get();
+  const hyphen = kind === 'lyric' && !!locate(s.score, found.sel)?.event.lyric?.hyphen;
+  const result = textEdit(s.score, found.sel, kind, text, hyphen);
+  if (result) apply({ score: result.score, selection: s.selection });
+  if (store.get().item === found.key && !text.trim()) store.set({ item: null });
+}
+
+/** Change the level of the selected dynamic (null takes it off). */
+export function setItemDynamic(level: Dynamic | null): void {
+  const found = itemOwner();
+  if (!found || found.group !== 'dynamic') return;
+  const s = store.get();
+  const now = locate(s.score, found.sel)?.event.dynamic;
+  if (!now || now === level) return;
+  // setDynamic takes the mark off when it is given the level it has.
+  const result = edit.setDynamic(s.score, found.sel, level ?? now);
+  if (result) apply({ score: result.score, selection: s.selection });
+  store.set({ item: level ? found.key : null });
+}
+
+/** Put the selected mark at this offset from where it would sit, in staff spaces. Changes in a row share one undo step. */
+export function setItemOffset(offset: Offset): void {
+  const s = store.get();
+  const item = parseItemKey(s.item);
+  if (!item) return;
+  const score = setOffset(s.score, GROUP_KINDS[item.group][0], item.owner, offset);
+  if (score) apply({ score, selection: s.selection }, `item-offset:${s.item}`);
+  store.set({ item: s.item });
+}
+
+/** Put the selected staff or system text at this offset from where it would sit. Changes in a row share one undo step. */
+export function setFreeTextOffset(offset: Offset): void {
+  const s = store.get();
+  const found = findFreeText(s.score, s.freeText);
+  if (!found) return;
+  const score = moveFreeText(s.score, found.text.id, offset);
+  if (score) apply({ score, selection: s.selection }, `free-offset:${found.text.id}`);
+  store.set({ freeText: found.text.id });
+}
+
+/** Change the words, place or style of a staff or system text (the selected one by default). Empty words remove it. */
+export function setFreeTextProps(patch: { text?: string; place?: FreeTextPlace; style?: FreeTextStyle }, id: string | null = store.get().freeText): void {
+  const s = store.get();
+  const found = findFreeText(s.score, id);
+  if (!found) return;
+  if (patch.text !== undefined && !patch.text.trim()) return deleteFreeText(found.text.id);
+  const score = updateFreeText(s.score, found.text.id, patch);
+  if (score) apply({ score, selection: s.selection });
+}
+
+/** The note or rest at the start of a bar that carries its tempo text: the highest staff's that has one, else the top staff's. */
+function barTempoOwner(score: Score, bar: number): Selection | null {
+  const first = (p: Score['parts'][number]) => p.measures[bar]?.events[0];
+  const part = score.parts.find((p) => first(p)?.tempoText) ?? score.parts[0];
+  const ev = part && first(part);
+  return ev ? { partId: part.id, eventId: ev.id } : null;
+}
+
+/** The tempo text at the start of a bar ("Allegro", "♩ = 120"), or "". */
+export function barTempoText(score: Score, bar: number): string {
+  const owner = barTempoOwner(score, bar);
+  return (owner && locate(score, owner)?.event.tempoText) ?? '';
+}
+
+/** Set the tempo text at the start of a bar (the selected one by default); empty removes it. */
+export function setTempoAtBar(text: string, bar = selectedBar()): void {
+  const s = store.get();
+  const owner = barTempoOwner(s.score, bar);
+  const result = owner && setTextMark(s.score, owner, 'tempo', text);
+  if (result) apply({ score: result.score, selection: s.selection });
 }
