@@ -6,7 +6,8 @@
  * does.
  */
 import { strToU8 } from 'fflate';
-import { encodeMp3, loadMp3Encoder, MP3_PACKAGE, recordOpus } from '../audio/encodeAudio';
+import { hasMp3Encoder, recordOpus } from '../audio/encodeAudio';
+import { encodeMp3InWorker, Mp3Cancelled } from '../audio/mp3Encode';
 import { locate } from '../model/score';
 import type { Score } from '../model/types';
 import type { CropPassage } from '../render/exportCrop';
@@ -21,6 +22,8 @@ import { toMusicXml } from '../io/musicxmlExport';
 import { instrumentPartIds, layoutForView, saveFile, visiblePartIds } from './commands';
 import { store, type EditorState } from './store';
 import { getPencil } from './pencilMarks';
+// Pencil marks: already loaded for the screen (this module itself loads only when exporting).
+import { drawPencilOnPages } from '../render/pencil';
 import { layoutKeyOf } from '../model/layouts';
 
 function notify(text: string, kind: 'info' | 'error' = 'info'): void {
@@ -79,9 +82,7 @@ export async function exportAudioAs(opts: { format: AudioFormat; kbps: number })
       const { encodeWav } = await import('../audio/wav');
       download(exportName(score.title, [], 'wav'), encodeWav(channels, sampleRate), 'audio/wav');
     } else if (opts.format === 'mp3') {
-      const Encoder = await loadMp3Encoder();
-      if (!Encoder) throw new Error(`MP3 export needs the ${MP3_PACKAGE} package, which this copy of the app does not include. Choose WAV or WebM instead.`);
-      download(exportName(score.title, [], 'mp3'), encodeMp3(channels, sampleRate, opts.kbps, Encoder), 'audio/mpeg');
+      download(exportName(score.title, [], 'mp3'), await encodeMp3WithProgress(channels, sampleRate, opts.kbps), 'audio/mpeg');
     } else {
       const seconds = Math.round((channels[0]?.length ?? 0) / sampleRate);
       notify(`Recording the WebM file (this takes as long as the music, about ${seconds} seconds)…`);
@@ -90,15 +91,33 @@ export async function exportAudioAs(opts: { format: AudioFormat; kbps: number })
     }
     notify('Audio file saved.');
   } catch (err) {
-    failed(err, 'The audio file could not be made.');
+    if (err instanceof Mp3Cancelled) notify(err.message);
+    else failed(err, 'The audio file could not be made.');
   } finally {
     busy = false;
   }
 }
 
+/**
+ * MP3: encoded in a worker, with the percentage done and a Cancel button in the notice. Once the
+ * notice is dismissed (or replaced) it is not shown again until the file is saved.
+ */
+async function encodeMp3WithProgress(channels: Float32Array[], sampleRate: number, kbps: number): Promise<Uint8Array> {
+  const actions = [{ label: 'Cancel', run: () => job.cancel() }];
+  let shown: EditorState['notice'] = { text: 'Making the MP3 file…', kind: 'info', actions };
+  store.set({ notice: shown });
+  const progress = (fraction: number) => {
+    if (store.get().notice !== shown) return;
+    shown = { text: `Making the MP3 file… ${Math.floor(fraction * 100)}%`, kind: 'info', actions };
+    store.set({ notice: shown });
+  };
+  const job = encodeMp3InWorker(channels, sampleRate, kbps, progress);
+  return job.result;
+}
+
 /** Whether MP3 can be made here (the encoder package is installed). */
 export async function mp3Available(): Promise<boolean> {
-  return !!(await loadMp3Encoder());
+  return hasMp3Encoder();
 }
 
 // --- Graphics -------------------------------------------------------------------------------------
@@ -245,7 +264,7 @@ export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
   const s = store.get();
   notify('Making the PDF…');
   try {
-    const [{ pdfPageSvgs }, { buildPdf }, { drawPencilOnPages }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf'), import('../render/pencil')]);
+    const [{ pdfPageSvgs }, { buildPdf }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf')]);
     // Pencil marks go in as they print (unless printing them is turned off).
     const pencil = getPencil();
     const instruments = zipInstruments(s.score);
