@@ -561,9 +561,10 @@ class Player {
 
   /**
    * Play from a bar. With practice settings, plays slower or faster, loops a run of bars, clicks a
-   * metronome and counts in, all on one look-ahead scheduler.
+   * metronome and counts in, all on one look-ahead scheduler. Pause and resume: with `fromTick`, starts
+   * at that point of the bar, even inside a loop (the first pass skips what comes before it).
    */
-  play(score: Score, fromMeasure: number, onPosition: (p: PlayPosition) => void, onEnd: () => void, settings?: PracticeSettings): void {
+  play(score: Score, fromMeasure: number, onPosition: (p: PlayPosition) => void, onEnd: () => void, settings?: PracticeSettings, fromTick?: number): void {
     this.stop();
     const { ctx, synth } = this.ensure();
     // Sampled sounds: start fetching this score's packs; the synth covers until each one is ready.
@@ -579,20 +580,23 @@ class Player {
     synth.reset();
     this.playing = true;
 
-    // Time 0 of the music, after the count-in.
-    const t0 = ctx.currentTime + 0.12 + plan.preroll;
+    // Pause and resume: how far into the plan to start (0 at the start of the bar).
+    const offset = fromTick === undefined ? 0 : resumeOffset(plan, fromMeasure, fromTick);
+    // Time 0 of the music, after the count-in (before now when resuming part-way into a bar).
+    const start = ctx.currentTime + 0.12 + plan.preroll;
+    const t0 = start - offset;
     // --- Live recording: remember time 0 on the audio clock (see musicStart()).
     this.musicT0 = t0;
     const length = plan.total;
     const looping = plan.loop && length > 0.05;
     const clickLate = (at: number) => at >= ctx.currentTime - 0.01;
 
-    for (const c of plan.countIn) synth.click(t0 - plan.preroll + c.time, c.accent, bus);
+    for (const c of plan.countIn) synth.click(start - plan.preroll + c.time, c.accent, bus);
 
     // One cursor per stream; a pass is one run through the music (one loop).
     let pass = 0;
-    let nextNote = 0;
-    let nextClick = 0;
+    let nextNote = skipTo(plan.notes, offset);
+    let nextClick = skipTo(plan.clicks, offset);
     const pump = () => {
       if (this.bus !== bus) return;
       const horizon = ctx.currentTime + LOOKAHEAD;
@@ -702,6 +706,21 @@ class Player {
 }
 
 export const player = new Player();
+
+// --- Pause and resume ---
+
+/** Seconds into a plan where bar `measureIdx` reaches `tick` (its first time through); 0 when not found. */
+export function resumeOffset(plan: Pick<PlayPlan, 'positions'>, measureIdx: number, tick: number): number {
+  const at = plan.positions.find((p) => p.measureIdx === measureIdx && p.tick >= tick);
+  return at && at.time > 0 ? at.time : 0;
+}
+
+/** Index of the first item at or after `time` (items in time order; a feel nudge a little early still counts). */
+function skipTo(items: { time: number }[], time: number): number {
+  if (time <= 0) return 0;
+  const i = items.findIndex((n) => n.time >= time - 0.03);
+  return i < 0 ? items.length : i;
+}
 
 // --- Guitar and rhythm section ---
 

@@ -91,7 +91,7 @@ export function opusMime(): string | null {
 }
 
 /** Record rendered audio to WebM (Opus) by playing it, silently, into a MediaRecorder. Takes as long as the audio. */
-export async function recordOpus(channels: Float32Array[], sampleRate: number, kbps: number, onProgress?: (fraction: number) => void): Promise<Blob> {
+export async function recordOpus(channels: Float32Array[], sampleRate: number, kbps: number, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<Blob> {
   const mime = opusMime();
   if (!mime) throw new Error('This browser cannot record WebM audio. Choose WAV instead.');
   const ctx = new AudioContext({ sampleRate });
@@ -116,8 +116,13 @@ export async function recordOpus(channels: Float32Array[], sampleRate: number, k
       window.clearInterval(timer);
       recorder.stop();
     };
+    // Cancel: stop the recording where it is (onended then stops the recorder) and drop it.
+    const cancel = () => source.stop();
+    signal?.addEventListener('abort', cancel, { once: true });
     source.start();
     await done;
+    signal?.removeEventListener('abort', cancel);
+    if (signal?.aborted) throw new DOMException('Audio export cancelled.', 'AbortError');
     return new Blob(parts, { type: mime.split(';')[0] });
   } finally {
     void ctx.close();
