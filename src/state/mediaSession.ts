@@ -3,6 +3,9 @@
  * (seek) or a rehearsal mark (previous / next track), and the system's media controls show the
  * score's title and composer. Active from Play until playback stops; a pause keeps it, so Play
  * there carries on. Opening another score ends it. Does nothing where the API is missing.
+ *
+ * Browsers build the session from media elements, not Web Audio, so a silent looping <audio>
+ * element plays alongside. It is its own output: the AudioContext (and recording timing) never waits on it.
  */
 import { locate } from '../model/score';
 import type { Score } from '../model/types';
@@ -15,6 +18,28 @@ const ICONS = [
   { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
   { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
 ];
+
+/** A silent WAV (8 kHz, 8-bit mono, 6 s: Android wants 5 s or more before it shows controls), made here so it works offline. */
+function silentWav(): Blob {
+  const rate = 8000;
+  const n = rate * 6;
+  const b = new DataView(new ArrayBuffer(44 + n));
+  const text = (at: number, t: string) => [...t].forEach((c, i) => b.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF');
+  b.setUint32(4, 36 + n, true);
+  text(8, 'WAVEfmt ');
+  b.setUint32(16, 16, true);
+  b.setUint16(20, 1, true); // PCM
+  b.setUint16(22, 1, true); // mono
+  b.setUint32(24, rate, true);
+  b.setUint32(28, rate, true);
+  b.setUint16(32, 1, true);
+  b.setUint16(34, 8, true);
+  text(36, 'data');
+  b.setUint32(40, n, true);
+  for (let i = 0; i < n; i++) b.setUint8(44 + i, 128); // 8-bit silence
+  return new Blob([b.buffer], { type: 'audio/wav' });
+}
 
 /** The bar that is playing, or the cursor's bar. */
 function currentBar(): number {
@@ -43,6 +68,35 @@ export function startMediaSession(): () => void {
   let scoreKey = '';
   let shown = '';
   let queued = false;
+  /** The silent element, while the session is active. Never muted: browsers skip muted elements. */
+  let audio: HTMLAudioElement | null = null;
+
+  /** Play, pause or release the silent element; the playback state is set once it has changed. */
+  function follow(next: State): void {
+    if (next === 'playing') {
+      try {
+        audio ??= Object.assign(new Audio(URL.createObjectURL(silentWav())), { loop: true });
+      } catch {
+        // No element here: the session still gets its state and handlers.
+      }
+      const started = audio ? Promise.resolve(audio.play()).catch(() => {}) : Promise.resolve();
+      void started.then(() => {
+        if (state === 'playing') session.playbackState = 'playing';
+      });
+      return;
+    }
+    if (audio) {
+      audio.pause();
+      if (next === 'none') {
+        // Emptying it (not just dropping it) is what makes the browser let go of the session.
+        URL.revokeObjectURL(audio.src);
+        audio.removeAttribute('src');
+        audio.load();
+        audio = null;
+      }
+    }
+    session.playbackState = next;
+  }
 
   const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
     ['play', () => !store.get().playing && togglePlayback()],
@@ -81,7 +135,7 @@ export function startMediaSession(): () => void {
       if (state === 'none') return;
       setHandlers(false);
       session.metadata = null;
-      session.playbackState = 'none';
+      follow('none');
       shown = '';
     } else {
       if (state === 'none') setHandlers(true);
@@ -91,7 +145,7 @@ export function startMediaSession(): () => void {
         const artwork = ICONS.map((i) => ({ ...i, src: new URL(i.src, document.baseURI).href }));
         session.metadata = new MediaMetadata({ title: title || 'Untitled score', artist: composer, album: 'Cadenza', artwork });
       }
-      if (session.playbackState !== next) session.playbackState = next;
+      if (next !== state) follow(next);
     }
     state = next;
   }

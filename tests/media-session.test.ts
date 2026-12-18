@@ -11,9 +11,14 @@ const handlers: Record<string, (() => void) | null> = {};
 const session = { metadata: null as unknown, playbackState: 'none', setActionHandler: (a: string, h: (() => void) | null) => (handlers[a] = h) };
 Object.defineProperty(navigator, 'mediaSession', { value: session, configurable: true });
 vi.stubGlobal('MediaMetadata', class { constructor(init: object) { Object.assign(this, init); } });
+vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:silence');
+vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+const playing = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+const paused = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
 afterAll(() => vi.unstubAllGlobals());
 
-const settle = () => Promise.resolve();
+const settle = () => new Promise((r) => setTimeout(r));
 
 describe('media session', () => {
   it('shows the score while playing and maps media keys to playback commands', async () => {
@@ -28,11 +33,13 @@ describe('media session', () => {
     expect(session.metadata).toMatchObject({ title: 'Ode to Joy', artist: 'Ludwig van Beethoven', album: 'Cadenza' });
     expect((session.metadata as MediaMetadata).artwork.at(-1)?.src).toMatch(/pwa-512\.png$/);
     expect(session.playbackState).toBe('playing');
+    expect(playing.mock.contexts[0]).toMatchObject({ loop: true, muted: false });
 
     store.set({ playhead: { time: 5, measureIdx: 2, tick: 0 } });
     handlers.pause!();
     await settle();
     expect(session.playbackState).toBe('paused');
+    expect(paused).toHaveBeenCalledTimes(1);
     expect(session.metadata).not.toBeNull();
 
     handlers.play!();
@@ -49,6 +56,7 @@ describe('media session', () => {
     expect(session.metadata).toBeNull();
     expect(handlers.play).toBeNull();
     stop();
-    vi.restoreAllMocks();
+    vi.mocked(player.play).mockRestore();
+    vi.mocked(player.stop).mockRestore();
   });
 });
