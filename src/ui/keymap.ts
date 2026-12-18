@@ -348,7 +348,7 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'filter', label: 'Filter: select only the dynamics, top notes, a voice... of the passage (or the whole score)', group: 'Selection', keys: [{ code: 'KeyF', ctrl: true, shift: true, alt: true }], strict: true, run: (c) => c.openFilter() },
 
   // --- Playback ----------------------------------------------------------------------------
-  { id: 'play', label: 'Play or stop', group: 'Playback', keys: [{ key: ' ' }], run: (c) => c.togglePlayback() },
+  { id: 'play', label: 'Play or pause (Play again carries on from where it paused)', group: 'Playback', keys: [{ key: ' ' }], run: (c) => c.togglePlayback() },
   // Live recording (Flexi-time), as in Sibelius.
   // Performance mode
   { id: 'perform', label: 'Performance mode: the score full screen for reading on a stand; arrow keys, Space or a page-turner pedal turn pages, Esc leaves', group: 'Playback', keys: [{ code: 'KeyP', ctrl: true, alt: true, shift: true }], strict: true, run: (c) => c.perform() },

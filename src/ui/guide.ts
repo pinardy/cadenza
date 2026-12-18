@@ -99,7 +99,7 @@ export function guideText(g: GuideState): string {
   // Drag items: a selected mark.
   const itemLine = g.item && !g.playing ? itemGuide(g.item, g) : null;
   if (itemLine) return itemLine;
-  if (g.playing) return g.touch ? 'Playing. Tap stop to stop.' : 'Playing. Press Space to stop.';
+  if (g.playing) return g.touch ? 'Playing. Tap stop to pause.' : 'Playing. Press Space to pause, Space again to carry on.';
   if (g.range) return rangeGuide(g.range, g);
   // On touch the guide line is narrow and cut at two lines: lead with the action, put the place last.
   if (g.pencil) return g.touch ? `Tap the staff to place a ${valueName(g.value)}. Write is on.` : `Write is on: click the staff to place a ${valueName(g.value)}.`;

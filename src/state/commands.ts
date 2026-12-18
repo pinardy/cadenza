@@ -683,13 +683,43 @@ export function stopPlayback(): void {
 /** Called after playback stops by any route (Space, Esc, an edit); the recorder finishes its take here. */
 export const playbackStopHooks = new Set<() => void>();
 
+// --- Pause and resume: Space stops where the music is and the next Space carries on from there ---
+/** Where a pause left off: the note the cursor was put on, and the exact bar and tick reached. */
+let resumeAt: { selection: Selection; measureIdx: number; tick: number } | null = null;
+
 function startPlayback(fromStart = false): void {
   const s = store.get();
-  startPlaybackAt(fromStart ? 0 : (locate(s.score, s.selection)?.measureIdx ?? 0));
+  const loc = locate(s.score, s.selection);
+  const r = resumeAt;
+  resumeAt = null;
+  // Still on the note a pause put the cursor on: carry on from the very beat reached.
+  const resuming = !fromStart && r && loc && s.selection?.eventId === r.selection.eventId && s.selection.partId === r.selection.partId && !s.selection.grace && loc.measureIdx === r.measureIdx;
+  if (resuming) startPlaybackAt(r.measureIdx, r.tick);
+  else startPlaybackAt(fromStart ? 0 : (loc?.measureIdx ?? 0));
 }
 
+/** Pause: stop, and put the cursor on the note sounding at the playhead so Play carries on from there. */
+export function pausePlayback(): void {
+  const s = store.get();
+  const head = s.playhead;
+  stopPlayback();
+  const now = store.get();
+  // A recording take writes its own score and cursor when it stops; leave those alone.
+  if (!head || now.score !== s.score || !s.score.bars[head.measureIdx]) return;
+  const visible = visiblePartIds(s);
+  const partId = s.selection && visible.includes(s.selection.partId) ? s.selection.partId : visible[0];
+  const partIdx = partIndex(s.score, partId);
+  const voice = locate(s.score, s.selection)?.voice ?? 1;
+  const ev = eventAtTick(s.score, partIdx, head.measureIdx, head.tick, voice) ?? eventAtTick(s.score, partIdx, head.measureIdx, head.tick);
+  if (!ev) return;
+  const selection = { partId: s.score.parts[partIdx].id, eventId: ev.id };
+  select(selection);
+  resumeAt = { selection, measureIdx: head.measureIdx, tick: head.tick };
+}
+
+/** Space and Play: pause while playing, otherwise play (resuming where a pause left off). */
 export function togglePlayback(): void {
-  if (store.get().playing) stopPlayback();
+  if (store.get().playing) pausePlayback();
   else startPlayback();
 }
 
@@ -728,17 +758,20 @@ export function setPractice(patch: Partial<PracticeSettings>): void {
   }, 250);
 }
 
-/** Start playback at a bar (a loop starts at its own first bar). */
-function startPlaybackAt(bar: number): void {
+/** Start playback at a bar (a loop starts at its own first bar), or, resuming a pause, at `tick` of the bar. */
+function startPlaybackAt(bar: number, tick?: number): void {
   const s = store.get();
-  const startBar = s.practice.loop ? loopRange(s.score, s.practice.loopFrom, s.practice.loopTo).from : bar;
-  store.set({ playing: true, playhead: { time: 0, measureIdx: startBar, tick: 0 } });
+  const loop = s.practice.loop ? loopRange(s.score, s.practice.loopFrom, s.practice.loopTo) : null;
+  const resume = tick !== undefined && (!loop || (bar >= loop.from && bar <= loop.to));
+  const startBar = loop && !resume ? loop.from : bar;
+  store.set({ playing: true, playhead: { time: 0, measureIdx: startBar, tick: resume ? tick : 0 } });
   player.play(
     s.score,
     bar,
     (playhead) => store.set({ playhead }),
     () => store.set({ playing: false, playhead: null }),
     s.practice,
+    resume ? tick : undefined,
   );
 }
 
