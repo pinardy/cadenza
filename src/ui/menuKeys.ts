@@ -6,23 +6,56 @@
  */
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 
-const itemsOf = (menu: HTMLElement): HTMLElement[] => [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+const ITEM = '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+
+/** The items of a menu, not those of a submenu inside it. */
+export const itemsOf = (menu: HTMLElement): HTMLElement[] => [...menu.querySelectorAll<HTMLElement>(ITEM)].filter((el) => el.parentElement?.closest('[role="menu"]') === menu);
 
 function focusEnd(menu: HTMLElement | null, last: boolean): void {
   const items = menu ? itemsOf(menu) : [];
   (last ? items[items.length - 1] : items[0])?.focus();
 }
 
-export function useMenuKeys(open: boolean, setOpen: (open: boolean) => void) {
+/** ↑ ↓ Home End inside a menu: true when the key moved the focus. */
+export function moveInMenu(menu: HTMLElement, key: string): boolean {
+  const items = itemsOf(menu);
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: (at < 0 ? items.length : at) - 1, Home: 0, End: items.length - 1 };
+  if (!(key in to)) return false;
+  items[(to[key] + items.length) % items.length]?.focus();
+  return true;
+}
+
+/** A printable character typed in a menu: focus the next item whose name starts with it. */
+export function typeAhead(menu: HTMLElement, key: string): boolean {
+  if (key.length !== 1 || !/\S/.test(key)) return false;
+  const items = itemsOf(menu);
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const ch = key.toLowerCase();
+  for (let i = 1; i <= items.length; i++) {
+    const item = items[(at + i) % items.length];
+    if ((item.textContent ?? '').trim().toLowerCase().startsWith(ch)) {
+      item.focus();
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Where focus goes when the menu opens: its first item, its last, or nowhere (opened with the mouse). */
+export type MenuStart = 'first' | 'last' | 'none';
+
+export function useMenuKeys(open: boolean, setOpen: (open: boolean) => void, startAt?: MenuStart) {
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
-  const start = useRef<'first' | 'last'>('first');
+  const start = useRef<MenuStart>('first');
 
   useEffect(() => {
     if (!open) return;
-    focusEnd(menu.current, start.current === 'last');
+    const where = startAt ?? start.current;
+    if (where !== 'none') focusEnd(menu.current, where === 'last');
     start.current = 'first';
-  }, [open]);
+  }, [open, startAt]);
 
   const onButtonKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
@@ -34,11 +67,8 @@ export function useMenuKeys(open: boolean, setOpen: (open: boolean) => void) {
   };
 
   const onMenuKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    const items = itemsOf(e.currentTarget);
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const to: Record<string, number> = { ArrowDown: at + 1, ArrowUp: (at < 0 ? items.length : at) - 1, Home: 0, End: items.length - 1 };
-    if (e.key in to) {
-      items[(to[e.key] + items.length) % items.length]?.focus();
+    if (moveInMenu(e.currentTarget, e.key)) {
+      // Moved.
     } else if (e.key === 'Enter' || e.key === ' ') {
       // The item's own click, not Play (Space) or any other shortcut.
       e.stopPropagation();

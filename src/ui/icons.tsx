@@ -88,6 +88,13 @@ const PATHS: Record<string, ReactNode> = {
   ),
   // --- Practice: a metronome with its pendulum swung to one side.
   metronome: <path d="M10 3.5h4l4 16.5H6zM7.2 15.5h9.6M12 15.5 16.5 6.5" />,
+  // Command search: a magnifying glass.
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="M15 15l5 5" />
+    </>
+  ),
   // Guitar and rhythm section: beat slashes, and rhythm slashes (slash heads on stems, beamed).
   beatSlashes: (
     <g strokeWidth="2.6" strokeLinecap="butt">

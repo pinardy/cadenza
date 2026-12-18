@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
   openExample,
   openFile,
@@ -35,7 +35,6 @@ import { ArrangeItems } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './MovementsControls';
 import { ExportDialog } from './ExportDialog';
-import { formatBinding } from './keymap';
 import { hintFor, isMac, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { useMenuKeys } from './menuKeys';
 import { RecordButton } from './RecordPanel';
@@ -46,7 +45,15 @@ import { addCommentHere, openReview, saveVersionPrompt, toggleTimeline, useRevie
 import { startPerformance } from '../state/performance';
 // Pencil marks
 import { clearViewMarks, setPencil, togglePencilHidden, togglePencilMarks, usePencil } from '../state/pencilMarks';
-import { PencilToggle } from './PencilLayer';
+import { PencilMarkIcon, PencilToggle } from './PencilLayer';
+// Desktop: menu bar and command search
+import { useDesktop } from './useDesktop';
+import { MenuBar, PRINT_HINT } from './MenuBar';
+import type { AppActions } from './menuModel';
+import { openCommandSearch, useCommandSearchOpen } from './commandSearch';
+
+// Command search: loaded the first time it opens.
+const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 /** Performance mode: a music stand. */
 function PerformIcon() {
@@ -72,18 +79,17 @@ interface TopBarProps {
   onFilm?: () => void;
   /** Opens the Mixer. */
   onMixer?: () => void;
+  /** Desktop: the docked side panel (keypad), for View → Keypad panel. */
+  sidePanel?: AppActions['sidePanel'];
+  /** Desktop: the Properties panel, for View → Properties. */
+  properties?: AppActions['properties'];
 }
-
-/** The browser's own print shortcut, in the same form as the keymap's hints (Ctrl+P, ⌘P). */
-const PRINT_HINT = formatBinding({ key: 'p', ctrl: true }, { mac: isMac, compact: true });
 
 /** The menu group left open last time. */
 let lastGroup: string | null = null;
 
-function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm'>) {
+function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm'> & { onExport: () => void }) {
   const [open, setOpen] = useState(false);
-  // Export: one dialog for every format.
-  const [exporting, setExporting] = useState(false);
   // Menu hints follow the keymap (src/ui/keymap.ts), so a rebinding shows here too.
   const bindings = useBindings();
   const hasKeyboard = useHasKeyboard();
@@ -225,7 +231,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
               ) : (
                 item('Save a copy as a file', saveFile, hint('save'), 'file-menu-save-note')
               )}
-              {item('Export…', () => setExporting(true))}
+              {item('Export…', onExport)}
               {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
               {manyParts && item('Print all parts', () => printScore('parts'))}
               {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
@@ -287,104 +293,261 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           <hr />
           {item('Help and shortcuts', onHelp, hint('help'))}
           {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}
+          {/* Command search */}
+          {hasKeyboard && item('Search commands…', openCommandSearch, hint('commandSearch'))}
         </div>
       )}
-      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
     </div>
   );
 }
 
-export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onMixer, onFilm }: TopBarProps) {
+/** The score's title (it opens the score library), with the unsaved-changes dot and the movement switcher. */
+function TitleBlock({ onLibrary }: { onLibrary: () => void }) {
   const title = useEditor((s) => s.score.title);
   // The score's own file, and whether it has unsaved changes.
   const file = useFileStatus();
+  return (
+    <div className="topbar-title">
+      <button type="button" className="topbar-title-btn" title={`${title || 'Untitled score'}${file ? ` (${file.name}${file.edited ? ', unsaved changes' : ''})` : ''}: show your scores`} onClick={onLibrary}>
+        <span className="topbar-title-text">{title || 'Untitled score'}</span>
+        {/* Saved to (or opened from) a file, and changed since: Ctrl+S writes the changes to it. */}
+        {file?.edited && <span className="topbar-title-edited" role="img" aria-label={`Unsaved changes to ${file.name}`} />}
+      </button>
+      <MovementSwitcher />
+    </div>
+  );
+}
+
+/** Back to the start, play, record, tempo and practice: one rounded control. */
+function Transport({ onPractice }: { onPractice: () => void }) {
   const tempo = useEditor((s) => s.score.tempo);
-  // Staves: ossias are not instruments.
+  const playing = useEditor((s) => s.playing);
+  const practising = useEditor((s) => s.practice.loop || s.practice.metronome || s.practice.speed !== 1 || s.practice.countIn > 0);
+  return (
+    <div className="transport">
+      <button type="button" className="tool" aria-label="Back to the start" title="Back to the start" onClick={rewind}>
+        <Icon name="rewind" />
+      </button>
+      <button
+        type="button"
+        className={`tool tool-play${playing ? ' is-on' : ''}`}
+        aria-label={playing ? 'Pause' : 'Play from the selected bar'}
+        title={playing ? 'Pause (Space): the cursor stops where the music is, and Play carries on from there' : 'Play from the selected bar (Space)'}
+        onClick={togglePlayback}
+      >
+        <Icon name={playing ? 'stop' : 'play'} size={22} />
+      </button>
+      {/* Live recording */}
+      <RecordButton />
+      <label className="tempo" title="Tempo: quarter notes per minute">
+        <span className="glyph tempo-glyph" aria-hidden="true">
+          {NOTE_GLYPHS.q}
+        </span>
+        <span aria-hidden="true">=</span>
+        <input
+          type="number"
+          inputMode="numeric"
+          min={20}
+          max={300}
+          value={tempo}
+          aria-label="Tempo in quarter notes per minute"
+          onChange={(e) => setMeta({ tempo: Number(e.target.value) })}
+        />
+      </label>
+      <button
+        type="button"
+        className={`tool tool-practice${practising ? ' is-active' : ''}`}
+        aria-label={practising ? 'Practice (settings on)' : 'Practice'}
+        title="Practice: speed, loop, metronome"
+        onClick={onPractice}
+      >
+        <Icon name="metronome" />
+      </button>
+    </div>
+  );
+}
+
+/** Which part is shown: the full score or one instrument (only with more than one). */
+function ViewSelect({ className }: { className: string }) {
   const parts = realParts(useEditor((s) => s.score.parts));
   const view = useEditor((s) => s.view);
+  // One entry per instrument: a piano's two staves count once.
+  const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
+  if (instruments.length < 2) return null;
+  return (
+    <select className={className} aria-label="Show" value={view} onChange={(e) => setView(e.target.value)}>
+      <option value="all">Full score</option>
+      {instruments.map((p) => (
+        <option key={p.id} value={p.id}>
+          {p.name} part
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Zoom({ className }: { className: string }) {
   const zoom = useEditor((s) => s.zoom);
   const bindings = useBindings();
   const zoomTip = (label: string, id: string) => (hintFor(bindings, id) ? `${label} (${hintFor(bindings, id)}, or ${isMac ? '⌘' : 'Ctrl'} + scroll)` : label);
-  const playing = useEditor((s) => s.playing);
-  const practising = useEditor((s) => s.practice.loop || s.practice.metronome || s.practice.speed !== 1 || s.practice.countIn > 0);
+  return (
+    <div className={className}>
+      <button type="button" className="tool" aria-label="Zoom out" title={zoomTip('Zoom out', 'zoomOut')} onClick={() => setZoom(zoom - 0.1)}>
+        <Icon name="minus" size={18} />
+      </button>
+      <button type="button" className="zoom-value" aria-label={`Zoom ${Math.round(zoom * 100)}%: back to 100%`} title={zoomTip('Back to 100%', 'resetZoom')} onClick={() => setZoom(1)}>
+        {Math.round(zoom * 100)}%
+      </button>
+      <button type="button" className="tool" aria-label="Zoom in" title={zoomTip('Zoom in', 'zoomIn')} onClick={() => setZoom(zoom + 0.1)}>
+        <Icon name="plus" size={18} />
+      </button>
+    </div>
+  );
+}
+
+function UndoRedo() {
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
   const undoKey = useKeyHint('undo');
   const redoKey = useKeyHint('redo');
+  return (
+    <>
+      <button type="button" className="tool" aria-label="Undo" title={undoKey ? `Undo (${undoKey})` : 'Undo'} disabled={!canUndo} onClick={undo}>
+        <Icon name="undo" />
+      </button>
+      <button type="button" className="tool" aria-label="Redo" title={redoKey ? `Redo (${redoKey})` : 'Redo'} disabled={!canRedo} onClick={redo}>
+        <Icon name="redo" />
+      </button>
+    </>
+  );
+}
+
+/** Review: versions and comments. */
+function VersionsIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3h3" />
+    </svg>
+  );
+}
+
+/** "Label (shortcut)" for a toolbar tooltip. */
+const withKey = (label: string, key: string | undefined) => (key ? `${label} (${key})` : label);
+
+/**
+ * The desktop toolbar, under the menu bar. Every command is in the menus too, so it keeps only
+ * what is used all the time, in order: the score's title (with room to read it), then playing,
+ * then editing, what is shown, and the modes and panels. Icon buttons throughout, named in their
+ * tooltips (with the shortcut).
+ */
+function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'onLibrary' | 'onPractice' | 'onSetup'>) {
+  const bindings = useBindings();
+  const pencilOn = usePencil((s) => s.on);
+  return (
+    <div className="topbar topbar-desk">
+      <TitleBlock onLibrary={onLibrary} />
+      <Transport onPractice={onPractice} />
+      <div className="tool-group" role="group" aria-label="Undo and redo">
+        <UndoRedo />
+      </div>
+      <div className="tool-group" role="group" aria-label="View">
+        <ViewSelect className="field" />
+        <Zoom className="zoom" />
+      </div>
+      <div className="tool-group" role="group" aria-label="Modes">
+        <button
+          type="button"
+          className={`tool pencil-toggle${pencilOn ? ' is-on' : ''}`}
+          aria-pressed={pencilOn}
+          aria-label="Pencil marks"
+          title={withKey('Pencil marks: draw on the score', hintFor(bindings, 'pencilMarks'))}
+          onClick={togglePencilMarks}
+        >
+          <PencilMarkIcon />
+        </button>
+        <button type="button" className="tool" aria-label="Versions and comments" title="Versions, comparing and comments" onClick={() => openReview('versions')}>
+          <VersionsIcon />
+        </button>
+        <button type="button" className="tool" aria-label="Perform" title={withKey('Perform: the score full screen for reading on a stand', hintFor(bindings, 'perform'))} onClick={startPerformance}>
+          <PerformIcon />
+        </button>
+      </div>
+      <div className="tool-group" role="group" aria-label="Search and setup">
+        <button type="button" className="tool" aria-label="Search commands" title={withKey('Search commands', hintFor(bindings, 'commandSearch'))} onClick={openCommandSearch}>
+          <Icon name="search" />
+        </button>
+        <button type="button" className="tool" aria-label="Score setup" title="Score setup: instruments, bars, key and time" onClick={onSetup}>
+          <Icon name="sliders" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onMixer, onFilm, sidePanel, properties }: TopBarProps) {
+  const desktop = useDesktop();
+  // Export: one dialog for every format.
+  const [exporting, setExporting] = useState(false);
+  const searching = useCommandSearchOpen();
+  const app = useMemo<AppActions>(
+    () => ({
+      newScore: onNew,
+      setup: onSetup,
+      help: onHelp,
+      library: onLibrary,
+      practice: onPractice,
+      transpose: onTranspose ?? (() => undefined),
+      keys: onKeys ?? (() => undefined),
+      film: onFilm ?? (() => undefined),
+      mixer: onMixer ?? (() => undefined),
+      exportDialog: () => setExporting(true),
+      sidePanel,
+      properties,
+    }),
+    [onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onFilm, onMixer, sidePanel, properties],
+  );
+  // Staves: ossias are not instruments.
+  const parts = realParts(useEditor((s) => s.score.parts));
   const concertPitch = useEditor((s) => s.concertPitch);
   // Transposing instruments: the concert pitch switch shows when a part reads other notes than it sounds.
   const transposing = parts.some((p) => displayShift(p.instrument, true) === null && displayShift(p.instrument, false) !== null);
 
-  // One entry per instrument: a piano's two staves count once.
-  const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
+  const overlays = (
+    <>
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {searching && (
+        <Suspense fallback={null}>
+          <CommandPalette app={app} />
+        </Suspense>
+      )}
+    </>
+  );
+
+  // Desktop: a menu bar with every command, and a tidier toolbar under it.
+  if (desktop) {
+    return (
+      <header className="desk-head">
+        <MenuBar app={app} />
+        <DesktopToolbar onLibrary={onLibrary} onPractice={onPractice} onSetup={onSetup} />
+        {overlays}
+      </header>
+    );
+  }
 
   return (
     <header className="topbar">
-      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} />
+      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} />
       {/* Score library: a Scores button (wider screens) and the title, which opens it too. */}
       <button type="button" className="tool tool-labelled lib-open" aria-label="Scores" title="Your scores" onClick={onLibrary}>
         <Icon name="library" />
         <span className="wide-only">Scores</span>
       </button>
-      <div className="topbar-title">
-        <button type="button" className="topbar-title-btn" title={`${title || 'Untitled score'}${file ? ` (${file.name}${file.edited ? ', unsaved changes' : ''})` : ''}: show your scores`} onClick={onLibrary}>
-          <span className="topbar-title-text">{title || 'Untitled score'}</span>
-          {/* Saved to (or opened from) a file, and changed since: Ctrl+S writes the changes to it. */}
-          {file?.edited && (
-            <span className="topbar-title-edited" role="img" aria-label={`Unsaved changes to ${file.name}`} />
-          )}
-        </button>
-        <MovementSwitcher />
-      </div>
+      <TitleBlock onLibrary={onLibrary} />
 
-      <div className="transport">
-        <button type="button" className="tool" aria-label="Back to the start" title="Back to the start" onClick={rewind}>
-          <Icon name="rewind" />
-        </button>
-        <button
-          type="button"
-          className={`tool tool-play${playing ? ' is-on' : ''}`}
-          aria-label={playing ? 'Pause' : 'Play from the selected bar'}
-          title={playing ? 'Pause (Space): the cursor stops where the music is, and Play carries on from there' : 'Play from the selected bar (Space)'}
-          onClick={togglePlayback}
-        >
-          <Icon name={playing ? 'stop' : 'play'} size={22} />
-        </button>
-        {/* Live recording */}
-        <RecordButton />
-        <label className="tempo" title="Tempo: quarter notes per minute">
-          <span className="glyph tempo-glyph" aria-hidden="true">
-            {NOTE_GLYPHS.q}
-          </span>
-          <span aria-hidden="true">=</span>
-          <input
-            type="number"
-            inputMode="numeric"
-            min={20}
-            max={300}
-            value={tempo}
-            aria-label="Tempo in quarter notes per minute"
-            onChange={(e) => setMeta({ tempo: Number(e.target.value) })}
-          />
-        </label>
-        <button
-          type="button"
-          className={`tool tool-practice${practising ? ' is-active' : ''}`}
-          aria-label={practising ? 'Practice (settings on)' : 'Practice'}
-          title="Practice: speed, loop, metronome"
-          onClick={onPractice}
-        >
-          <Icon name="metronome" />
-        </button>
-      </div>
+      <Transport onPractice={onPractice} />
 
       <div className="topbar-end">
-        <button type="button" className="tool" aria-label="Undo" title={undoKey ? `Undo (${undoKey})` : 'Undo'} disabled={!canUndo} onClick={undo}>
-          <Icon name="undo" />
-        </button>
-        <button type="button" className="tool" aria-label="Redo" title={redoKey ? `Redo (${redoKey})` : 'Redo'} disabled={!canRedo} onClick={redo}>
-          <Icon name="redo" />
-        </button>
+        <UndoRedo />
         <PencilToggle />
         {transposing && (
           <button
@@ -397,32 +560,11 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
             Concert pitch
           </button>
         )}
-        {instruments.length > 1 && (
-          <select className="field wide-only" aria-label="Show" value={view} onChange={(e) => setView(e.target.value)}>
-            <option value="all">Full score</option>
-            {instruments.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name} part
-              </option>
-            ))}
-          </select>
-        )}
-        <div className="zoom wide-only">
-          <button type="button" className="tool" aria-label="Zoom out" title={zoomTip('Zoom out', 'zoomOut')} onClick={() => setZoom(zoom - 0.1)}>
-            <Icon name="minus" size={18} />
-          </button>
-          <button type="button" className="zoom-value" aria-label={`Zoom ${Math.round(zoom * 100)}%: back to 100%`} title={zoomTip('Back to 100%', 'resetZoom')} onClick={() => setZoom(1)}>
-            {Math.round(zoom * 100)}%
-          </button>
-          <button type="button" className="tool" aria-label="Zoom in" title={zoomTip('Zoom in', 'zoomIn')} onClick={() => setZoom(zoom + 0.1)}>
-            <Icon name="plus" size={18} />
-          </button>
-        </div>
+        <ViewSelect className="field wide-only" />
+        <Zoom className="zoom wide-only" />
         {/* Review: versions and comments, on wider screens */}
         <button type="button" className="tool tool-labelled wide-only review-open" aria-label="Versions and comments" title="Versions, comparing and comments" onClick={() => openReview('versions')}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3h3" />
-          </svg>
+          <VersionsIcon />
           <span>Versions</span>
         </button>
         {/* Performance mode, on wider screens (the menu has it too) */}
@@ -435,6 +577,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
           <span className="wide-only">Setup</span>
         </button>
       </div>
+      {overlays}
     </header>
   );
 }

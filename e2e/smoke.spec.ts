@@ -20,8 +20,15 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(() => expect(errors).toEqual([]));
 
-async function menu(page: Page, item: string) {
-  await page.getByRole('button', { name: 'File menu' }).click();
+/** Open a menu: on desktop (as here, 1280 × 720 with a mouse) the menu bar's, else the File drawer. */
+async function openMenu(page: Page, name = 'File') {
+  const bar = page.getByRole('menubar');
+  if (await bar.isVisible()) await bar.getByRole('menuitem', { name, exact: true }).click();
+  else await page.getByRole('button', { name: 'File menu' }).click();
+}
+
+async function menu(page: Page, item: string, from = 'File') {
+  await openMenu(page, from);
   await page.getByRole('menuitem', { name: item }).click();
 }
 
@@ -70,6 +77,19 @@ test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page }) => 
   await expect(value).not.toHaveText('100%');
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
   await drawsNotes(page);
+});
+
+test('runs a command from the command search (Ctrl + /)', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  await page.keyboard.press('Control+/');
+  const search = page.getByRole('combobox', { name: 'Search commands' });
+  await expect(search).toBeFocused();
+  await search.fill('zoom in');
+  await expect(page.getByRole('option', { name: /^Zoom in/ })).toHaveAttribute('aria-selected', 'true');
+  await search.press('Enter');
+  await expect(search).toBeHidden();
+  await expect(page.locator('.zoom-value')).toHaveText('110%');
 });
 
 test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page }) => {
@@ -141,7 +161,7 @@ test('has no serious accessibility problems (axe) with the File menu open', asyn
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await menu(page, 'Open the example score');
   await drawsNotes(page);
-  await page.getByRole('button', { name: 'File menu' }).click();
+  await openMenu(page);
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
   const found = await page.evaluate(async () => {
     const { axe } = window as unknown as { axe: typeof import('axe-core') };

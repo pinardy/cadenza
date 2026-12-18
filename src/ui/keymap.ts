@@ -138,6 +138,8 @@ export interface CommandLayer extends LayerFns {
   help(): void;
   /** Performance mode: the score full screen for reading on a stand (src/state/performance.ts). */
   perform(): void;
+  /** Command search: find any command by name and run it (src/ui/commandSearch.ts). */
+  commandSearch(): void;
   /** Running inside another page's frame: no file saving. */
   embedded: boolean;
 }
@@ -439,6 +441,8 @@ export const COMMANDS: KeyCommand[] = [
 
   // --- Help --------------------------------------------------------------------------------
   { id: 'help', label: 'Help and shortcuts', group: 'Help', keys: [{ key: '?' }], run: (c) => c.help() },
+  // Command search: Ctrl + / (⌘/). Ctrl + Shift + P opens a private window in Firefox, Ctrl + K writes chord symbols here.
+  { id: 'commandSearch', label: 'Search commands: find any command by name and run it', group: 'Help', keys: [{ key: '/', ctrl: true }], run: (c) => c.commandSearch() },
 ];
 
 export const COMMAND_BY_ID: Map<string, KeyCommand> = new Map(COMMANDS.map((c) => [c.id, c]));
