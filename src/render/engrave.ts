@@ -296,7 +296,7 @@ interface BuiltLane {
   /** Text leftovers: the beams of each two-note tremolo, drawn once the notes are placed. */
   tremolos: TremoloBeams[];
   /** Mid-bar clef changes hung in front of notes of this voice, with the moment each takes effect. */
-  clefNotes: { note: ClefNote; tick: number }[];
+  clefNotes: { note: ClefNote; tick: number; clef: Clef }[];
   /**
    * Guitar and rhythm section: a bar of beat slashes draws one slash per beat in place of its notes.
    * `real` are the bar's own events (voice 1) and, for each, the slash it falls on.
@@ -319,8 +319,13 @@ interface LaneLook {
   slashShift?: number;
 }
 
+/** VexFlow's clef, and its small 8: treble 8vb is the treble clef with notes read an octave lower. */
+const vexClef = (c: Clef): string => (c === 'treble8vb' ? 'treble' : c);
+const clefMark = (c: Clef): string | undefined => (c === 'treble8vb' ? '8vb' : undefined);
+const clefShift = (c: Clef): number => (c === 'treble8vb' ? -1 : 0);
+
 function timeSpec(t: TimeSig): string {
-  return `${t.beats}/${t.beatType}`;
+  return t.symbol === 'common' ? 'C' : t.symbol === 'cut' ? 'C|' : `${t.beats}/${t.beatType}`;
 }
 
 function beamGroups(t: TimeSig): Fraction[] {
@@ -370,7 +375,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
       ...(slashed ? { type: 's' } : {}),
       duration: rest ? `${ev.base}r` : ev.base,
       dots: ev.dots,
-      clef,
+      clef: vexClef(clef),
+      octaveShift: clefShift(clef),
       autoStem: !rest && !stem && !pairs.members[i] && !up,
       ...(stem ? { stemDirection: stem } : pairs.members[i] ? { stemDirection: pairs.members[i].stem } : up ? { stemDirection: 1 } : {}),
       alignCenter: !!ev.measureRest,
@@ -510,7 +516,8 @@ function attachGraces(note: StaveNote, ev: NoteEvent, clef: Clef, stem: 0 | 1 | 
     const grace = new GraceNote({
       keys: g.pitches.map((p) => headedKey(p)),
       duration: g.base,
-      clef,
+      clef: vexClef(clef),
+      octaveShift: clefShift(clef),
       stemDirection: stem === -1 ? -1 : 1,
       // A beamed group carries one slash, through the first stem.
       slash: !!g.slash && (!beamed || i === 0),
@@ -638,9 +645,9 @@ function hangClefChanges(score: Score, part: Part, measureIdx: number, lanes: Bu
     });
     // A change with no note after it shows as the small clef at the end of the bar instead.
     if (idx < 0) continue;
-    const clefNote = new ClefNote(spot.clef, 'small');
+    const clefNote = new ClefNote(vexClef(spot.clef), 'small', clefMark(spot.clef));
     lane.notes[idx].addModifier(new ClefGroup([clefNote]), 0);
-    lane.clefNotes.push({ note: clefNote, tick: spot.tick });
+    lane.clefNotes.push({ note: clefNote, tick: spot.tick, clef: spot.clef });
   }
 }
 
@@ -671,7 +678,7 @@ function headerWidth(clef: Clef | null, key: number | null, cancelKey: number | 
   const cached = headerCache.get(id);
   if (cached !== undefined) return cached;
   const stave = new Stave(0, 0, 500);
-  if (clef) stave.addClef(clef);
+  if (clef) stave.addClef(vexClef(clef), 'default', clefMark(clef));
   if (key !== null) stave.addKeySignature(keyName(key), cancelKey !== null ? keyName(cancelKey) : undefined);
   if (time) stave.addTimeSignature(timeSpec(time));
   const w = stave.getNoteStartX();
@@ -1226,7 +1233,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
       const staves = sp.map((part, pi) => {
         const stave = percussionStave(new Stave(x, staveY[pi], width), part);
         if (mm === sys.first) {
-          stave.addClef(clefAt(part, mm));
+          stave.addClef(vexClef(clefAt(part, mm)), 'default', clefMark(clefAt(part, mm)));
           stave.addKeySignature(keyName(partKey(part, mm)));
           if (mm === 0 || bar.time || sys.movementStart) stave.addTimeSignature(timeSpec(time));
         } else {
@@ -1554,7 +1561,7 @@ export function startEngrave(container: HTMLElement, stored: Score, opts: Engrav
         const changes = part.measures[mm].clefChanges ?? [];
         const clefXs = bars[pi]
           .flatMap((l) => l.clefNotes)
-          .map(({ note, tick }) => ({ x: note.getAbsoluteX(), tick, clef: note.getClef().getType() as Clef }))
+          .map(({ note, tick, clef }) => ({ x: note.getAbsoluteX(), tick, clef }))
           .sort((a, b) => a.tick - b.tick);
         layout.measures.push({
           partId: part.id,
@@ -2224,7 +2231,7 @@ function decorateStave(stave: Stave, score: Score, part: Part, m: number, top: b
   if (bar.repeatEnd) stave.setEndBarType(BarlineType.REPEAT_END);
   else if (bar.barline === 'double' && m < score.bars.length - 1) stave.setEndBarType(BarlineType.DOUBLE);
   const next = clefAt(part, m + 1);
-  if (m + 1 < score.bars.length && next !== shownClefAtEnd(score, part, m)) stave.addEndClef(next, 'small');
+  if (m + 1 < score.bars.length && next !== shownClefAtEnd(score, part, m)) stave.addEndClef(vexClef(next), 'small', clefMark(next));
   if (!top || !bar.ending) return;
   const run = endingRun(score, m) as [number, number];
   // The bracket opens (with its number) where the ending starts, and again at the start of a new system.

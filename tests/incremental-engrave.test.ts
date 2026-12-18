@@ -168,7 +168,7 @@ describe.each(views)('incremental engraving (%s)', (_, view) => {
     expect(again.length).toBe(kept.length);
     expect(again.filter((svg, i) => svg === kept[i]).length).toBeGreaterThan(0);
     expect(again.filter((svg, i) => svg !== kept[i]).length).toBeGreaterThan(0);
-  });
+  }, 30_000); // Many full drawings: slow on small CI runners.
 
   it('draws everything again when an option or a score setting changes', () => {
     const score = music(1, 24);

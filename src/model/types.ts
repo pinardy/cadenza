@@ -7,7 +7,8 @@ import type { ChordPlay } from './chordplay';
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B';
 export type DurationBase = 'w' | 'h' | 'q' | '8' | '16' | '32';
 export type Dots = 0 | 1 | 2;
-export type Clef = 'treble' | 'bass' | 'alto' | 'tenor' | 'percussion';
+/** treble8vb: the treble clef with a small 8 under it (tenor voice), read an octave lower. */
+export type Clef = 'treble' | 'treble8vb' | 'bass' | 'alto' | 'tenor' | 'percussion';
 
 export interface Pitch {
   step: Step;
@@ -42,7 +43,7 @@ export type Articulation =
   | 'doit'
   | 'scoop'
   | 'plop';
-export type Dynamic = 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' | 'sfz' | 'fp';
+export type Dynamic = 'pppp' | 'ppp' | 'pp' | 'p' | 'mp' | 'mf' | 'f' | 'ff' | 'fff' | 'ffff' | 'sf' | 'sfz' | 'rfz' | 'fp';
 export type HairpinKind = 'cresc' | 'dim';
 
 // --- Glissando ---
@@ -356,6 +357,8 @@ export interface Part {
 export interface TimeSig {
   beats: number;
   beatType: number;
+  /** Drawn as a symbol: common time (C, for 4/4) or cut time (¢, for 2/2). */
+  symbol?: 'common' | 'cut';
 }
 
 /** Changes that take effect at a bar. Bar 0 always carries both. */

@@ -83,6 +83,7 @@ export function pitchLabel(p: Pitch): string {
 /** Diatonic position of the bottom staff line for each clef. */
 export const CLEF_BOTTOM_LINE: Record<Clef, number> = {
   treble: diatonic({ step: 'E', alter: 0, octave: 4 }),
+  treble8vb: diatonic({ step: 'E', alter: 0, octave: 3 }),
   bass: diatonic({ step: 'G', alter: 0, octave: 2 }),
   alto: diatonic({ step: 'F', alter: 0, octave: 3 }),
   tenor: diatonic({ step: 'D', alter: 0, octave: 3 }),

@@ -79,7 +79,18 @@ function rowStarts(groups: KeyGroup[], cols: number, span: (g: KeyGroup) => numb
   });
 }
 
-export function Keypad({ onHelp, onTranspose }: { onHelp: () => void; onTranspose?: () => void }) {
+export function Keypad({
+  onHelp,
+  onTranspose,
+  collapsed,
+  onCollapse,
+}: {
+  onHelp: () => void;
+  onTranspose?: () => void;
+  /** Short screens: the keypad and piano folded down to the guide line (the button shows only there). */
+  collapsed?: boolean;
+  onCollapse?: (collapsed: boolean) => void;
+}) {
   // Transposing instruments: the keypad and guide line name the notes as shown (written pitch).
   const score = useShownScore();
   const concertPitch = useEditor((s) => s.concertPitch);
@@ -174,6 +185,19 @@ export function Keypad({ onHelp, onTranspose }: { onHelp: () => void; onTranspos
         <button type="button" className="keypad-help keypad-round" aria-label="Help" title="Help (?)" onClick={onHelp}>
           ?
         </button>
+        {onCollapse && (
+          <button
+            type="button"
+            className="dock-toggle keypad-round"
+            aria-expanded={!collapsed}
+            aria-controls="keypad-panel"
+            aria-label={collapsed ? 'Show the keypad' : 'Hide the keypad'}
+            title={collapsed ? 'Show the keypad' : 'Hide the keypad'}
+            onClick={() => onCollapse(!collapsed)}
+          >
+            <Icon name={collapsed ? 'up' : 'down'} size={16} />
+          </button>
+        )}
       </div>
 
       <div className="keypad-tabs keypad-cats" role="tablist" aria-label="Keypad categories">

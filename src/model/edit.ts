@@ -9,6 +9,7 @@ import {
   barOffset,
   TUPLET_RATIOS,
   barTicks,
+  sameTime,
   durTicks,
   eventTicks,
   fillRests,
@@ -1186,10 +1187,6 @@ export function insertBar(src: Score, measureIdx: number): EditResult {
   }
   for (const part of score.parts) part.measures.splice(idx, 0, emptyMeasure());
   return { score, selection: null };
-}
-
-function sameTime(a: TimeSig, b: TimeSig): boolean {
-  return a.beats === b.beats && a.beatType === b.beatType;
 }
 
 export function deleteBar(src: Score, measureIdx: number): EditResult | null {
