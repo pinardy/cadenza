@@ -60,7 +60,63 @@ export function newScore(opts: NewScoreOptions = {}): Score {
   };
 }
 
+// --- Performance: what is in force at each bar, found once for a pass that reads the score -------
+//
+// timeAt, keyAt, capacityAt and clefAt search back for the last change, so a loop over every bar
+// that calls them takes time growing with the square of the bars. Inside readingBars they look the
+// answer up instead. No cache outlives the call, as edits change bars in place.
+
+interface BarIndex {
+  bars: Score['bars'];
+  times: (TimeSig | undefined)[];
+  keys: (number | undefined)[];
+  capacities: number[];
+  /** Per part of the score: the clef in force at the end of each bar (found when first asked). */
+  clefEnds: Map<Part, Clef[] | null>;
+}
+
+let index: BarIndex | null = null;
+
+function indexed(score: Pick<Score, 'bars'>): BarIndex | null {
+  return index && index.bars === score.bars ? index : null;
+}
+
+/**
+ * Performance: run `read` with what is in force at each bar of `score` (time signature, key, bar
+ * length, each part's clef) worked out once, so lookups take no search. `read` must not change the
+ * score's bars, or its parts' bars and clefs, while it runs.
+ */
+export function readingBars<T>(score: Pick<Score, 'bars'> & Partial<Pick<Score, 'parts'>>, read: () => T): T {
+  if (indexed(score)) return read();
+  const outer = index;
+  const times: (TimeSig | undefined)[] = [];
+  const keys: (number | undefined)[] = [];
+  let time: TimeSig | undefined;
+  let key: number | undefined;
+  for (const bar of score.bars) {
+    if (bar.time) time = bar.time;
+    if (bar.key !== undefined) key = bar.key;
+    times.push(time);
+    keys.push(key);
+  }
+  const pickup = pickupTicks(score);
+  const capacities = times.map((t, m) => (m === 0 && pickup ? pickup : barTicks(t ?? { beats: 4, beatType: 4 })));
+  index = { bars: score.bars, times, keys, capacities, clefEnds: new Map((score.parts ?? []).map((p) => [p, null])) };
+  try {
+    return read();
+  } finally {
+    index = outer;
+  }
+}
+
+/** The length of every bar in ticks, in one pass (see capacityAt). */
+export function barCapacities(score: Pick<Score, 'bars'>): readonly number[] {
+  return indexed(score)?.capacities ?? readingBars(score, () => (index as BarIndex).capacities);
+}
+
 export function timeAt(score: Pick<Score, 'bars'>, measureIdx: number): TimeSig {
+  const known = indexed(score);
+  if (known) return known.times[Math.min(measureIdx, known.times.length - 1)] ?? { beats: 4, beatType: 4 };
   for (let i = Math.min(measureIdx, score.bars.length - 1); i >= 0; i--) {
     const t = score.bars[i].time;
     if (t) return t;
@@ -69,6 +125,8 @@ export function timeAt(score: Pick<Score, 'bars'>, measureIdx: number): TimeSig 
 }
 
 export function keyAt(score: Score, measureIdx: number): number {
+  const known = indexed(score);
+  if (known) return known.keys[Math.min(measureIdx, known.keys.length - 1)] ?? 0;
   for (let i = Math.min(measureIdx, score.bars.length - 1); i >= 0; i--) {
     const k = score.bars[i].key;
     if (k !== undefined) return k;
@@ -77,6 +135,8 @@ export function keyAt(score: Score, measureIdx: number): number {
 }
 
 export function capacityAt(score: Pick<Score, 'bars'>, measureIdx: number): number {
+  const known = indexed(score);
+  if (known && measureIdx >= 0 && measureIdx < known.capacities.length) return known.capacities[measureIdx];
   return barTimeAt(score, measureIdx).pickup ?? barTicks(timeAt(score, measureIdx));
 }
 
@@ -109,6 +169,15 @@ export function barNumber(score: Pick<Score, 'bars'>, measureIdx: number): numbe
  */
 export function clefAt(part: Part, measureIdx: number, tick = 0): Clef {
   const last = Math.min(measureIdx, part.measures.length - 1);
+  const ends = clefEnds(part);
+  if (ends && last >= 0) {
+    const measure = part.measures[last];
+    const within = measureIdx <= last ? tick : Infinity;
+    const changes = measure.clefChanges ?? [];
+    for (let c = changes.length - 1; c >= 0; c--) if (changes[c].tick <= within) return changes[c].clef;
+    if (last > 0 && measure.clef) return measure.clef;
+    return last > 0 ? ends[last - 1] : part.clef;
+  }
   for (let i = last; i >= 0; i--) {
     const measure = part.measures[i];
     const within = i === last && measureIdx <= last ? tick : Infinity;
@@ -117,6 +186,23 @@ export function clefAt(part: Part, measureIdx: number, tick = 0): Clef {
     if (i > 0 && measure.clef) return measure.clef;
   }
   return part.clef;
+}
+
+/** Performance: inside readingBars, the clef in force at the end of each bar of a part of the score. */
+function clefEnds(part: Part): Clef[] | null {
+  if (!index?.clefEnds.has(part)) return null;
+  const known = index.clefEnds.get(part);
+  if (known) return known;
+  const ends: Clef[] = [];
+  let clef = part.clef;
+  part.measures.forEach((measure, i) => {
+    if (i > 0 && measure.clef) clef = measure.clef;
+    const changes = measure.clefChanges ?? [];
+    if (changes.length) clef = changes[changes.length - 1].clef;
+    ends.push(clef);
+  });
+  index.clefEnds.set(part, ends);
+  return ends;
 }
 
 /** The clef in force at the end of a bar, after any clef changes in it. */
