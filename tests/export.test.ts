@@ -1,6 +1,7 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { encodeMp3, toInt16, type Mp3EncoderCtor } from '../src/audio/encodeAudio';
+import { encodeMp3InWorker, Mp3Cancelled } from '../src/audio/mp3Encode';
 import { exportName, pageNames, safeName, titleStem, uniqueLabels, uniqueNames } from '../src/io/exportNames';
 import { partScore, partsZipFiles, toMxl, zipFiles, zipInstruments } from '../src/io/exportParts';
 import { unpackMxl } from '../src/io/files';
@@ -268,6 +269,39 @@ describe('MP3 encoding', () => {
     expect(calls.map((c) => c.left)).toEqual([11520, 11520, 5760]);
     expect(calls.every((c) => c.right === c.left)).toBe(true);
     expect(Array.from(out)).toEqual([1, 2, 1, 2, 1, 2, 3]);
+  });
+
+  it('reports progress after each block', () => {
+    class Fake {
+      encodeBuffer() {
+        return new Uint8Array(0);
+      }
+      flush() {
+        return new Uint8Array(0);
+      }
+    }
+    const seen: number[] = [];
+    encodeMp3([new Float32Array(1152 * 25)], 44100, 128, Fake as unknown as Mp3EncoderCtor, (f) => seen.push(f));
+    expect(seen).toEqual([0.4, 0.8, 1]);
+  });
+
+  it('encodes on this thread with lamejs where there are no workers', async () => {
+    expect(typeof Worker).toBe('undefined');
+    const n = 44100;
+    const tone = Float32Array.from({ length: n }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / 44100));
+    const seen: number[] = [];
+    const out = await encodeMp3InWorker([tone, tone.slice()], 44100, 128, (f) => seen.push(f)).result;
+    // An MP3 frame header (sync bits), and about a second of 128 kbit/s audio.
+    expect(out[0]).toBe(0xff);
+    expect(out[1] & 0xe0).toBe(0xe0);
+    expect(out.length).toBeGreaterThan(10000);
+    expect(seen.at(-1)).toBe(1);
+  });
+
+  it('can be cancelled', async () => {
+    const job = encodeMp3InWorker([new Float32Array(1152)], 44100, 128);
+    job.cancel();
+    await expect(job.result).rejects.toBeInstanceOf(Mp3Cancelled);
   });
 });
 
