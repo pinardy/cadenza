@@ -1,0 +1,68 @@
+import { defineConfig } from 'vitest/config';
+import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
+import { soundsPlugin } from './scripts/sounds.mjs';
+
+export default defineConfig({
+  // Relative base so the build works from any sub-path (GitHub Pages, intranet folders, ...).
+  base: './',
+  // Layout quality: VexFlow's Petaluma fonts (Jazz house style), which its package does not export by path.
+  resolve: {
+    alias: {
+      'vexflow-font-data': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src/fonts', import.meta.url).pathname),
+      // PDF export: jsPDF's optional helpers for features the app does not use (see src/render/pdfUnused.ts).
+      ...Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((m) => [m, decodeURIComponent(new URL('./src/render/pdfUnused.ts', import.meta.url).pathname)])),
+    },
+  },
+  plugins: [
+    react(),
+    // Sampled instrument sounds, copied from node_modules to sounds/<pack>/<midi>.mp3.
+    soundsPlugin(),
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      manifest: {
+        name: 'Cadenza — music notation',
+        short_name: 'Cadenza',
+        description: 'Write, play back and exchange sheet music. Works offline.',
+        theme_color: '#14213d',
+        background_color: '#14213d',
+        display: 'standalone',
+        orientation: 'any',
+        start_url: '.',
+        scope: '.',
+        icons: [
+          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
+        // Sampled sounds are too big to precache: each pack is cached the first time it is played
+        // (CacheFirst, so after that it never goes back to the network). src/audio/sounds.ts
+        // reads and fills the same cache.
+        globIgnores: ['sounds/**'],
+        runtimeCaching: [
+          {
+            urlPattern: /\/sounds\/[^/]+\/\d+\.(?:mp3|ogg|m4a|wav)$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'cadenza-sounds',
+              cacheableResponse: { statuses: [0, 200] },
+              expiration: { maxEntries: 2000 },
+            },
+          },
+        ],
+      },
+    }),
+  ],
+  build: { chunkSizeWarningLimit: 1600 },
+  // PDF export: the gzipped TrueType fonts jsPDF embeds (src/render/pdfFonts), inlined in their own chunks.
+  assetsInclude: ['**/*.ttf.gz'],
+  test: {
+    environment: 'jsdom',
+    include: ['tests/**/*.test.ts'],
+  },
+});

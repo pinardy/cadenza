@@ -1,0 +1,86 @@
+import { strFromU8, unzipSync } from 'fflate';
+import { validate } from '../model/score';
+import { migrateLayouts } from '../model/layouts';
+import type { Score } from '../model/types';
+import { fromMusicXml, type ImportResult } from './musicxmlImport';
+import { fromMidi, isMidi } from './midi';
+import { fromAbc } from './abc';
+
+export function fileStem(score: Score): string {
+  const stem = score.title.trim().replace(/[^\p{L}\p{N} _-]+/gu, '').trim();
+  return stem || 'Untitled score';
+}
+
+export function download(filename: string, content: string | Uint8Array, mime: string): void {
+  const url = URL.createObjectURL(new Blob([content as BlobPart], { type: mime }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function pickFile(accept: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+}
+
+/** Pull the score out of a compressed .mxl file (a zip with a pointer to the main XML file). */
+export function unpackMxl(bytes: Uint8Array): string {
+  const files = unzipSync(bytes);
+  let path: string | undefined;
+  const container = files['META-INF/container.xml'];
+  if (container) {
+    const match = /full-path="([^"]+)"/.exec(strFromU8(container));
+    if (match && files[match[1]]) path = match[1];
+  }
+  path ??= Object.keys(files).find((name) => !name.startsWith('META-INF') && /\.(musicxml|xml)$/i.test(name));
+  if (!path) throw new Error('This .mxl file has no score inside it.');
+  return strFromU8(files[path]);
+}
+
+export function parseNative(source: string): Score {
+  let data: unknown;
+  try {
+    data = JSON.parse(source);
+  } catch {
+    throw new Error('This file is not a Cadenza score (it is not valid JSON).');
+  }
+  const score = data as Score;
+  if (!score || score.version !== 1 || !Array.isArray(score.parts) || !Array.isArray(score.bars) || !score.parts.length) {
+    throw new Error('This file is not a Cadenza score.');
+  }
+  const problems = validate(score);
+  if (problems.length) throw new Error(`This score file is damaged (${problems[0]}).`);
+  // Layout: breaks kept on the bars by older versions move into the full score's layout.
+  return migrateLayouts(score);
+}
+
+/** Read any supported file: .musicxml / .xml / .mxl, .mid / .midi, .abc, or this app's own .json. */
+export async function readScoreFile(file: File): Promise<ImportResult> {
+  const name = file.name.toLowerCase();
+  // --- MIDI ---
+  if (/\.midi?$/.test(name)) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (isMidi(bytes)) return fromMidi(bytes);
+    throw new Error('This is not a MIDI file, or it is damaged.');
+  }
+  if (name.endsWith('.mxl')) {
+    return fromMusicXml(unpackMxl(new Uint8Array(await file.arrayBuffer())));
+  }
+  const source = await file.text();
+  if (name.endsWith('.abc')) {
+    const { score, warnings } = fromAbc(source);
+    return { score, warnings };
+  }
+  if (name.endsWith('.json') || source.trimStart().startsWith('{')) return { score: parseNative(source), warnings: [] };
+  return fromMusicXml(source);
+}

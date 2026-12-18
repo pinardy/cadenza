@@ -1,0 +1,350 @@
+import { useSyncExternalStore } from 'react';
+import type { PlayPosition } from '../audio/player';
+import { DEFAULT_PRACTICE, clampSpeed, type PracticeSettings } from '../audio/practice';
+import type { NoteValue } from '../model/durations';
+import { parseNative } from '../io/files';
+import { CURRENT_KEY, LEGACY_KEY, readTabCopy, TAB_KEY, type QuickOrigin } from './library';
+import { firstSelection, newScore } from '../model/score';
+import type { Clip, Range } from '../model/range';
+import type { TextKind } from '../model/text';
+import type { Score, Selection } from '../model/types';
+import type { PageSettings } from '../model/pages';
+import type { FreeTextPlace, FreeTextStyle } from '../model/freetext';
+import type { CheckIssue, CheckOptions } from '../model/theory';
+import type { FilterSpec } from '../model/filters';
+
+export interface Snapshot {
+  score: Score;
+  selection: Selection | null;
+}
+
+// --- Interop: notices with buttons (Reload / Keep mine, Open as a new score) ---
+export interface NoticeAction {
+  label: string;
+  run: () => void;
+}
+
+export interface EditorState {
+  score: Score;
+  selection: Selection | null;
+  past: Snapshot[];
+  future: Snapshot[];
+  /** Consecutive edits with the same key (typing a title) share one undo step. */
+  coalesce: string | null;
+  /** The note value the next entered note gets. */
+  value: NoteValue;
+  /** Write mode: tapping the staff places notes. */
+  pencil: boolean;
+  /** Chord mode: entered pitches stack on the selected note instead of moving on. */
+  chord: boolean;
+  /** 'all' for the full score, or a part id to show that instrument alone. */
+  view: string;
+  zoom: number;
+  playing: boolean;
+  playhead: PlayPosition | null;
+  showPiano: boolean;
+  /** A message over the score. `actions` are buttons beside it (a notice with actions stays until one is chosen or it is dismissed). */
+  notice: { text: string; kind: 'info' | 'error'; actions?: NoticeAction[] } | null;
+  /** The lyric or chord symbol box being typed in, at the selected note, and its text so far. */
+  textEntry: { kind: TextKind; draft: string } | null;
+  /** Library id of the open score (null until the library has started, or when it is off). */
+  scoreId: string | null;
+  /** The score library: starting up, on, or off (IndexedDB unavailable: one score, kept as before). */
+  library: 'starting' | 'on' | 'off';
+  /** Practice playback: speed, loop, metronome, count-in, solo. Kept in this browser. */
+  practice: PracticeSettings;
+  // --- Range selection ---
+  /** A passage selected with Shift (or a long press on touch). `selection` stays a single note. */
+  range: Range | null;
+  /** The note the range was started from and the note its far end is on, for extending it. */
+  rangeEnds: { anchor: Selection; focus: Selection } | null;
+  /** What Copy or Cut last kept, inside the app. */
+  clipboard: Clip | null;
+  // --- Transposing instruments ---
+  /** Show every part at sounding pitch instead of written pitch (a "transposed score"). Kept in this browser. */
+  concertPitch: boolean;
+  // --- Page layout ---
+  /** Page or continuous view, paper and staff size, multi-bar rests in parts. Kept in this browser. */
+  page: PageSettings;
+  // --- Text leftovers: free text ---
+  /** The staff or system text that is selected (by id), for dragging, editing or deleting it. */
+  freeText: string | null;
+  /** The box for typing staff or system text: an existing text (id) or a new one at a moment. */
+  freeEntry: FreeEntry | null;
+  // --- Drag items ---
+  /** The mark selected for dragging (a dynamic, a slur, a lyric...), by item key `group:owner` (see offsets.ts). */
+  item: string | null;
+  // --- Theory tools ---
+  /** Letter names on the notes, for teaching: off, inside the noteheads, or beside them. Kept in this browser. */
+  noteNames: NoteNamesMode;
+  /** The part-writing check last run: what it found, which checks, and the one gone to. Null when the panel is closed. */
+  check: CheckState | null;
+  // --- Filters (Edit > Filter) ---
+  /** What a filter picked out of a passage: ids of events and texts, beside the score (never saved in it). */
+  filtered: FilteredSelection | null;
+  /** The Filter dialog is open. */
+  filterDialog: boolean;
+}
+
+/** A filtered selection: the filter, the passage it ran over, what it found and how to say it ("12 dynamics"). */
+export interface FilteredSelection {
+  spec: FilterSpec;
+  range: Range;
+  ids: string[];
+  label: string;
+}
+
+export type NoteNamesMode = 'off' | 'inside' | 'beside';
+
+export interface CheckState {
+  issues: CheckIssue[];
+  options: CheckOptions;
+  /** 'passage' when a passage was checked, else the whole score (as shown). */
+  scope: 'passage' | 'score';
+  /** The passage checked, to check again with other options. */
+  range: Range | null;
+  /** Index of the issue gone to last, or -1. */
+  focus: number;
+  /** Highlights off (the list stays). */
+  hidden: boolean;
+}
+
+/** Staff or system text being typed: where it goes and how it looks, and the words so far. */
+export interface FreeEntry {
+  /** The text being edited, or null for new text. */
+  id: string | null;
+  measureIdx: number;
+  tick: number;
+  partId: string;
+  place: FreeTextPlace;
+  style: FreeTextStyle;
+  draft: string;
+}
+
+const STORAGE_KEY = LEGACY_KEY;
+const PREFS_KEY = 'cadenza:prefs:v1';
+const PRACTICE_KEY = 'cadenza:practice:v1';
+
+function loadPractice(): PracticeSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PRACTICE_KEY) ?? '{}') as Partial<PracticeSettings>;
+    const p = { ...DEFAULT_PRACTICE, ...saved };
+    return {
+      speed: clampSpeed(Number(p.speed)),
+      loop: !!p.loop,
+      loopFrom: Number(p.loopFrom) || 0,
+      loopTo: Number(p.loopTo) || 0,
+      metronome: !!p.metronome,
+      countIn: p.countIn ? 1 : 0,
+      solo: Array.isArray(p.solo) ? p.solo.filter((id) => typeof id === 'string') : [],
+    };
+  } catch {
+    return { ...DEFAULT_PRACTICE };
+  }
+}
+
+/** The open score as last saved in localStorage (the quick copy kept beside the library). */
+export function loadSaved(): Score | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? parseNative(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+// --- Interop: each tab keeps its own open score (sessionStorage), so tabs don't fight over it ---
+/** When the localStorage quick copy was last written (beside CURRENT_KEY). */
+const SAVED_AT_KEY = 'cadenza:library:savedAt';
+
+function sessionStore(): Storage | null {
+  try {
+    return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** This tab's own quick copy (after a reload), else the localStorage one, with the score it belongs to. */
+function loadStart(): { score: Score | null; origin: QuickOrigin } {
+  const tab = readTabCopy(sessionStore());
+  if (tab) {
+    try {
+      return { score: parseNative(JSON.stringify(tab.score)), origin: { id: tab.id, at: tab.at } };
+    } catch {
+      // A damaged copy: fall back to the shared one.
+    }
+  }
+  try {
+    const at = Number(localStorage.getItem(SAVED_AT_KEY)) || null;
+    return { score: loadSaved(), origin: { id: localStorage.getItem(CURRENT_KEY), at } };
+  } catch {
+    return { score: null, origin: { id: null, at: null } };
+  }
+}
+
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames'>> & { page?: Partial<PageSettings> } {
+  try {
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames'>> & { page?: Partial<PageSettings> };
+  } catch {
+    return {};
+  }
+}
+
+function initialState(): EditorState {
+  const score = startScore ?? newScore();
+  const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
+  const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+  const prefs = loadPrefs();
+  return {
+    score,
+    selection: firstSelection(score),
+    past: [],
+    future: [],
+    coalesce: null,
+    value: { base: 'q', dots: 0 },
+    pencil: false,
+    chord: false,
+    view: 'all',
+    zoom: prefs.zoom ?? (narrow ? 0.8 : 1),
+    playing: false,
+    playhead: null,
+    showPiano: prefs.showPiano ?? coarse,
+    notice: null,
+    textEntry: null,
+    scoreId: null,
+    library: 'starting',
+    practice: loadPractice(),
+    range: null,
+    rangeEnds: null,
+    clipboard: null,
+    concertPitch: !!prefs.concertPitch,
+    page: loadPage(prefs.page, narrow),
+    freeText: null,
+    freeEntry: null,
+    item: null,
+    // Theory tools
+    noteNames: prefs.noteNames === 'inside' || prefs.noteNames === 'beside' ? prefs.noteNames : 'off',
+    check: null,
+    filtered: null,
+    filterDialog: false,
+  };
+}
+
+/** Page layout settings: saved choices, else page view on wider screens and continuous on phones. */
+function loadPage(saved: Partial<PageSettings> | undefined, narrow: boolean): PageSettings {
+  const p = saved ?? {};
+  return {
+    pageView: typeof p.pageView === 'boolean' ? p.pageView : !narrow,
+    pageSize: p.pageSize === 'letter' ? 'letter' : 'a4',
+    staffSize: p.staffSize === 'small' || p.staffSize === 'large' ? p.staffSize : 'medium',
+    multiRests: p.multiRests !== false,
+  };
+}
+
+/** The score found in localStorage at start-up, if any; the library start-up reconciles it with its records. */
+const start = typeof localStorage !== 'undefined' ? loadStart() : { score: null, origin: { id: null, at: null } };
+const startScore = start.score;
+export const savedAtStart = startScore;
+/** Which score the start-up copy belongs to, and when it was written. */
+export const savedAtStartOrigin: QuickOrigin = start.origin;
+
+type Listener = () => void;
+
+class Store {
+  private state: EditorState = initialState();
+  private listeners = new Set<Listener>();
+  private saveTimer: number | null = null;
+  /** The score last handed to the library, so unchanged scores are not written again. */
+  private persisted: Score | null = null;
+  /** Writes the open score into its library record; set by the library (src/state/scores.ts). */
+  persist: ((id: string, score: Score) => void) | null = null;
+  /** True while another tab's change to the open score waits for the user (Reload / Keep mine): nothing is saved meanwhile. */
+  paused = false;
+
+  get = (): EditorState => this.state;
+
+  /** Show a score that is already saved as it is (another tab's version): no save follows. */
+  setSaved = (patch: Partial<EditorState> & { score: Score }): void => {
+    this.persisted = patch.score;
+    this.set(patch);
+  };
+
+  set = (patch: Partial<EditorState>): void => {
+    const prev = this.state;
+    if (patch.scoreId !== undefined && patch.scoreId !== prev.scoreId) {
+      // Switching scores: finish saving the one being left, then treat the new one as saved.
+      if (this.saveTimer !== null) this.saveNow(prev);
+      this.state = { ...prev, ...patch };
+      this.persisted = this.state.score;
+      this.saveNow();
+    } else {
+      this.state = { ...prev, ...patch };
+      if (this.state.score !== prev.score) this.scheduleSave();
+    }
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames) this.savePrefs();
+    if (this.state.practice !== prev.practice) this.savePractice();
+    for (const l of this.listeners) l();
+  };
+
+  subscribe = (listener: Listener): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Scores are saved in the browser a moment after every change. */
+  private scheduleSave(): void {
+    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+    this.saveTimer = window.setTimeout(() => this.saveNow(), 400);
+  }
+
+  saveNow(state: EditorState = this.state): void {
+    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const { score, scoreId } = state;
+    if (this.paused) return;
+    try {
+      const json = JSON.stringify(score);
+      const at = Date.now();
+      localStorage.setItem(STORAGE_KEY, json);
+      if (scoreId) {
+        localStorage.setItem(CURRENT_KEY, scoreId);
+        localStorage.setItem(SAVED_AT_KEY, String(at));
+        sessionStore()?.setItem(TAB_KEY, `{"id":${JSON.stringify(scoreId)},"at":${at},"score":${json}}`);
+      }
+    } catch {
+      // Storage can be full or blocked; the library and the file menu still save.
+    }
+    if (scoreId && this.persist && score !== this.persisted) {
+      this.persisted = score;
+      this.persist(scoreId, score);
+    }
+  }
+
+  private savePrefs(): void {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames }));
+    } catch {
+      // Preferences are a convenience only.
+    }
+  }
+
+  private savePractice(): void {
+    try {
+      localStorage.setItem(PRACTICE_KEY, JSON.stringify(this.state.practice));
+    } catch {
+      // Preferences are a convenience only.
+    }
+  }
+}
+
+export const store = new Store();
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide', () => store.saveNow());
+}
+
+/** Subscribe a component to one slice of editor state. The selector must return a stored value, not a new object. */
+export function useEditor<T>(selector: (s: EditorState) => T): T {
+  return useSyncExternalStore(store.subscribe, () => selector(store.get()));
+}

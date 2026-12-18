@@ -1,0 +1,276 @@
+/**
+ * Export: the commands behind the Export dialog. Every format the app writes is here, with its options:
+ * MusicXML (plain or compressed), MIDI, audio (WAV, MP3, WebM), graphics (SVG or PNG of a passage, a
+ * page or every page; or a picture copied to the clipboard), every part in one zip, and the app's own
+ * file; and PDF (see exportPdf below). Graphics use the page layout of the view on screen, as printing
+ * does.
+ */
+import { strToU8 } from 'fflate';
+import { encodeMp3, loadMp3Encoder, MP3_PACKAGE, recordOpus } from '../audio/encodeAudio';
+import { locate } from '../model/score';
+import type { Score } from '../model/types';
+import type { CropPassage } from '../render/exportCrop';
+import type { Layout } from '../render/engrave';
+import type { ExportJob, GraphicsOptions, Picture } from '../render/exportGraphics';
+import { download } from '../io/files';
+import { exportName, pageNames } from '../io/exportNames';
+import { partsZipFiles, toMxl, zipFiles, zipInstruments, type PartsZipOptions } from '../io/exportParts';
+import { pdfPlan, type PdfView, type PdfWhat } from '../io/exportPdfPlan';
+import { toMidi } from '../io/midi';
+import { toMusicXml } from '../io/musicxmlExport';
+import { instrumentPartIds, layoutForView, saveFile, visiblePartIds } from './commands';
+import { store, type EditorState } from './store';
+import { getPencil } from './pencilMarks';
+import { layoutKeyOf } from '../model/layouts';
+
+function notify(text: string, kind: 'info' | 'error' = 'info'): void {
+  store.set({ notice: { text, kind } });
+}
+
+function failed(err: unknown, fallback: string): void {
+  notify(err instanceof Error ? err.message : fallback, 'error');
+}
+
+/** Score or shown part: what the export covers. */
+export type ExportScope = 'score' | 'view';
+
+/** The score, or the part on screen as a score of its own. */
+function scoped(s: EditorState, scope: ExportScope): { score: Score; label?: string } {
+  if (scope === 'score' || s.view === 'all') return { score: s.score };
+  const ids = visiblePartIds(s);
+  const inst = zipInstruments(s.score).find((i) => i.ids[0] === ids[0]);
+  return { score: { ...s.score, parts: s.score.parts.filter((p) => ids.includes(p.id)) }, label: inst?.label };
+}
+
+// --- MusicXML, MIDI, native ------------------------------------------------------------------------
+
+export function exportMusicXmlAs(opts: { compressed: boolean; scope: ExportScope }): void {
+  const s = store.get();
+  const { score, label } = scoped(s, opts.scope);
+  const xml = toMusicXml(score);
+  if (opts.compressed) download(exportName(s.score.title, [label], 'mxl'), toMxl(xml), 'application/vnd.recordare.musicxml');
+  else download(exportName(s.score.title, [label], 'musicxml'), xml, 'application/vnd.recordare.musicxml+xml');
+}
+
+export function exportMidiAs(opts: { scope: ExportScope }): void {
+  const s = store.get();
+  const { score, label } = scoped(s, opts.scope);
+  download(exportName(s.score.title, [label], 'mid'), toMidi(score), 'audio/midi');
+}
+
+export { saveFile as exportNative };
+
+// --- Audio ---------------------------------------------------------------------------------------
+
+export type AudioFormat = 'wav' | 'mp3' | 'webm';
+
+let busy = false;
+
+/** Render the score with the playback instruments and save it as WAV, MP3 or WebM (Opus). */
+export async function exportAudioAs(opts: { format: AudioFormat; kbps: number }): Promise<void> {
+  if (busy) return;
+  busy = true;
+  const { score } = store.get();
+  notify('Making the audio file…');
+  try {
+    const { renderScoreAudio } = await import('../audio/exportAudio');
+    const { channels, sampleRate } = await renderScoreAudio(score);
+    if (opts.format === 'wav') {
+      const { encodeWav } = await import('../audio/wav');
+      download(exportName(score.title, [], 'wav'), encodeWav(channels, sampleRate), 'audio/wav');
+    } else if (opts.format === 'mp3') {
+      const Encoder = await loadMp3Encoder();
+      if (!Encoder) throw new Error(`MP3 export needs the ${MP3_PACKAGE} package, which this copy of the app does not include. Choose WAV or WebM instead.`);
+      download(exportName(score.title, [], 'mp3'), encodeMp3(channels, sampleRate, opts.kbps, Encoder), 'audio/mpeg');
+    } else {
+      const seconds = Math.round((channels[0]?.length ?? 0) / sampleRate);
+      notify(`Recording the WebM file (this takes as long as the music, about ${seconds} seconds)…`);
+      const blob = await recordOpus(channels, sampleRate, opts.kbps);
+      download(exportName(score.title, [], 'webm'), new Uint8Array(await blob.arrayBuffer()), 'audio/webm');
+    }
+    notify('Audio file saved.');
+  } catch (err) {
+    failed(err, 'The audio file could not be made.');
+  } finally {
+    busy = false;
+  }
+}
+
+/** Whether MP3 can be made here (the encoder package is installed). */
+export async function mp3Available(): Promise<boolean> {
+  return !!(await loadMp3Encoder());
+}
+
+// --- Graphics -------------------------------------------------------------------------------------
+
+/** What printing would draw for the view on screen. */
+function viewJob(s: EditorState): ExportJob {
+  const { layout, staff } = layoutForView(s.score, s.view, s.page.staffSize);
+  const shown = s.view === 'all' ? undefined : s.score.parts.find((x) => x.id === s.view)?.name;
+  return {
+    visible: visiblePartIds(s),
+    layout,
+    page: { size: s.page.pageSize, staff },
+    multiRests: s.view !== 'all' && s.page.multiRests,
+    partName: shown,
+    concertPitch: s.concertPitch,
+  };
+}
+
+/** The selected passage (bars and staves), or the bar of the selected note on its staff. */
+export function selectedPassage(s: Pick<EditorState, 'score' | 'range' | 'selection'>): CropPassage | null {
+  if (s.range) return { fromBar: s.range.fromBar, toBar: s.range.toBar, partIds: s.range.partIds };
+  const loc = locate(s.score, s.selection);
+  if (!loc || !s.selection) return null;
+  return { fromBar: loc.measureIdx, toBar: loc.measureIdx, partIds: [s.selection.partId] };
+}
+
+async function pictures(opts: GraphicsOptions): Promise<{ pics: Picture[]; s: EditorState }> {
+  const s = store.get();
+  const { makeGraphics } = await import('../render/exportGraphics');
+  const pics = await makeGraphics(s.score, viewJob(s), opts, selectedPassage(s), s.selection);
+  if (!pics.length) throw new Error(opts.what === 'passage' ? 'Select a passage to export first.' : 'There is nothing to export.');
+  return { pics, s };
+}
+
+async function bytesOf(data: string | Blob): Promise<Uint8Array> {
+  return typeof data === 'string' ? strToU8(data) : new Uint8Array(await data.arrayBuffer());
+}
+
+/** Save the pictures: one file, or a zip of the pages. */
+export async function exportGraphics(opts: GraphicsOptions): Promise<void> {
+  notify('Making the picture…');
+  try {
+    const { pics, s } = await pictures(opts);
+    const shown = s.view === 'all' ? undefined : zipInstruments(s.score).find((i) => i.ids.includes(s.view))?.label;
+    const ext = opts.format;
+    const mime = ext === 'svg' ? 'image/svg+xml' : 'image/png';
+    const what = opts.what === 'passage' ? `bars ${(selectedPassage(s)?.fromBar ?? 0) + 1}-${(selectedPassage(s)?.toBar ?? 0) + 1}` : undefined;
+    if (pics.length === 1) {
+      const pic = pics[0];
+      const page = opts.what === 'page' && pic.page ? `page ${pic.page}` : undefined;
+      download(exportName(s.score.title, [shown, what ?? page], ext), await bytesOf(pic.data), mime);
+    } else {
+      const names = pageNames(s.score.title, [shown], ext, pics.length);
+      const files: Record<string, Uint8Array> = {};
+      for (let i = 0; i < pics.length; i++) files[names[i]] = await bytesOf(pics[i].data);
+      download(exportName(s.score.title, [shown, ext.toUpperCase()], 'zip'), zipFiles(files), 'application/zip');
+    }
+    notify(pics.length === 1 ? 'Picture saved.' : `${pics.length} pages saved in a zip file.`);
+  } catch (err) {
+    failed(err, 'The picture could not be made.');
+  }
+}
+
+/** Whether this browser lets a page put a picture on the clipboard. */
+export function canCopyImage(): boolean {
+  return typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write;
+}
+
+/** Copy a PNG of the passage or page to the clipboard. */
+export async function copyGraphic(opts: Omit<GraphicsOptions, 'format' | 'what'> & { what: 'passage' | 'page' }): Promise<void> {
+  if (!canCopyImage()) {
+    notify('This browser cannot copy pictures. Save a PNG file instead.', 'error');
+    return;
+  }
+  try {
+    // Safari wants the clipboard item made straight away, with the picture still to come.
+    const png = pictures({ ...opts, format: 'png' }).then(({ pics }) => pics[0].data as Blob);
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    notify('Picture copied. Paste it into another app.');
+  } catch (err) {
+    failed(err, 'The picture could not be copied.');
+  }
+}
+
+// --- All parts -------------------------------------------------------------------------------------
+
+/** Every part (and the full score) as MusicXML, MIDI and SVG pages, in one zip. */
+export async function exportPartsZip(opts: PartsZipOptions): Promise<void> {
+  const s = store.get();
+  notify('Making the parts…');
+  try {
+    const { pageSvgs } = await import('../render/exportGraphics');
+    // Engrave every view first (async: fonts), then build the zip.
+    const views: { key: string; svgs: string[] }[] = [];
+    if (opts.svg) {
+      const jobs: { key: string; job: ExportJob }[] = [];
+      if (opts.full) jobs.push({ key: '', job: { ...viewJob({ ...s, view: 'all' }) } });
+      for (const { ids, name } of instrumentPartIds(s.score)) {
+        const { layout, staff } = layoutForView(s.score, ids[0], s.page.staffSize);
+        jobs.push({
+          key: ids.join(','),
+          job: { visible: ids, layout, page: { size: s.page.pageSize, staff }, multiRests: s.page.multiRests, partName: name, concertPitch: s.concertPitch },
+        });
+      }
+      for (const { key, job } of jobs) views.push({ key, svgs: await pageSvgs(s.score, job) });
+    }
+    const files = partsZipFiles(s.score, opts, (ids) => views.find((v) => v.key === (ids ? ids.join(',') : ''))?.svgs ?? []);
+    if (!Object.keys(files).length) throw new Error('Choose at least one kind of file.');
+    download(exportName(s.score.title, ['Parts'], 'zip'), zipFiles(files), 'application/zip');
+    notify(`Saved ${Object.keys(files).length} files in a zip file.`);
+  } catch (err) {
+    failed(err, 'The parts could not be made.');
+  }
+}
+
+// --- PDF -------------------------------------------------------------------------------------------
+
+let pdfBusy = false;
+
+/** The job for one view of a PDF: as printing draws it (the view on screen, the full score, or a part). */
+function pdfJob(s: EditorState, view: PdfView): ExportJob {
+  // As printing: note names (theory tools) print too.
+  const noteNames = s.noteNames === 'off' ? undefined : s.noteNames;
+  if (view.kind === 'view') return { ...viewJob(s), noteNames };
+  if (view.kind === 'score') return { ...viewJob({ ...s, view: 'all' }), noteNames };
+  const { layout, staff } = layoutForView(s.score, view.ids[0], s.page.staffSize);
+  const name = s.score.parts.find((p) => p.id === view.ids[0])?.name;
+  return { visible: view.ids, layout, page: { size: s.page.pageSize, staff }, multiRests: s.page.multiRests, partName: name, concertPitch: s.concertPitch, noteNames };
+}
+
+/** The layout key whose pencil marks go on a PDF view (marks belong to the view they were drawn in). */
+function pdfMarkView(s: EditorState, view: PdfView): string {
+  return layoutKeyOf(s.score, view.kind === 'view' ? s.view : view.kind === 'score' ? 'all' : view.ids[0]);
+}
+
+/**
+ * Save a PDF straight away (no print dialog): the view on screen, the full score, every part in a
+ * zip, or every part in one PDF with a bookmark for each. Vector pages with the fonts embedded;
+ * jsPDF and svg2pdf load only now.
+ */
+export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
+  if (pdfBusy) return;
+  pdfBusy = true;
+  const s = store.get();
+  notify('Making the PDF…');
+  try {
+    const [{ pdfPageSvgs }, { buildPdf }, { drawPencilOnPages }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf'), import('../render/pencil')]);
+    // Pencil marks go in as they print (unless printing them is turned off).
+    const pencil = getPencil();
+    const instruments = zipInstruments(s.score);
+    const shown = s.view === 'all' ? undefined : instruments.find((i) => i.ids.includes(s.view))?.label;
+    const plan = pdfPlan(s.score.title, opts.what, shown, instruments);
+    if (!plan.files.length) throw new Error('There are no parts to export.');
+    const files: Record<string, Uint8Array> = {};
+    for (const file of plan.files) {
+      const sections = file.views.map((view) => {
+        const marks = pencil.print ? (pages: SVGSVGElement[], layout: Layout) => drawPencilOnPages(pages, layout, s.score, pdfMarkView(s, view), pencil.partsInScore) : undefined;
+        return { label: view.kind === 'part' ? view.label : undefined, pages: pdfPageSvgs(s.score, pdfJob(s, view), marks) };
+      });
+      files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline });
+    }
+    if (plan.zip) {
+      download(plan.zip, zipFiles(files), 'application/zip');
+      notify(`Saved ${plan.files.length} PDFs in a zip file.`);
+    } else {
+      const [name, data] = Object.entries(files)[0];
+      download(name, data, 'application/pdf');
+      notify('PDF saved.');
+    }
+  } catch (err) {
+    failed(err, 'The PDF could not be made.');
+  } finally {
+    pdfBusy = false;
+  }
+}

@@ -1,0 +1,32 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/instrument-sans';
+import '@fontsource-variable/eb-garamond';
+// Importing VexFlow registers its music fonts (embedded in the bundle, so they work offline).
+import 'vexflow/bravura';
+import { registerSW } from 'virtual:pwa-register';
+import { App } from './App';
+import { embedded } from './env';
+import { startScores } from './state/scores';
+import './styles.css';
+
+// The service worker caches the app so it opens with no connection.
+if (!embedded) registerSW({ immediate: true });
+
+// Open the score library (IndexedDB) while the fonts load.
+void startScores();
+
+/** Notation is measured with the music font, so wait for it before the first draw. */
+async function fontsReady(): Promise<void> {
+  const wanted = ['30px Bravura', '12px Academico', 'italic 12px Academico'].map((f) => document.fonts.load(f));
+  const timeout = new Promise((resolve) => window.setTimeout(resolve, 3000));
+  await Promise.race([Promise.allSettled(wanted), timeout]);
+}
+
+void fontsReady().then(() => {
+  createRoot(document.getElementById('root') as HTMLElement).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+});

@@ -1,0 +1,432 @@
+/**
+ * Connects the score library (library.ts) to the editor: start-up, switching scores, and the
+ * actions of the Scores sheet. Switching scores starts a fresh undo history.
+ */
+import { download, fileStem, parseNative } from '../io/files';
+import { toMusicXml } from '../io/musicxmlExport';
+import { firstSelection, locate, newScore } from '../model/score';
+import type { Score } from '../model/types';
+import { setMeta, stopPlayback } from './commands';
+import {
+  copyTitle,
+  indexedDbBackend,
+  indexedDbSetlists,
+  Library,
+  memorySetlists,
+  newId,
+  openChannel,
+  parseBackup,
+  startLibrary,
+  type ChannelLike,
+  type LibraryBackend,
+  type LibraryChange,
+  type ScoreRecord,
+  type SetlistBackend,
+} from './library';
+import type { Setlist } from '../model/setlists';
+import { savedAtStart, savedAtStartOrigin, store } from './store';
+import type { ScoreVersion } from '../model/versions';
+
+let library: Library | null = null;
+
+function storage(): Storage | null {
+  try {
+    return localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function session(): Storage | null {
+  try {
+    return sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Start the library. With no IndexedDB the editor keeps one score in localStorage, as before. */
+export async function startScores(
+  backend: () => Promise<LibraryBackend> = () => indexedDbBackend(),
+  channel: () => ChannelLike | null = openChannel,
+  // Performance: setlists, in IndexedDB too (kept in memory for this visit if that fails).
+  setlists: () => Promise<SetlistBackend> = () => indexedDbSetlists().catch(() => memorySetlists()),
+): Promise<void> {
+  const kv = storage();
+  try {
+    if (!kv) throw new Error('No localStorage.');
+    const lib = new Library(await backend(), Date.now, await setlists());
+    const opening = await startLibrary(lib, kv, savedAtStart, () => newScore(), session(), savedAtStartOrigin);
+    library = lib;
+    lib.attach(channel());
+    lib.onRemoteChange(onRemote);
+    store.persist = persist;
+    const s = store.get();
+    if (opening.score === s.score) store.set({ scoreId: opening.id, library: 'on' });
+    else switchTo(opening.id, opening.score, { library: 'on' });
+    synced = opening.score;
+  } catch {
+    library = null;
+    store.set({ library: 'off' });
+  }
+}
+
+// --- Sync between tabs ---------------------------------------------------------------------------
+//
+// Every save, rename and delete is announced on a BroadcastChannel ('cadenza-library'). Other tabs
+// refresh their Scores sheet. A tab showing a score that another tab saved reloads it when it has
+// no edits of its own since its last save; otherwise it stops saving and asks: Reload (take the
+// other tab's version) or Keep mine (save this tab's version as a copy). Saves are also checked
+// against the version this tab last saw, so a missed message still can't overwrite another tab's
+// work.
+
+/** The open score as last saved to (or loaded from) its record by this tab. */
+let synced: Score | null = null;
+const changeListeners = new Set<() => void>();
+
+/** Hear any change to the library made in another tab (or by a restore), to refresh a list. */
+export function onLibraryChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+
+function changed(): void {
+  changeListeners.forEach((l) => l());
+}
+
+function saveFailed(): void {
+  store.set({ notice: { text: 'This score could not be saved in the browser. Save a file to keep it.', kind: 'error' } });
+}
+
+function persist(id: string, score: Score): void {
+  const lib = library;
+  if (!lib) return;
+  lib
+    .saveChecked(id, score)
+    .then((res) => {
+      if ('conflict' in res) {
+        if (id === store.get().scoreId) askAboutConflict(res.conflict);
+      } else if (id === store.get().scoreId) synced = score;
+    })
+    .catch(saveFailed);
+}
+
+/** The open score has edits that are not in its record yet (or are being written). */
+function hasOwnEdits(): boolean {
+  return store.get().score !== synced;
+}
+
+function onRemote(change: LibraryChange): void {
+  changed();
+  const s = store.get();
+  if (change.type === 'setlists') return;
+  if (!library || change.id !== s.scoreId) return;
+  if (change.type === 'deleted') {
+    store.set({ notice: { text: 'This score was deleted in another tab. It stays open here and is saved again when you edit it.', kind: 'info' } });
+    return;
+  }
+  if (library.seenVersion(change.id) === change.updatedAt || store.paused) return;
+  // Unsaved edits here: saving now finds the other tab's version and asks what to do.
+  if (hasOwnEdits()) store.saveNow();
+  else void reloadOpen('Updated with changes made in another tab.');
+}
+
+/** Show the open score's record as it is now (another tab's version). */
+async function reloadOpen(message: string | null): Promise<void> {
+  const lib = library;
+  const id = store.get().scoreId;
+  if (!lib || !id) return;
+  const before = store.get().score;
+  const record = await lib.get(id);
+  // Typed something meanwhile, or switched scores: the next save sorts it out.
+  if (!record || store.get().scoreId !== id || (store.get().score !== before && !store.paused)) return;
+  lib.adopt(record);
+  synced = record.score;
+  store.paused = false;
+  const s = store.get();
+  if (s.playing) stopPlayback();
+  const keep = s.selection && locate(record.score, s.selection) ? s.selection : firstSelection(record.score);
+  store.setSaved({
+    score: record.score,
+    selection: keep,
+    past: [],
+    future: [],
+    coalesce: null,
+    textEntry: null,
+    range: null,
+    rangeEnds: null,
+    notice: message ? { text: message, kind: 'info' } : null,
+  });
+}
+
+function askAboutConflict(theirs: ScoreRecord): void {
+  if (store.paused) return;
+  store.paused = true;
+  const title = theirs.title.trim() || 'Untitled score';
+  store.set({
+    notice: {
+      text: `“${title}” was changed in another tab. Reload to see that version, or keep yours as a copy.`,
+      kind: 'error',
+      actions: [
+        { label: 'Reload', run: () => void reloadOpen(null) },
+        { label: 'Keep mine', run: () => void keepMine() },
+      ],
+    },
+  });
+}
+
+/** Keep this tab's version: it becomes a new score, "… (copy)"; the other tab's version stays as it is. */
+export async function keepMine(open = true): Promise<ScoreRecord | undefined> {
+  const lib = library;
+  if (!lib || !store.paused) return undefined;
+  const s = store.get();
+  const score: Score = { ...s.score, title: copyTitle(s.score.title) };
+  const id = newId();
+  const record = await lib.create(score, id);
+  if (open) {
+    // Still paused while switching, so nothing is written to the other tab's record on the way.
+    store.set({ scoreId: id, score, notice: { text: `Your version is saved as “${score.title}”. The other tab's version is unchanged.`, kind: 'info' } });
+    synced = score;
+  }
+  store.paused = false;
+  store.saveNow();
+  changed();
+  return record;
+}
+
+/** Show another score: fresh undo history, cursor at the start. */
+function switchTo(id: string, score: Score, extra: Parameters<typeof store.set>[0] = {}): void {
+  // Leaving a score that waits on Reload / Keep mine: keep this tab's version as a copy, so nothing is lost.
+  if (store.paused) void keepMine(false);
+  if (store.get().playing) stopPlayback();
+  synced = score;
+  store.set({
+    scoreId: id,
+    score,
+    selection: firstSelection(score),
+    past: [],
+    future: [],
+    coalesce: null,
+    view: 'all',
+    textEntry: null,
+    notice: null,
+    // A passage selected in the score being left means nothing in the next one.
+    range: null,
+    rangeEnds: null,
+    ...extra,
+  });
+}
+
+/**
+ * Add a score to the library and open it (new score, the example, an imported file).
+ * Returns false when the library is off, so the caller replaces the open score as before.
+ */
+export function openInLibrary(score: Score, message?: string): boolean {
+  if (!library) return false;
+  const id = newId();
+  // Write the record first: switching saves the score being left, and both writes queue in order.
+  const created = library.create(score, id);
+  switchTo(id, score, message ? { notice: { text: message, kind: 'info' } } : {});
+  created.catch(() => store.set({ notice: { text: 'This score could not be added to your scores.', kind: 'error' } }));
+  return true;
+}
+
+/** Every stored score, most recently edited first (the open one with its latest changes saved). */
+export async function listScores(): Promise<ScoreRecord[]> {
+  if (!library) return [];
+  store.saveNow();
+  return library.list();
+}
+
+export async function openScoreById(id: string): Promise<void> {
+  if (!library || id === store.get().scoreId) return;
+  const record = await library.get(id);
+  if (record) {
+    library.adopt(record);
+    switchTo(record.id, record.score);
+  }
+}
+
+export async function renameScore(id: string, title: string): Promise<void> {
+  if (!library || id === store.get().scoreId) {
+    setMeta({ title });
+    store.saveNow();
+  } else await library.rename(id, title);
+}
+
+export async function duplicateScore(id: string): Promise<ScoreRecord | undefined> {
+  if (!library) return undefined;
+  store.saveNow();
+  return library.duplicate(id);
+}
+
+export interface Removed {
+  record: ScoreRecord;
+  wasOpen: boolean;
+}
+
+/** Delete a score. If it was open, the most recently edited other score opens (or a fresh one). */
+export async function deleteScore(id: string): Promise<Removed | undefined> {
+  if (!library) return undefined;
+  const wasOpen = id === store.get().scoreId;
+  if (wasOpen) store.saveNow();
+  const record = await library.remove(id);
+  if (!record) return undefined;
+  if (wasOpen) {
+    const [next] = await library.list();
+    if (next) library.adopt(next);
+    if (next) switchTo(next.id, next.score);
+    else switchTo(newId(), newScore());
+  }
+  return { record, wasOpen };
+}
+
+/** Undo a delete: the score comes back as it was, and opens again if it was open. */
+export async function restoreScore({ record, wasOpen }: Removed): Promise<void> {
+  if (!library) return;
+  await library.restore(record);
+  if (wasOpen) switchTo(record.id, record.score);
+}
+
+export function exportScore(score: Score, kind: 'file' | 'musicxml'): void {
+  if (kind === 'file') download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
+  else download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
+}
+
+// --- Backup: every score in one file, for moving to another device --------------------------------
+
+/** "Cadenza scores 2026-12-18.cadenza-library.json". */
+export function backupFileName(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `Cadenza scores ${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.cadenza-library.json`;
+}
+
+/** Download every score as one file. Returns how many scores it holds. */
+export async function backupScores(): Promise<number> {
+  if (!library) return 0;
+  store.saveNow();
+  const backup = await library.backup();
+  download(backupFileName(), JSON.stringify(backup), 'application/json');
+  return backup.scores.length;
+}
+
+export interface RestoreSummary {
+  added: number;
+  replaced: number;
+  skipped: number;
+  damaged: number;
+  /** Performance: setlists added or replaced. */
+  setlists?: number;
+}
+
+/** Add the scores of a backup file to the library (see Library.restoreBackup for the rules). */
+export async function restoreScores(source: string): Promise<RestoreSummary> {
+  if (!library) throw new Error('This browser is not keeping a score library, so a backup cannot be restored here.');
+  store.saveNow();
+  const { backup, damaged } = parseBackup(source, (score) => void parseNative(JSON.stringify(score)));
+  const report = await library.restoreBackup(backup);
+  changed();
+  // The open score came back newer from the backup: show it (or ask, if there are edits here).
+  const open = store.get().scoreId;
+  if (open && report.replaced.includes(open)) {
+    if (hasOwnEdits()) store.saveNow();
+    else await reloadOpen(null);
+  }
+  return { added: report.added.length, replaced: report.replaced.length, skipped: report.skipped.length, damaged, ...(report.setlists ? { setlists: report.setlists } : {}) };
+}
+
+/** "Added 3 scores. Replaced 1 with a newer copy. Skipped 2 already here." */
+export function restoreMessage(r: RestoreSummary): string {
+  const n = (k: number) => `${k} score${k === 1 ? '' : 's'}`;
+  const parts: string[] = [];
+  if (r.added) parts.push(`Added ${n(r.added)}.`);
+  if (r.replaced) parts.push(`Replaced ${n(r.replaced)} with a newer copy from the backup.`);
+  if (r.skipped) parts.push(`Skipped ${n(r.skipped)} already here (same or newer).`);
+  if (r.damaged) parts.push(`Left out ${n(r.damaged)} that could not be read.`);
+  if (r.setlists) parts.push(`Restored ${r.setlists} setlist${r.setlists === 1 ? '' : 's'}.`);
+  return parts.join(' ') || 'The backup has no scores.';
+}
+
+// --- Review: versions of the open score ----------------------------------------------------------
+//
+// Versions are kept on the open score's library record (see Library.addVersion). With the library
+// off (no IndexedDB) there is nowhere to keep them.
+
+/** True when versions can be kept (the library is on). */
+export function canKeepVersions(): boolean {
+  return !!library;
+}
+
+/** The open score's versions, oldest first. */
+export async function listVersions(): Promise<ScoreVersion[]> {
+  const id = store.get().scoreId;
+  if (!library || !id) return [];
+  return library.versions(id);
+}
+
+/** Keep the open score as it is now as a version called `name`. */
+export async function saveVersion(name: string, auto = false): Promise<ScoreVersion | null> {
+  const lib = library;
+  const { scoreId, score } = store.get();
+  if (!lib || !scoreId) return null;
+  store.saveNow();
+  const version: ScoreVersion = { id: newId(), name: name.trim() || 'Version', at: Date.now(), ...(auto ? { auto: true } : {}), score };
+  await lib.addVersion(scoreId, version, score);
+  changed();
+  return version;
+}
+
+/** Delete a version of the open score; it comes back so it can be put back. */
+export async function deleteVersion(versionId: string): Promise<ScoreVersion | undefined> {
+  const id = store.get().scoreId;
+  if (!library || !id) return undefined;
+  const gone = await library.removeVersion(id, versionId);
+  changed();
+  return gone;
+}
+
+/** Put a deleted version back. */
+export async function putBackVersion(version: ScoreVersion): Promise<void> {
+  const { scoreId, score } = store.get();
+  if (!library || !scoreId) return;
+  await library.addVersion(scoreId, version, score);
+  changed();
+}
+
+export async function renameVersion(versionId: string, name: string): Promise<void> {
+  const id = store.get().scoreId;
+  if (!library || !id) return;
+  await library.renameVersion(id, versionId, name.trim() || 'Version');
+  changed();
+}
+
+// --- Performance: setlists -------------------------------------------------------------------------
+
+/** True when setlists can be kept (the library is on). */
+export function canKeepSetlists(): boolean {
+  return !!library;
+}
+
+export async function listSetlists(): Promise<Setlist[]> {
+  return library ? library.setlists() : [];
+}
+
+export async function saveSetlist(list: Setlist): Promise<void> {
+  if (!library) return;
+  await library.saveSetlist(list);
+  changed();
+}
+
+export async function deleteSetlist(id: string): Promise<Setlist | undefined> {
+  if (!library) return undefined;
+  const gone = await library.removeSetlist(id);
+  changed();
+  return gone;
+}
+
+/** The ids of every stored score (to tell which setlist entries can still be opened). */
+export async function storedScoreIds(): Promise<Set<string>> {
+  if (!library) return new Set();
+  store.saveNow();
+  return new Set((await library.list()).map((r) => r.id));
+}

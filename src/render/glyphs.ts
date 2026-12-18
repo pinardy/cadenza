@@ -1,0 +1,71 @@
+/** Music symbols as SMuFL code points in the Bravura font that VexFlow loads. The keypad and the engraver share them. */
+import type { Articulation, DurationBase, Dynamic } from '../model/types';
+
+export const NOTE_GLYPHS: Record<DurationBase, string> = {
+  w: '\uE1D2',
+  h: '\uE1D3',
+  q: '\uE1D5',
+  '8': '\uE1D7',
+  '16': '\uE1D9',
+  '32': '\uE1DB',
+};
+
+export const GLYPHS = {
+  rest: '\uE4E5',
+  flat: '\uE260',
+  natural: '\uE261',
+  sharp: '\uE262',
+  dot: '\uE1E7',
+} as const;
+
+export const ARTICULATION_GLYPHS: Record<Articulation, string> = {
+  staccato: '\uE4A2',
+  tenuto: '\uE4A4',
+  accent: '\uE4A0',
+  marcato: '\uE4AC',
+  fermata: '\uE4C0',
+  trill: '\uE566',
+  upbow: '\uE612',
+  downbow: '\uE610',
+  // --- Lines and ornaments ---
+  mordent: '\uE56D',
+  invmordent: '\uE56C',
+  turn: '\uE567',
+  invturn: '\uE568',
+  breath: '\uE4CE',
+  caesura: '\uE4D1',
+  fall: '\uE5D7',
+  doit: '\uE5D4',
+  scoop: '\uE5D0',
+  plop: '\uE5E0',
+};
+
+// --- Lines and ornaments ---
+/** Octave line labels (ottavaAlta, ottavaBassaVb, quindicesimaAlta, quindicesimaBassaMb) and arpeggio signs. */
+export const LINE_GLYPHS = {
+  '8va': '\uE511',
+  '8vb': '\uE51C',
+  '15ma': '\uE515',
+  '15mb': '\uE51D',
+  arpeggio: '\uE63C',
+  arpeggioUp: '\uE634',
+  arpeggioDown: '\uE635',
+  wiggle: '\uEAA4',
+} as const;
+
+export const DYNAMIC_GLYPHS: Record<Dynamic, string> = {
+  pp: '\uE52B',
+  p: '\uE520',
+  mp: '\uE52C',
+  mf: '\uE52D',
+  f: '\uE522',
+  ff: '\uE52F',
+  sfz: '\uE539',
+  fp: '\uE534',
+};
+
+/** Grace notes for the keypad: slashed (acciaccatura) and plain (appoggiatura), stems up. */
+export const GRACE_GLYPHS = {
+  acciaccatura: '\uE560',
+  appoggiatura: '\uE562',
+} as const;

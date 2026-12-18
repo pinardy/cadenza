@@ -1,0 +1,364 @@
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  openExample,
+  openFile,
+  redo,
+  rewind,
+  saveFile,
+  selectAll,
+  setMeta,
+  setView,
+  setZoom,
+  toggleConcertPitch,
+  togglePlayback,
+  undo,
+} from '../state/commands';
+import { exportPdfView, printScore } from '../state/commands';
+import { noteNamesAsLyrics, respell, respellToKey, runCheck } from '../state/commands';
+import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
+// Filters and templates
+import { openFilter } from '../state/commands';
+import { saveOpenAsTemplate } from './TemplatePicker';
+import { realParts } from '../model/staves';
+import { embedded } from '../env';
+import { isGroupEnd } from '../model/score';
+import { displayShift } from '../model/written';
+import { NOTE_GLYPHS } from '../render/glyphs';
+import { useEditor } from '../state/store';
+import { ArrangeItems } from './ArrangeDialog';
+import { Icon } from './icons';
+import { MovementSwitcher } from './MovementsControls';
+import { ExportDialog } from './ExportDialog';
+import { hintFor, useBindings, useHasKeyboard } from './keymapStore';
+import { RecordButton } from './RecordPanel';
+import { openMicPanel } from '../state/micInput';
+// Review: versions, comments, timeline
+import { addCommentHere, openReview, saveVersionPrompt, toggleTimeline, useReview } from '../state/review';
+// Performance mode
+import { startPerformance } from '../state/performance';
+// Pencil marks
+import { clearViewMarks, setPencil, togglePencilHidden, togglePencilMarks, usePencil } from '../state/pencilMarks';
+import { PencilToggle } from './PencilLayer';
+
+/** Performance mode: a music stand. */
+function PerformIcon() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4.5 4h15l-1.5 8h-12zM12 12v8M8 20h8M8 7.5h8M8.5 9.8h7" />
+    </svg>
+  );
+}
+
+interface TopBarProps {
+  onNew: () => void;
+  onSetup: () => void;
+  onHelp: () => void;
+  /** Open the Scores sheet (the score library). */
+  onLibrary: () => void;
+  onPractice: () => void;
+  /** Opens the Transpose dialog. */
+  onTranspose?: () => void;
+  /** Opens the Keyboard shortcuts dialog. */
+  onKeys?: () => void;
+  /** Film scoring: opens Video and hit points. */
+  onFilm?: () => void;
+  /** Opens the Mixer. */
+  onMixer?: () => void;
+}
+
+/** The menu group left open last time. */
+let lastGroup: string | null = null;
+
+function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm'>) {
+  const [open, setOpen] = useState(false);
+  // Export: one dialog for every format.
+  const [exporting, setExporting] = useState(false);
+  // Menu hints follow the keymap (src/ui/keymap.ts), so a rebinding shows here too.
+  const bindings = useBindings();
+  const hasKeyboard = useHasKeyboard();
+  const hint = (id: string) => hintFor(bindings, id);
+  const ref = useRef<HTMLDivElement>(null);
+  // Page layout: printing follows the view; every part can be printed in one go.
+  const partView = useEditor((s) => s.view !== 'all');
+  const manyParts = useEditor((s) => realParts(s.score.parts).filter((_, i, all) => !isGroupEnd(all, i)).length > 1);
+  const hasRange = useEditor((s) => !!s.range);
+  const timeline = useReview((s) => s.timeline);
+  // Staves: cross-staff notes, cues and ossias work on the selected note or passage.
+  const hasTarget = useEditor((s) => !!s.selection || !!s.range);
+  const hasClip = useEditor((s) => !!s.clipboard);
+  // Pencil marks
+  const pencilOn = usePencil((s) => s.on);
+  const pencilHidden = usePencil((s) => s.hidden);
+  const pencilPrint = usePencil((s) => s.print);
+  const partsInScore = usePencil((s) => s.partsInScore);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [open]);
+
+  const item = (label: string, action: () => void, hint?: string) => (
+    <button
+      type="button"
+      role="menuitem"
+      className="menu-item"
+      onClick={() => {
+        setOpen(false);
+        action();
+      }}
+    >
+      <span>{label}</span>
+      {hint && <span className="menu-hint">{hint}</span>}
+    </button>
+  );
+
+  // Menu groups: one open at a time; the last one opened stays open next time (this visit only).
+  const [openGroup, setOpenGroupState] = useState<string | null>(lastGroup);
+  const setOpenGroup = (id: string | null) => {
+    lastGroup = id;
+    setOpenGroupState(id);
+  };
+  const group = (id: string, label: string, body: React.ReactNode) => {
+    const shown = openGroup === id;
+    return (
+      <div className={`menu-group-box${shown ? ' is-open' : ''}`}>
+        <button type="button" className="menu-item menu-group-head" aria-expanded={shown} onClick={() => setOpenGroup(shown ? null : id)}>
+          <span>{label}</span>
+          <span className="menu-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>
+        </button>
+        {shown && <div className="menu-group-body">{body}</div>}
+      </div>
+    );
+  };
+
+  return (
+    <div className="menu-wrap" ref={ref}>
+      <button type="button" className="tool" aria-label="File menu" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="menu" />
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          {item('Scores…', onLibrary)}
+          {item('New score…', onNew)}
+          {item('Save as template', () => saveOpenAsTemplate(''))}
+          {item('Open file…', () => void openFile(), hint('open'))}
+          {item('Open the example score', openExample)}
+          {/* Performance mode */}
+          {item('Perform (full screen)', startPerformance, hint('perform'))}
+          <hr />
+          {embedded ? (
+            <p className="menu-note">Your scores are kept in this browser as you work. To save or export files, or print, open the app in its own tab.</p>
+          ) : (
+            <>
+              <p className="menu-note">Your scores are kept in this browser as you work. Save a file to keep a copy or share it.</p>
+              {item('Save a copy as a file', saveFile, hint('save'))}
+              {item('Export…', () => setExporting(true))}
+              {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), 'Ctrl P')}
+              {manyParts && item('Print all parts', () => printScore('parts'))}
+              {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
+            </>
+          )}
+          {/* The rest folds into groups, one open at a time, so the menu stays short. */}
+          <hr />
+          {group('edit', 'Edit and arrange', (
+            <>
+              {item('Select all', selectAll, hint('selectAll'))}
+              {onTranspose && item('Transpose…', onTranspose)}
+              {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
+              {hasRange ? <ArrangeItems item={item} /> : <p className="menu-note">Select a passage to explode, reduce or transform it.</p>}
+            </>
+          ))}
+          {group('theory', 'Spelling and theory', (
+            <>
+              {item('Check part-writing', () => runCheck())}
+              {item('Respell', respell, hint('respell'))}
+              {item('Respell for key', respellToKey, hint('respellForKey'))}
+              {item('Add note names as lyrics', noteNamesAsLyrics)}
+            </>
+          ))}
+          {group('staves', 'Cues, ossias and cross-staff', hasTarget ? (
+            <>
+              {hasClip && item('Paste as cue', pasteAsCue, hint('pasteAsCue'))}
+              {item('Ossia from passage', () => addOssia(true))}
+              {item('Empty ossia', () => addOssia(false))}
+              {item('Remove ossia', removeOssia)}
+              {item('Note to staff above', () => crossStaff(-1), hint('crossStaffUp'))}
+              {item('Note to staff below', () => crossStaff(1), hint('crossStaffDown'))}
+            </>
+          ) : <p className="menu-note">Select a note or passage first.</p>)}
+          {group('play', 'Mixer and video', (
+            <>
+              {onMixer && item('Mixer…', onMixer)}
+              {onFilm && item('Video and hit points…', onFilm)}
+              {/* Microphone input */}
+              {item('Microphone…', openMicPanel)}
+            </>
+          ))}
+          {group('pencil', 'Pencil marks', (
+            <>
+              {item(pencilOn ? 'Leave pencil mode' : 'Draw pencil marks', togglePencilMarks, hint('pencilMarks'))}
+              {item(pencilHidden ? 'Show pencil marks' : 'Hide pencil marks', togglePencilHidden)}
+              {!partView && item(partsInScore ? 'Hide part marks in the score' : 'Show part marks in the score', () => setPencil({ partsInScore: !partsInScore }))}
+              {item(pencilPrint ? 'Print pencil marks: on' : 'Print pencil marks: off', () => setPencil({ print: !pencilPrint }))}
+              {item(partView ? 'Clear pencil marks in this part' : 'Clear pencil marks in the score', clearViewMarks)}
+            </>
+          ))}
+          {group('review', 'Versions and comments', (
+            <>
+              {item('Save version…', saveVersionPrompt, hint('saveVersion'))}
+              {item('Versions and comments…', () => openReview('versions'))}
+              {item('Add comment', addCommentHere, hint('addComment'))}
+              {item(timeline ? 'Hide timeline' : 'Show timeline', toggleTimeline, hint('timeline'))}
+            </>
+          ))}
+          <hr />
+          {item('Help and shortcuts', onHelp, hint('help'))}
+          {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}
+        </div>
+      )}
+      {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+    </div>
+  );
+}
+
+export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onMixer, onFilm }: TopBarProps) {
+  const title = useEditor((s) => s.score.title);
+  const tempo = useEditor((s) => s.score.tempo);
+  // Staves: ossias are not instruments.
+  const parts = realParts(useEditor((s) => s.score.parts));
+  const view = useEditor((s) => s.view);
+  const zoom = useEditor((s) => s.zoom);
+  const playing = useEditor((s) => s.playing);
+  const practising = useEditor((s) => s.practice.loop || s.practice.metronome || s.practice.speed !== 1 || s.practice.countIn > 0);
+  const canUndo = useEditor((s) => s.past.length > 0);
+  const canRedo = useEditor((s) => s.future.length > 0);
+  const concertPitch = useEditor((s) => s.concertPitch);
+  // Transposing instruments: the concert pitch switch shows when a part reads other notes than it sounds.
+  const transposing = parts.some((p) => displayShift(p.instrument, true) === null && displayShift(p.instrument, false) !== null);
+
+  // One entry per instrument: a piano's two staves count once.
+  const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
+
+  return (
+    <header className="topbar">
+      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} />
+      {/* Score library: a Scores button (wider screens) and the title, which opens it too. */}
+      <button type="button" className="tool tool-labelled lib-open" aria-label="Scores" title="Your scores" onClick={onLibrary}>
+        <Icon name="library" />
+        <span className="wide-only">Scores</span>
+      </button>
+      <div className="topbar-title">
+        <button type="button" className="topbar-title-btn" title={`${title || 'Untitled score'}: show your scores`} onClick={onLibrary}>
+          {title || 'Untitled score'}
+        </button>
+        <MovementSwitcher />
+      </div>
+
+      <div className="transport">
+        <button type="button" className="tool" aria-label="Back to the start" title="Back to the start" onClick={rewind}>
+          <Icon name="rewind" />
+        </button>
+        <button
+          type="button"
+          className={`tool tool-play${playing ? ' is-on' : ''}`}
+          aria-label={playing ? 'Stop' : 'Play from the selected bar'}
+          title={playing ? 'Stop (Space)' : 'Play from the selected bar (Space)'}
+          onClick={togglePlayback}
+        >
+          <Icon name={playing ? 'stop' : 'play'} size={22} />
+        </button>
+        {/* Live recording */}
+        <RecordButton />
+        <label className="tempo" title="Tempo: quarter notes per minute">
+          <span className="glyph tempo-glyph" aria-hidden="true">
+            {NOTE_GLYPHS.q}
+          </span>
+          <span aria-hidden="true">=</span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={20}
+            max={300}
+            value={tempo}
+            aria-label="Tempo in quarter notes per minute"
+            onChange={(e) => setMeta({ tempo: Number(e.target.value) })}
+          />
+        </label>
+        <button
+          type="button"
+          className={`tool tool-practice${practising ? ' is-active' : ''}`}
+          aria-label={practising ? 'Practice (settings on)' : 'Practice'}
+          title="Practice: speed, loop, metronome"
+          onClick={onPractice}
+        >
+          <Icon name="metronome" />
+        </button>
+      </div>
+
+      <div className="topbar-end">
+        <button type="button" className="tool" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!canUndo} onClick={undo}>
+          <Icon name="undo" />
+        </button>
+        <button type="button" className="tool" aria-label="Redo" title="Redo (Ctrl Y)" disabled={!canRedo} onClick={redo}>
+          <Icon name="redo" />
+        </button>
+        <PencilToggle />
+        {transposing && (
+          <button
+            type="button"
+            className={`tool tool-labelled tool-concert wide-only${concertPitch ? ' is-on' : ''}`}
+            aria-pressed={concertPitch}
+            title={concertPitch ? 'Showing concert pitch: every part as it sounds' : 'Showing transposed score: parts as their players read them'}
+            onClick={toggleConcertPitch}
+          >
+            Concert pitch
+          </button>
+        )}
+        {instruments.length > 1 && (
+          <select className="field wide-only" aria-label="Show" value={view} onChange={(e) => setView(e.target.value)}>
+            <option value="all">Full score</option>
+            {instruments.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name} part
+              </option>
+            ))}
+          </select>
+        )}
+        <div className="zoom wide-only">
+          <button type="button" className="tool" aria-label="Zoom out" onClick={() => setZoom(zoom - 0.1)}>
+            <Icon name="minus" size={18} />
+          </button>
+          <span className="zoom-value">{Math.round(zoom * 100)}%</span>
+          <button type="button" className="tool" aria-label="Zoom in" onClick={() => setZoom(zoom + 0.1)}>
+            <Icon name="plus" size={18} />
+          </button>
+        </div>
+        {/* Review: versions and comments, on wider screens */}
+        <button type="button" className="tool tool-labelled wide-only review-open" aria-label="Versions and comments" title="Versions, comparing and comments" onClick={() => openReview('versions')}>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 7v5l3 2M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3h3" />
+          </svg>
+          <span>Versions</span>
+        </button>
+        {/* Performance mode, on wider screens (the menu has it too) */}
+        <button type="button" className="tool tool-labelled wide-only perf-open" aria-label="Perform" title="Perform: the score full screen for reading on a stand" onClick={startPerformance}>
+          <PerformIcon />
+          <span>Perform</span>
+        </button>
+        <button type="button" className="tool tool-labelled" aria-label="Score setup" title="Instruments, bars, key and time" onClick={onSetup}>
+          <Icon name="sliders" />
+          <span className="wide-only">Setup</span>
+        </button>
+      </div>
+    </header>
+  );
+}
