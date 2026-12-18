@@ -2277,6 +2277,15 @@ export function goToBar(bar: number, partId?: string): void {
   select(firstSelection(s.score, partIndex(s.score, id), m));
 }
 
+/** Go to bar (Ctrl + Alt + G): the dialog that asks for a bar number or rehearsal mark (src/ui/GoToBarDialog.tsx). */
+export function openGoToBar(): void {
+  store.set({ goToBarDialog: true });
+}
+
+export function closeGoToBar(): void {
+  store.set({ goToBarDialog: false });
+}
+
 /** Select bars `from` to `to` (in either order) on every staff on screen, as a passage. */
 export function selectBars(from: number, to: number): void {
   const s = store.get();

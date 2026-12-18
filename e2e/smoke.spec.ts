@@ -72,6 +72,26 @@ test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page }) => 
   await drawsNotes(page);
 });
 
+test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  await page.keyboard.press('Control+Alt+KeyG');
+  const field = page.getByRole('textbox', { name: 'Bar number or rehearsal mark' });
+  await expect(field).toBeFocused();
+  await field.fill('99');
+  await field.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('There is no bar 99');
+  await field.fill('b');
+  await field.press('Enter');
+  await expect(field).toBeHidden();
+  await expect(page.locator('.sheet-inner')).toBeFocused();
+  await expect(page.locator('#keypad-guide')).toContainText('Bar 13');
+  await page.keyboard.press('Control+Alt+KeyG');
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(field).toBeHidden();
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');

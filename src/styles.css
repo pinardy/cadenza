@@ -2003,6 +2003,31 @@ input[type='range'] {
   }
 }
 
+/*
+ * Phones held upright: the fold button shows here too. Folded, the dock keeps the guide line, help
+ * and the button, and the music gets nearly the whole height for reading.
+ */
+@media (max-width: 699px) and (orientation: portrait) {
+  .dock .dock-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .dock.is-collapsed .keypad-tabs,
+  .dock.is-collapsed .keys,
+  .dock.is-collapsed .piano {
+    display: none;
+  }
+}
+
 .sheet-inner:focus:not(:focus-visible) {
   outline: none;
 }

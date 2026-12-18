@@ -67,6 +67,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyR') cmd.startText('roman');
   else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyS') cmd.saveVersionPrompt();
   else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyM') cmd.toggleTimeline();
+  // Go to bar
+  else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyG') cmd.openGoToBar();
   // Performance mode
   else if (mod && e.altKey && e.shiftKey && e.code === 'KeyP') cmd.perform();
   // Direct PDF export
@@ -343,6 +345,7 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Ctrl++', () => press('+', { ctrl: true, shift: true }), {}, ['zoomIn()']],
   ['Ctrl+-', () => press('-', { ctrl: true }), {}, ['zoomOut()']],
   ['Ctrl+0', () => press('0', { ctrl: true }), {}, ['resetZoom()']],
+  ['Ctrl+Alt+G', () => press('g', { ctrl: true, alt: true }, '©'), {}, ['openGoToBar()']],
   ['Ctrl+O', () => press('o', { ctrl: true }), {}, ['openFile()']],
   ['Ctrl+B', () => press('b', { ctrl: true }), {}, ['addBarAtEnd()']],
   ['Ctrl+A', () => press('a', { ctrl: true }), {}, ['selectAll()']],
