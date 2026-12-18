@@ -28,6 +28,9 @@ import { drawPencilOnPages } from './pencil';
 import { getPencil } from '../state/pencilMarks';
 import { layoutKeyOf } from '../model/layouts';
 import { scoreSurfaceProps } from '../ui/ScoreAnnouncer';
+// The right-click menu (mouse users).
+import { openContextMenu, openForSelection, pointerIsMouse, selectionKind, type ContextKind } from '../ui/contextMenuModel';
+import { selectFreeText, selectItem } from '../state/commands';
 
 /** CSS pixels per millimetre: a page at 100% is shown at its real size. */
 const PX_PER_MM = 96 / 25.4;
@@ -364,6 +367,53 @@ export function ScoreView() {
     tapScore(hit);
   }
 
+  // --- The right-click menu: select what was clicked (keeping a passage clicked inside), then show its commands.
+  function onContextMenu(e: MouseEvent<HTMLDivElement>) {
+    const el = e.target as HTMLElement;
+    // Text fields keep the browser's own menu.
+    if (el.closest('input, textarea, select, [contenteditable="true"]')) return;
+    // Touch: a long press starts a passage, with no menu.
+    if (!pointerIsMouse()) {
+      e.preventDefault();
+      return;
+    }
+    // From the keyboard (the menu key): the menu for the selection. (Ctrl + click on a Mac is a right-click.)
+    if (e.button !== 2 && !e.ctrlKey) {
+      if (openForSelection()) e.preventDefault();
+      return;
+    }
+    const kind = contextTarget(el, e.clientX, e.clientY);
+    if (!kind) return;
+    e.preventDefault();
+    openContextMenu({ x: e.clientX, y: e.clientY, kind, keyboard: false });
+  }
+
+  /** Select what is under the pointer for the right-click menu, and say what it is (null: nothing there). */
+  function contextTarget(el: HTMLElement, clientX: number, clientY: number): ContextKind | null {
+    const s = store.get();
+    const free = el.closest<HTMLElement>('[data-free-text]')?.dataset.freeText;
+    if (free) {
+      if (s.freeText !== free) selectFreeText(free);
+      return 'text';
+    }
+    const item = el.closest<HTMLElement>('[data-item]')?.dataset.item;
+    if (item) {
+      if (s.item !== item) selectItem(item);
+      return 'mark';
+    }
+    const hit = hitAt(clientX, clientY);
+    const layout = layoutRef.current;
+    if (!hit || hit === 'none' || !layout || !hostRef.current) return null;
+    const box = layout.events.find((b) => b.eventId === hit.eventId && b.partId === hit.partId && b.grace === hit.grace);
+    if (s.range && box && rangeContains(s.range, hit.partId, hit.measureIdx, box.tick, box.voice)) return 'range';
+    const same = s.selection?.eventId === hit.eventId && s.selection.partId === hit.partId && s.selection.grace === hit.grace;
+    if (!same || s.item || s.freeText || s.range) select({ partId: hit.partId, eventId: hit.eventId, grace: hit.grace });
+    // Away from every note and rest (by the barline, in an empty stretch): the bar.
+    const x = (clientX - hostRef.current.getBoundingClientRect().left) / layout.zoom;
+    if (box && Math.max(box.x - x, x - (box.x + box.w)) > 14) return 'bar';
+    return selectionKind(store.get());
+  }
+
   // --- Range selection: a light band behind the staves, one per staff per system ----------------
   const bands = useMemo(() => (layout && range ? rangeBands(layout, range, (m) => capacityAt(score, m)) : []), [layout, range, score]);
 
@@ -600,7 +650,7 @@ export function ScoreView() {
             onPointerMove={onPointerMove}
             onPointerUp={endPress}
             onPointerCancel={endPress}
-            onContextMenu={(e) => lastPointer.current !== 'mouse' && e.preventDefault()}
+            onContextMenu={onContextMenu}
           >
             {bands.map((b, i) => (
               <div key={i} className="range-band" style={{ left: b.left * z, top: b.top * z, width: (b.right - b.left) * z, height: (b.bottom - b.top) * z }} />

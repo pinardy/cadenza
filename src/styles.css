@@ -7232,3 +7232,20 @@ body.is-performing .app > :not(.perf) {
 .paper.is-pages > .paper-hint .link {
   color: var(--link);
 }
+
+/* --- context-menu --- */
+/* The right-click menu on the score: the menu bar's menu, at the pointer (placed by ContextMenu.tsx). */
+.ctx-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+}
+
+.ctx-menu:focus {
+  outline: none;
+}
+
+.ctx-menu .menubar-submenu {
+  z-index: 71;
+}

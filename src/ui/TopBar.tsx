@@ -49,6 +49,7 @@ import { PencilMarkIcon, PencilToggle } from './PencilLayer';
 // Desktop: menu bar and command search
 import { useDesktop } from './useDesktop';
 import { MenuBar, PRINT_HINT } from './MenuBar';
+import { ScoreContextMenu } from './ContextMenu';
 import type { AppActions } from './menuModel';
 import { openCommandSearch, useCommandSearchOpen } from './commandSearch';
 
@@ -515,6 +516,8 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const overlays = (
     <>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {/* The right-click menu on the score (mouse users). */}
+      <ScoreContextMenu app={app} />
       {searching && (
         <Suspense fallback={null}>
           <CommandPalette app={app} />

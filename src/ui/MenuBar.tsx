@@ -38,7 +38,7 @@ export function useMenuCtx(app: AppActions): MenuCtx {
 }
 
 /** The score, where focus goes back to when nothing else should have it. */
-const scoreFocus = () => document.querySelector<HTMLElement>('.sheet-inner');
+export const scoreFocus = () => document.querySelector<HTMLElement>('.sheet-inner');
 
 /**
  * A real move of the mouse: a menu opened from the keyboard under a resting pointer must not take
@@ -311,7 +311,8 @@ interface ItemsProps {
   prefix: string;
 }
 
-function Items({ nodes, ctx, bindings, run, sub, setSub, prefix }: ItemsProps) {
+/** A menu's items and their submenus (the right-click menu, ContextMenu.tsx, draws its items with it too). */
+export function Items({ nodes, ctx, bindings, run, sub, setSub, prefix }: ItemsProps) {
   return (
     <>
       {nodes.map((n, i) => {

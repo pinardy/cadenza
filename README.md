@@ -50,7 +50,12 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
 | `Ctrl` + `=` / `-` / `0`, `Ctrl` + scroll | Zoom in / out / back to 100% |
 | `Ctrl` + `Alt` + `G` | Go to a bar number or rehearsal mark |
+| `Alt` or `F10` | Go to the menu bar |
+| `Ctrl` + `/` | Search commands |
+| `Shift` + `F10` | Right-click menu for the selection |
 | `?` | Help and all shortcuts |
+
+On a computer, every command is also in the menu bar, and right-clicking a note, rest, bar or mark shows its commands. The **View** menu docks the keypad and a **Properties** panel beside the score; a status bar at the foot shows the selection, page and zoom.
 
 Shortcuts can be changed under **Help** → **Change shortcuts…**. On a Mac, use `⌘` for `Ctrl`.
 
