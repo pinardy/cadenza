@@ -2,6 +2,8 @@
 
 Write, play and print sheet music in your browser, on a computer or a phone. It works like Sibelius and installs as an app that runs offline.
 
+**Try it:** https://pinardy.github.io/cadenza/
+
 ## ✨ Features
 
 - 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
@@ -29,7 +31,7 @@ npm run preview   # try the built app, with offline support
 npm run e2e       # smoke-test the build in Chromium (once: npx playwright install chromium)
 ```
 
-`dist/` can be served from any static web server. Installing and offline use need HTTPS (or `localhost`).
+`dist/` can be served from any static web server. Every push to `main` that passes CI is published to GitHub Pages (`.github/workflows/deploy.yml`). Installing and offline use need HTTPS (or `localhost`).
 
 ## 🎹 Writing music
 
