@@ -55,7 +55,7 @@ describe('PDF file plan', () => {
     expect(one.files).toHaveLength(1);
     expect(one.files[0].name).toBe('Ode to Joy - Parts.pdf');
     expect(one.files[0].outline).toBe(true);
-    expect(one.files[0].views.map((v) => (v.kind === 'part' ? v.label : v.kind))).toEqual(['Violin', 'Cello']);
+    expect(one.files[0].views.map((v) => (v.kind === 'part' ? v.label : v.kind))).toEqual(['Soprano', 'Cello']);
     expect(one.zip).toBeUndefined();
   });
 

@@ -4,6 +4,7 @@ import { dismissNotice } from './state/commands';
 import { useEditor } from './state/store';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
+import { ScoreAnnouncer } from './ui/ScoreAnnouncer';
 import { Piano } from './ui/Piano';
 import { TextEntryBar } from './ui/TextEntry';
 import { FreeTextBar } from './ui/FreeTextEntry';
@@ -136,6 +137,7 @@ export function App() {
       <Timeline />
       <main className="stage">
         <ScoreView />
+        <ScoreAnnouncer />
         <Notice />
         {/* Theory tools: the part-writing check, beside the score */}
         <CheckPanel />
