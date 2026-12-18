@@ -197,6 +197,8 @@ interface OctaveLineDraw {
   pieces: Piece[];
   /** The line has reached its last event. */
   closed: boolean;
+  /** Performance: drawn already (see LinePass.flush). */
+  drawn?: boolean;
 }
 
 interface TrillDraw {
@@ -367,10 +369,29 @@ export class LinePass {
 
   /** Draw every line, piece by piece. */
   finish(): void {
+    this.draw(true);
+  }
+
+  /**
+   * Performance: draw the lines that have ended (nothing changes them any more). Called after each
+   * system, so a system is finished as soon as the lines through it end.
+   */
+  flush(): void {
+    this.draw(false);
+  }
+
+  private draw(all: boolean): void {
     this.octaves.forEach((lines, pi) => {
-      for (const line of lines) if (line.pieces.length) drawOctave(line, (sys) => this.floors.get(`${sys}|${pi}`) ?? -Infinity, (sys) => this.ceilings.get(`${sys}|${pi}`) ?? Infinity);
+      for (const line of lines) {
+        if (!line.pieces.length || line.drawn || !(all || line.closed)) continue;
+        line.drawn = true;
+        drawOctave(line, (sys) => this.floors.get(`${sys}|${pi}`) ?? -Infinity, (sys) => this.ceilings.get(`${sys}|${pi}`) ?? Infinity);
+      }
     });
-    for (const list of this.trills.values()) for (const t of list) if (t.pieces.length) drawTrill(t);
+    for (const [key, list] of this.trills) {
+      for (const t of list) if (t.pieces.length && (all || t.done)) drawTrill(t);
+      this.trills.set(key, all ? [] : list.filter((t) => !t.done));
+    }
   }
 }
 
