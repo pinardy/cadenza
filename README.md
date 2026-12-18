@@ -38,7 +38,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 🕰️ **Versions, comments and a timeline.** Save named versions of a score, preview, restore or compare them (changed bars are tinted and listed per instrument); stick comments on bars; see every bar on a timeline strip and click to jump or drag to select. Versions travel in the library backup.
 - 🎻 **Performance mode and setlists.** Read from the screen on a stand, tablet or phone: **Perform** shows the score or a part full screen (and keeps the screen awake), one or two pages at a time, turned by a tap, a swipe, the arrow keys, `Space` or a Bluetooth page-turner pedal, with half-page turns, auto-scroll at the tempo and pages that follow playback. Setlists (under **Scores**) play several scores in order and travel in the backup.
 - ✏️ **Pencil marks.** Draw over the score or a part like a pencil on paper (`Ctrl` + `Alt` + `P`, the **Pencil** button or the menu): pencil in graphite, red or blue, a highlighter, an eraser, three thicknesses, stylus pressure, and stamps (circle, breath, V, glasses, up and down bow). Marks stay with their bar when the music reflows, belong to the score or part they were drawn in, undo like any edit, can be hidden, and print.
-- 💾 **Never lose work.** Autosaves in the browser. Save and open score files. Undo and redo everything.
+- 💾 **Never lose work.** Autosaves in the browser. Save and open score files. Undo and redo everything, even after a reload: each score keeps its own undo history.
 - 📚 **Score library.** Keep many scores in the browser. Open, rename, copy, delete (with undo) and search them under **Scores**.
 - 🔀 **Tabs, devices and other apps.** Open tabs keep the library in step; back up every score to one file to move them to another device; paste ABC tunes or MusicXML from other apps, or drop `.musicxml`, `.mxl`, `.mid`, `.abc` files on the window; two-key shortcuts (Ctrl + J then T) and shortcut sets you can export and import.
 - 📤 **Export everything.** One **Export…** dialog for MusicXML (or compressed `.mxl`), MIDI, audio (WAV, MP3 or WebM), SVG or PNG pictures of a passage, a page or every page (1×, 2×, 4×, white or clear; the music font travels inside the SVG), **Copy as image**, and every part in one zip (MusicXML, MIDI and SVG pages, named "Title - Instrument").
@@ -160,7 +160,7 @@ src/
 tests/      Vitest tests
 ```
 
-**How it works:** a score is plain JSON. Every edit makes a new copy and never changes the old one, so undo is just a list of old scores. Every bar is always kept exactly full; the tests check this after each kind of edit.
+**How it works:** a score is plain JSON. Every edit makes a new copy and never changes the old one, so undo is just a list of old scores. That list is kept per score in IndexedDB, each distinct bar stored once, so undo survives a reload. Every bar is always kept exactly full; the tests check this after each kind of edit.
 
 ## 🤝 Contributing
 
