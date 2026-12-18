@@ -11,10 +11,14 @@ import { AppBoundary } from './ui/ErrorBoundary';
 import { startScores } from './state/scores';
 import { startMediaSession } from './state/mediaSession';
 import { watchLaunches } from './state/launch';
+import { isRecording } from './state/recorder';
+import { micRunning } from './state/micInput';
+import { store } from './state/store';
+import { watchUpdates } from './state/update';
 import './styles.css';
 
-// The service worker caches the app so it opens with no connection.
-if (!embedded) registerSW({ immediate: true });
+// The service worker caches the app so it opens with no connection. A new version waits for Reload.
+if (!embedded) watchUpdates(registerSW, { busy: () => store.get().playing || isRecording() || micRunning() });
 
 // Open the score library (IndexedDB) while the fonts load.
 const libraryReady = startScores();

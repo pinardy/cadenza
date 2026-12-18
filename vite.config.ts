@@ -23,7 +23,8 @@ export default defineConfig({
     // Sampled instrument sounds, copied from node_modules to sounds/<pack>/<midi>.mp3.
     soundsPlugin(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // A new version waits until the person chooses Reload (src/state/update.ts).
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Cadenza — music notation',
@@ -56,6 +57,9 @@ export default defineConfig({
       workbox: {
         // The share target's POST handler (see share_target above); the routes below are GET only.
         importScripts: ['share-target.js'],
+        // The first service worker controls the page it was installed from at once (so that visit
+        // already works offline); later ones wait for Reload, which sends them SKIP_WAITING.
+        clientsClaim: true,
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Sampled sounds are too big to precache: each pack is cached the first time it is played
