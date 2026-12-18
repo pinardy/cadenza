@@ -60,6 +60,7 @@ type LayerFns = Pick<
   | 'zoomIn'
   | 'zoomOut'
   | 'resetZoom'
+  | 'openGoToBar'
   | 'nestTuplet'
   | 'hairpin'
   | 'gliss'
@@ -320,6 +321,8 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'nextBar', label: 'Next bar', group: 'Navigation', family: 'barNav', keys: [{ key: 'ArrowRight', ctrl: true }], run: (c) => c.moveBar(1) },
   { id: 'staffUp', label: 'Staff above', group: 'Navigation', family: 'staffNav', keys: [{ key: 'ArrowUp', alt: true }], run: (c) => c.moveStaff(-1) },
   { id: 'staffDown', label: 'Staff below', group: 'Navigation', family: 'staffNav', keys: [{ key: 'ArrowDown', alt: true }], run: (c) => c.moveStaff(1) },
+  // Go to bar: Ctrl + Alt + G, as in Sibelius (Ctrl + G is the browser's Find next).
+  { id: 'goToBar', label: 'Go to bar: type a bar number (as printed) or a rehearsal mark', group: 'Navigation', keys: [{ code: 'KeyG', ctrl: true, alt: true }], strict: true, run: (c) => c.openGoToBar() },
 
   // --- Selection ---------------------------------------------------------------------------
   { id: 'extendLeft', label: 'Select or stretch the passage a note to the left', group: 'Selection', family: 'extend', keys: [{ key: 'ArrowLeft', shift: true }], run: (c) => c.extendRange(-1) },

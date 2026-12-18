@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ScoreView } from './render/ScoreView';
-import { dismissNotice } from './state/commands';
+import { closeGoToBar, dismissNotice } from './state/commands';
 import { useEditor } from './state/store';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
@@ -42,6 +42,8 @@ const MicBar = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicB
 const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicSheet })));
 // Performance mode
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
+// Go to bar
+const GoToBarDialog = lazy(() => import('./ui/GoToBarDialog').then((m) => ({ default: m.GoToBarDialog })));
 // Review: versions, comments, timeline
 const CompareBar = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.CompareBar })));
 const ReviewOverlays = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.ReviewOverlays })));
@@ -61,6 +63,15 @@ function MicSheetShell() {
 
 function PerformanceShell() {
   return usePerformance((s) => s.on) ? <PerformanceView /> : null;
+}
+
+function GoToBarShell() {
+  const open = useEditor((s) => s.goToBarDialog);
+  return (
+    <OverlayBoundary resetKey={open} onError={closeGoToBar}>
+      {open && <GoToBarDialog />}
+    </OverlayBoundary>
+  );
 }
 
 function CompareShell() {
@@ -191,6 +202,7 @@ export function App() {
       </OverlayBoundary>
       <ArrangeHost />
       <FilterHost />
+      <GoToBarShell />
       <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'keys' && <KeysDialog onClose={close} />}
         {overlay === 'film' && <FilmDialog onClose={close} />}

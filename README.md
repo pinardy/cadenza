@@ -49,6 +49,7 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
 | `Ctrl` + `=` / `-` / `0`, `Ctrl` + scroll | Zoom in / out / back to 100% |
+| `Ctrl` + `Alt` + `G` | Go to a bar number or rehearsal mark |
 | `?` | Help and all shortcuts |
 
 Shortcuts can be changed under **Help** → **Change shortcuts…**. On a Mac, use `⌘` for `Ctrl`.

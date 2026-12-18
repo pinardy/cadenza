@@ -20,6 +20,8 @@ import { noteNamesAsLyrics, respell, respellToKey, runCheck } from '../state/com
 import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
 // Filters and templates
 import { openFilter } from '../state/commands';
+// Go to bar
+import { openGoToBar } from '../state/commands';
 import { saveOpenAsTemplate } from './TemplatePicker';
 import { realParts } from '../model/staves';
 import { embedded } from '../env';
@@ -159,6 +161,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           {item('Save as template', () => saveOpenAsTemplate(''))}
           {item('Open file…', () => void openFile(), hint('open'))}
           {item('Open the example score', openExample)}
+          {item('Go to bar…', openGoToBar, hint('goToBar'))}
           {/* Performance mode */}
           {item('Perform (full screen)', startPerformance, hint('perform'))}
           <hr />

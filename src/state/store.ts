@@ -84,6 +84,8 @@ export interface EditorState {
   filtered: FilteredSelection | null;
   /** The Filter dialog is open. */
   filterDialog: boolean;
+  /** The Go to bar dialog is open. */
+  goToBarDialog: boolean;
 }
 
 /** A filtered selection: the filter, the passage it ran over, what it found and how to say it ("12 dynamics"). */
@@ -228,6 +230,7 @@ function initialState(): EditorState {
     check: null,
     filtered: null,
     filterDialog: false,
+    goToBarDialog: false,
   };
 }
 
