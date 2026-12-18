@@ -21,6 +21,8 @@ import { toMusicXml } from '../io/musicxmlExport';
 import { instrumentPartIds, layoutForView, saveFile, visiblePartIds } from './commands';
 import { store, type EditorState } from './store';
 import { getPencil } from './pencilMarks';
+// Pencil marks: already loaded for the screen (this module itself loads only when exporting).
+import { drawPencilOnPages } from '../render/pencil';
 import { layoutKeyOf } from '../model/layouts';
 
 function notify(text: string, kind: 'info' | 'error' = 'info'): void {
@@ -245,7 +247,7 @@ export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
   const s = store.get();
   notify('Making the PDF…');
   try {
-    const [{ pdfPageSvgs }, { buildPdf }, { drawPencilOnPages }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf'), import('../render/pencil')]);
+    const [{ pdfPageSvgs }, { buildPdf }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf')]);
     // Pencil marks go in as they print (unless printing them is turned off).
     const pencil = getPencil();
     const instruments = zipInstruments(s.score);
