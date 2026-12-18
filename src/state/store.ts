@@ -193,6 +193,14 @@ function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertP
   }
 }
 
+/**
+ * The on-screen piano shows at first on touch screens, but not on a phone held upright: there the
+ * keypad and piano together would leave about one staff of music in view. A saved choice wins.
+ */
+export function roomForPiano(width: number, height: number): boolean {
+  return !(width < 700 && height > width);
+}
+
 function initialState(): EditorState {
   const score = startScore ?? newScore();
   const narrow = typeof window !== 'undefined' && window.innerWidth < 700;
@@ -211,7 +219,7 @@ function initialState(): EditorState {
     zoom: prefs.zoom ?? (narrow ? 0.8 : 1),
     playing: false,
     playhead: null,
-    showPiano: prefs.showPiano ?? coarse,
+    showPiano: prefs.showPiano ?? (coarse && roomForPiano(window.innerWidth, window.innerHeight)),
     notice: null,
     textEntry: null,
     scoreId: null,
