@@ -7,6 +7,8 @@ import { firstSelection } from '../src/model/score';
 import { SCORE_LAYOUT, setHideEmpty, setStaffShownAt, shiftLayouts, viewLayout } from '../src/model/layouts';
 import { houseOf, spacingFactor, spacingOf, swapFamily, HOUSE_STYLES } from '../src/render/house';
 import type { Part, Score, Selection } from '../src/model/types';
+import { Metrics, VexFlow } from '../src/render/vexflow';
+import { VexFlow as PackageVexFlow } from 'vexflow/core';
 
 describe('skyline', () => {
   it('records the highest and lowest ink per column', () => {
@@ -266,5 +268,18 @@ describe('house styles', () => {
     expect(HOUSE_STYLES.modern.fonts.text).toContain('Instrument Sans');
     expect(swapFamily('Academico')).toBe('Academico');
     expect(swapFamily('Bravura,Academico')).toBe('Bravura,Academico');
+  });
+
+  it('sets fonts as the VexFlow package does (the app takes VexFlow class by class)', () => {
+    const after = (set: () => void) => {
+      VexFlow.setFonts('Gonville');
+      set();
+      return [Metrics.get('fontFamily'), Metrics.get('textFontFamily')];
+    };
+    for (const names of [['Petaluma', 'Academico'], ['Bravura', 'Academico']]) {
+      expect(after(() => VexFlow.setFonts(...names))).toEqual(after(() => PackageVexFlow.setFonts(...names)));
+    }
+    expect(after(() => VexFlow.setTextFonts('Petaluma Script'))).toEqual(after(() => PackageVexFlow.setTextFonts('Petaluma Script')));
+    VexFlow.setFonts('Bravura', 'Academico');
   });
 });

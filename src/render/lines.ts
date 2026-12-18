@@ -4,7 +4,7 @@
  * octave lines, collected while the notes are drawn and drawn at the end, piece by piece across
  * system breaks.
  */
-import { Modifier, Ornament, Stroke, type RenderContext, type StaveNote } from 'vexflow/bravura';
+import { Modifier, Ornament, Stroke, type RenderContext, type StaveNote } from './vexflow';
 import { eventTicks } from '../model/durations';
 import { octaveAbove, octaveSpanAt, octaveSpans } from '../model/lines';
 import { capacityAt, lane } from '../model/score';

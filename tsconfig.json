@@ -13,7 +13,9 @@
     "isolatedModules": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["vite/client", "vite-plugin-pwa/client"]
+    "types": ["vite/client", "vite-plugin-pwa/client"],
+    // VexFlow class by class (src/render/vexflow.ts; aliased for the build in vite.config.ts).
+    "paths": { "vexflow-src/*": ["./node_modules/vexflow/build/types/src/*"] }
   },
   "include": ["src", "tests", "vite.config.ts"]
 }

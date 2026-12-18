@@ -5,8 +5,6 @@ import { clampSpeed, loopRange, type PracticeSettings } from '../audio/practice'
 import { download, fileStem, readScoreFile } from '../io/files';
 import type { ScoreFileHandle } from '../io/fileAccess';
 import { forgetUnlistedFile, linkOpenedFile, pickScoreFile, saveScoreFile } from './saveFile';
-import { toMusicXml } from '../io/musicxmlExport';
-import { toMidi } from '../io/midi';
 import { barTicks, durTicks, type NoteValue } from '../model/durations';
 import { markTarget, referencePitch, stepBar, stepPart, stepSelection } from '../model/cursor';
 import * as edit from '../model/edit';
@@ -32,8 +30,9 @@ import { cyclePizz, cycleStringNo, cycleTremolo, nextTremolo, toggleHarmonic, to
 import type { Articulation, BarMarker, Clef, DurationBase, Dynamic, GlissStyle, HairpinKind, Pitch, Score, Selection, Step, TimeSig, VoiceNo } from '../model/types';
 import { store, type EditorState, type Snapshot } from './store';
 import { openInLibrary } from './scores';
-import { fromMusicXml } from '../io/musicxmlImport';
-import { fromAbc, looksLikeAbc, type AbcResult } from '../io/abc';
+// Bundle size: MusicXML, MIDI and ABC (export, and reading other apps' music on the clipboard) are
+// chunks of their own, fetched when first used (see also readScoreFile).
+import type { AbcResult } from '../io/abc';
 import {
   clearPassage,
   clipOfScore,
@@ -81,8 +80,8 @@ import { applyHead, drumEntry, drumKit, fitDrumNotes, gmSound, hasHead, setNoteh
 import type { NoteHead } from '../model/types';
 import { withChannel, withMix, type ChannelMix, type ScoreMix } from '../model/mix';
 import * as movements from '../model/movements';
-// Arrange: explode, reduce, transformations
-import * as arrange from '../model/arrange';
+// Arrange: explode, reduce, transformations (a chunk of its own, fetched when first used)
+import type * as Arrange from '../model/arrange';
 // Staves: cross-staff notes, cue notes and ossias.
 import * as staves from '../model/staves';
 import { dropOrphanOssias, isOssia, realParts } from '../model/staves';
@@ -865,8 +864,9 @@ export async function exportAudio(): Promise<void> {
   await exportAudioAs({ format: 'wav', kbps: 0 });
 }
 
-export function exportMusicXml(): void {
+export async function exportMusicXml(): Promise<void> {
   const { score } = store.get();
+  const { toMusicXml } = await import('../io/musicxmlExport');
   download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
   // Staves: MusicXML has no ossia staves.
   if (score.parts.some(isOssia)) notify('Exported MusicXML. Ossia staves are left out: MusicXML has no way to show them.');
@@ -1062,8 +1062,9 @@ export function rehearsalMark(): void {
 
 // --- MIDI ----------------------------------------------------------------------------------------
 
-export function exportMidi(): void {
+export async function exportMidi(): Promise<void> {
   const { score } = store.get();
+  const { toMidi } = await import('../io/midi');
   download(`${fileStem(score)}.mid`, toMidi(score), 'audio/midi');
 }
 
@@ -1250,7 +1251,32 @@ function currentRange(): Range | null {
 let lastWritten: string | null = null;
 let writeFailed = false;
 
+/** The MusicXML writer, once loaded (it is fetched while the app is idle after start). */
+let musicXmlWriter: typeof import('../io/musicxmlExport') | null = null;
+
+function loadMusicXmlWriter(): Promise<typeof import('../io/musicxmlExport')> {
+  return import('../io/musicxmlExport').then((m) => (musicXmlWriter = m));
+}
+
+// A copy writes the clipboard inside the key press (some browsers allow no later), so the writer is
+// fetched ahead; a copy made before it has arrived writes the clipboard when it does.
+if (typeof window !== 'undefined') {
+  const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1000));
+  idle(() => void loadMusicXmlWriter().catch(() => undefined));
+}
+
 function writeSystemClipboard(clip: Clip): void {
+  if (musicXmlWriter) writeClipboardXml(musicXmlWriter, clip);
+  else
+    void loadMusicXmlWriter().then(
+      (m) => writeClipboardXml(m, clip),
+      () => {
+        writeFailed = true;
+      },
+    );
+}
+
+function writeClipboardXml({ toMusicXml }: typeof import('../io/musicxmlExport'), clip: Clip): void {
   try {
     const xml = toMusicXml(clipScore(clip));
     lastWritten = xml;
@@ -1280,15 +1306,17 @@ interface Foreign {
   warnings: string[];
 }
 
-function readForeign(text: string | null): Foreign | null {
+async function readForeign(text: string | null): Promise<Foreign | null> {
   if (!text?.trim()) return null;
   // What this app copied comes back from its own clipboard, with nothing lost.
   if (lastWritten !== null && text.trim() === lastWritten.trim()) return null;
   try {
     if (/<score-partwise/.test(text)) {
+      const { fromMusicXml } = await import('../io/musicxmlImport');
       const { score, warnings } = fromMusicXml(text);
       return { clip: clipOfScore(score), warnings };
     }
+    const { fromAbc, looksLikeAbc } = await import('../io/abc');
     if (looksLikeAbc(text)) {
       // Notes copied without the tune's K: line are read in the key at the cursor.
       const s = store.get();
@@ -1304,10 +1332,10 @@ function readForeign(text: string | null): Foreign | null {
 }
 
 /** Ctrl + V with the text given (tests, and the browser checks): see paste(). */
-export function pasteText(text: string | null): void {
-  const s = store.get();
+export async function pasteText(text: string | null): Promise<void> {
   // A copy made in the app wins when the system clipboard could not take it.
-  const foreign = s.clipboard && writeFailed ? null : readForeign(text);
+  const foreign = store.get().clipboard && writeFailed ? null : await readForeign(text);
+  const s = store.get();
   if (foreign?.tune?.whole && !s.selection && !s.range) {
     const tune = foreign.tune;
     const name = tune.title ? `“${tune.title}”` : 'an ABC tune';
@@ -1368,7 +1396,7 @@ export function cutSelection(): void {
  * MusicXML coming back from the system clipboard pastes the app's copy.
  */
 export async function paste(): Promise<void> {
-  pasteText(await readSystemText());
+  await pasteText(await readSystemText());
 }
 
 function pasteClipAtCursor(clip: Clip, warnings: string[], done: string | null = null): void {
@@ -2128,11 +2156,12 @@ export function setMovementTempo(index: number, text: string): void {
 }
 
 /** Export just the movement the cursor is in, as a MusicXML file of its own. */
-export function exportMovementMusicXml(): void {
+export async function exportMovementMusicXml(): Promise<void> {
   const { score } = store.get();
   const mv = currentMovement();
   const one = movements.movementScore(score, mv.index);
   if (!one) return;
+  const { toMusicXml } = await import('../io/musicxmlExport');
   const stem = `${fileStem(score)}-${mv.index + 1}`;
   download(`${stem}.musicxml`, toMusicXml(one, { number: mv.index + 1, title: mv.title }), 'application/vnd.recordare.musicxml+xml');
 }
@@ -2141,13 +2170,21 @@ export function exportMovementMusicXml(): void {
 // Each is one undo step over the selected passage; the passage stays selected (moved to where the
 // music now is) and any approximation is reported in a notice.
 
-function arrangeWith(run: (score: Score, r: Range) => arrange.ArrangeResult | arrange.ArrangeError): boolean {
-  const { score, range } = store.get();
-  if (!range) {
+async function arrangeWith(run: (arrange: typeof Arrange, score: Score, r: Range) => Arrange.ArrangeResult | Arrange.ArrangeError): Promise<boolean> {
+  if (!store.get().range) {
     notify('Select a passage first: press and hold a note (Shift + click with a mouse), then pick the last note.');
     return false;
   }
-  const res = run(score, range);
+  let arrange: typeof Arrange;
+  try {
+    arrange = await import('../model/arrange');
+  } catch {
+    notify('Arranging could not be loaded. Check the connection and try again.', 'error');
+    return false;
+  }
+  const { score, range } = store.get();
+  if (!range) return false;
+  const res = run(arrange, score, range);
   if (typeof res === 'string') {
     notify(res, 'error');
     return false;
@@ -2158,31 +2195,31 @@ function arrangeWith(run: (score: Score, r: Range) => arrange.ArrangeResult | ar
 }
 
 /** Explode the chords of the passage's top staff over `targetIds`. */
-export function explodePassage(targetIds: string[]): boolean {
-  return arrangeWith((score, r) => arrange.explode(score, r, targetIds));
+export function explodePassage(targetIds: string[]): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.explode(score, r, targetIds));
 }
 
 /** Reduce the passage's staves onto one staff, or a piano's two (split at middle C). */
-export function reducePassage(targetIds: string[]): boolean {
-  return arrangeWith((score, r) => arrange.reduce(score, r, targetIds));
+export function reducePassage(targetIds: string[]): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.reduce(score, r, targetIds));
 }
 
-export function invertPassage(opts: arrange.InvertOptions): boolean {
-  return arrangeWith((score, r) => arrange.invert(score, r, opts));
+export function invertPassage(opts: Arrange.InvertOptions): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.invert(score, r, opts));
 }
 
-export function retrogradePassage(rhythm: boolean): boolean {
-  return arrangeWith((score, r) => arrange.retrograde(score, r, rhythm));
+export function retrogradePassage(rhythm: boolean): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.retrograde(score, r, rhythm));
 }
 
 /** Double (2) or halve (0.5) the note values of the passage. */
-export function scalePassage(factor: 2 | 0.5): boolean {
-  return arrangeWith((score, r) => arrange.scaleValues(score, r, factor));
+export function scalePassage(factor: 2 | 0.5): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.scaleValues(score, r, factor));
 }
 
 /** Move the passage by scale steps (the same as ↑ ↓ with a passage selected). */
-export function diatonicPassage(steps: number): boolean {
-  return arrangeWith((score, r) => arrange.transposeDiatonic(score, r, steps));
+export function diatonicPassage(steps: number): Promise<boolean> {
+  return arrangeWith((arrange, score, r) => arrange.transposeDiatonic(score, r, steps));
 }
 
 // --- Review: versions, comments, timeline ------------------------------------------------------

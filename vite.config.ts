@@ -7,10 +7,13 @@ import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
 export default defineConfig({
   // Relative base so the build works from any sub-path (GitHub Pages, intranet folders, ...).
   base: './',
-  // Layout quality: VexFlow's Petaluma fonts (Jazz house style), which its package does not export by path.
+  // VexFlow's font data (Bravura and Academico at start; Petaluma for the Jazz house style), which its
+  // package does not export by path.
   resolve: {
     alias: {
       'vexflow-font-data': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src/fonts', import.meta.url).pathname),
+      // Bundle size: VexFlow class by class, leaving out the classes the app does not use (src/render/vexflow.ts).
+      'vexflow-src': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src', import.meta.url).pathname),
       // PDF export: jsPDF's optional helpers for features the app does not use (see src/render/pdfUnused.ts).
       ...Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((m) => [m, decodeURIComponent(new URL('./src/render/pdfUnused.ts', import.meta.url).pathname)])),
     },
@@ -73,7 +76,24 @@ export default defineConfig({
       },
     }),
   ],
-  build: { chunkSizeWarningLimit: 1600 },
+  build: {
+    chunkSizeWarningLimit: 1600,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // Bundle size: the music fonts loaded at start (src/render/musicFonts.ts) are a chunk of their
+            // own, fetched alongside the app's and kept by the browser and the service worker across app
+            // updates (they never change).
+            { name: 'music-fonts', test: /vexflow[\\/]build[\\/]esm[\\/]src[\\/]fonts[\\/](bravura|academico|academicobold)\.js$/, priority: 2 },
+            // Everything else loaded at start stays in one chunk (without this, naming a group above
+            // splits it into many small ones).
+            { name: 'index', tags: ['$initial'], priority: 1 },
+          ],
+        },
+      },
+    },
+  },
   // MP3 export: the encoder worker (src/audio/mp3Worker.ts) is an ES module, so lamejs, which it
   // imports dynamically, stays its own unmodified file (assets/lamejs-*.js) instead of being inlined.
   worker: { format: 'es' },

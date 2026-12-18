@@ -10,7 +10,7 @@
  * are swapped for the style's fonts as the SVG context sets them (see engrave.ts), so every piece of
  * text and every glyph follows the style without each call site knowing about it.
  */
-import { Font, VexFlow } from 'vexflow/bravura';
+import { Font, VexFlow } from './vexflow';
 import type { EngravingStyle, HouseStyleId, SpacingId } from '../model/types';
 
 export interface HouseFonts {

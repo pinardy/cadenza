@@ -1,10 +1,9 @@
-import { strFromU8, unzipSync } from 'fflate';
 import { validate } from '../model/score';
 import { migrateLayouts } from '../model/layouts';
 import type { Score } from '../model/types';
-import { fromMusicXml, type ImportResult } from './musicxmlImport';
-import { fromMidi, isMidi } from './midi';
-import { fromAbc } from './abc';
+// Bundle size: the readers for other apps' files (MusicXML, MIDI, ABC, PDF, and the unzipper for
+// .mxl) are chunks of their own, fetched when a file of that kind is first opened.
+import type { ImportResult } from './musicxmlImport';
 
 export function fileStem(score: Score): string {
   const stem = score.title.trim().replace(/[^\p{L}\p{N} _-]+/gu, '').trim();
@@ -34,7 +33,8 @@ export function pickFile(accept: string): Promise<File | null> {
 }
 
 /** Pull the score out of a compressed .mxl file (a zip with a pointer to the main XML file). */
-export function unpackMxl(bytes: Uint8Array): string {
+export async function unpackMxl(bytes: Uint8Array): Promise<string> {
+  const { strFromU8, unzipSync } = await import('fflate');
   const files = unzipSync(bytes);
   let path: string | undefined;
   const container = files['META-INF/container.xml'];
@@ -75,18 +75,21 @@ export async function readScoreFile(file: File): Promise<ImportResult> {
   }
   // --- MIDI ---
   if (/\.midi?$/.test(name)) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const [{ fromMidi, isMidi }, bytes] = await Promise.all([import('./midi'), file.arrayBuffer().then((b) => new Uint8Array(b))]);
     if (isMidi(bytes)) return fromMidi(bytes);
     throw new Error('This is not a MIDI file, or it is damaged.');
   }
   if (name.endsWith('.mxl')) {
-    return fromMusicXml(unpackMxl(new Uint8Array(await file.arrayBuffer())));
+    const [{ fromMusicXml }, xml] = await Promise.all([import('./musicxmlImport'), file.arrayBuffer().then((b) => unpackMxl(new Uint8Array(b)))]);
+    return fromMusicXml(xml);
   }
   const source = await file.text();
   if (name.endsWith('.abc')) {
+    const { fromAbc } = await import('./abc');
     const { score, warnings } = fromAbc(source);
     return { score, warnings };
   }
   if (name.endsWith('.json') || source.trimStart().startsWith('{')) return { score: parseNative(source), warnings: [] };
+  const { fromMusicXml } = await import('./musicxmlImport');
   return fromMusicXml(source);
 }

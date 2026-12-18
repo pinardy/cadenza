@@ -2,7 +2,7 @@
  * Spanners: ties, slurs, hairpins and glissandi, which run from one note to a later one, possibly across a
  * system break. Dynamics are drawn here too, since a hairpin starts or stops beside one.
  */
-import { Curve, type RenderContext, type StaveNote, StaveTie } from 'vexflow/bravura';
+import { Curve, type RenderContext, type StaveNote, StaveTie } from './vexflow';
 import { samePitch } from '../model/pitch';
 import type { GlissStyle, HairpinKind, NoteEvent, Pitch, VoiceNo } from '../model/types';
 import { DYNAMIC_GLYPHS } from './glyphs';

@@ -2,7 +2,7 @@
  * Guitar and rhythm-section drawing: the tablature staff under (or in place of) a guitar's staff,
  * chord diagrams over chord symbols, and the notes of slash bars. engrave.ts calls in here.
  */
-import { Beam, BarlineType, StaveModifierPosition, type RenderContext, type StaveNote, TabNote, TabStave, TickContext } from 'vexflow/bravura';
+import { Beam, BarlineType, StaveModifierPosition, type RenderContext, type StaveNote, TabNote, TabStave, TickContext } from './vexflow';
 import { chordShape, diagramStart, fretEvent, tabMode, tuningOf, type ChordShape, type Tuning } from '../model/guitar';
 import type { NoteEvent, Part, TabMode } from '../model/types';
 import { addTabMarks, fretText } from './guitarTech';
