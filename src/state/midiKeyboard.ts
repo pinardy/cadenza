@@ -3,7 +3,7 @@
  * access is only asked for then, never at startup.
  */
 import { useSyncExternalStore } from 'react';
-import { CHORD_WINDOW_MS } from '../io/midi';
+import { CHORD_WINDOW_MS } from '../io/midiChords';
 import { enterMidiChord } from './commands';
 import { isRecording, recordNoteOff, recordNoteOn } from './recorder';
 

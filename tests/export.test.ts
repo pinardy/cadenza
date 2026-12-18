@@ -236,10 +236,10 @@ describe('parts zip', () => {
     expect(part.layouts?.score?.breaks?.[1]).toBe('system');
   });
 
-  it('writes compressed MusicXML that opens again', () => {
+  it('writes compressed MusicXML that opens again', async () => {
     const xml = '<?xml version="1.0"?><score-partwise/>';
     const mxl = toMxl(xml);
-    expect(unpackMxl(mxl)).toBe(xml);
+    expect(await unpackMxl(mxl)).toBe(xml);
     expect(Object.keys(unzipSync(mxl))[0]).toBe('mimetype');
   });
 });

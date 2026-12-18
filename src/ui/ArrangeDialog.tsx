@@ -45,10 +45,10 @@ export function ArrangeItems({ item }: { item: (label: string, action: () => voi
         <div className="menu-group" role="group" aria-label="Transform">
           {item('Invert…', () => openArrange('invert'))}
           {item('Retrograde…', () => openArrange('retrograde'))}
-          {item('Double note values', () => scalePassage(2))}
-          {item('Halve note values', () => scalePassage(0.5))}
-          {item('Up a step in the key', () => diatonicPassage(1), hintFor(bindings, 'stepUp'))}
-          {item('Down a step in the key', () => diatonicPassage(-1), hintFor(bindings, 'stepDown'))}
+          {item('Double note values', () => void scalePassage(2))}
+          {item('Halve note values', () => void scalePassage(0.5))}
+          {item('Up a step in the key', () => void diatonicPassage(1), hintFor(bindings, 'stepUp'))}
+          {item('Down a step in the key', () => void diatonicPassage(-1), hintFor(bindings, 'stepDown'))}
         </div>
       )}
     </>

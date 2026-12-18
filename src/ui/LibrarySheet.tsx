@@ -174,10 +174,10 @@ function ScoreCard({ record, isOpen, unsaved, libraryOn, expanded, onToggle, onO
           )}
           {!embedded && (
             <>
-              <button type="button" className="btn" onClick={() => exportScore(record.score, 'file')}>
+              <button type="button" className="btn" onClick={() => void exportScore(record.score, 'file')}>
                 Save file
               </button>
-              <button type="button" className="btn" onClick={() => exportScore(record.score, 'musicxml')}>
+              <button type="button" className="btn" onClick={() => void exportScore(record.score, 'musicxml')}>
                 Export MusicXML
               </button>
             </>

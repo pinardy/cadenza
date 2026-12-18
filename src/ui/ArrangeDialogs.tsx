@@ -75,7 +75,7 @@ function ExplodeDialog({ score, range, onClose }: DialogProps) {
   const toggle = (id: string) => setTargets(targets.includes(id) ? targets.filter((t) => t !== id) : [...targets, id]);
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (explodePassage(targets)) onClose();
+    void explodePassage(targets).then((done) => done && onClose());
   }
   return (
     <Modal title="Explode" onClose={onClose}>
@@ -116,7 +116,7 @@ function ReduceDialog({ score, range, onClose }: DialogProps) {
   const [target, setTarget] = useState((outside ?? options[0]).value);
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (reducePassage(target.split(','))) onClose();
+    void reducePassage(target.split(',')).then((done) => done && onClose());
   }
   return (
     <Modal title="Reduce" onClose={onClose}>
@@ -154,7 +154,7 @@ function InvertDialog({ score, range, onClose }: DialogProps) {
   const transposing = useEditor((s) => !s.concertPitch && range.partIds.some((id) => partShift(s.score, id, false) !== null));
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (invertPassage({ around: around === 'first' ? 'first' : pitch, diatonic })) onClose();
+    void invertPassage({ around: around === 'first' ? 'first' : pitch, diatonic }).then((done) => done && onClose());
   }
   return (
     <Modal title="Invert" onClose={onClose}>
@@ -222,7 +222,7 @@ function RetrogradeDialog({ range, onClose }: { range: Range; onClose: () => voi
   const [rhythm, setRhythm] = useState(true);
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (retrogradePassage(rhythm)) onClose();
+    void retrogradePassage(rhythm).then((done) => done && onClose());
   }
   return (
     <Modal title="Retrograde" onClose={onClose}>

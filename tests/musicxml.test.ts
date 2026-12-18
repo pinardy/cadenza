@@ -69,7 +69,7 @@ describe('MusicXML', () => {
     expect(essence(back.score)).toEqual(essence(score));
   });
 
-  it('reads a file written by another program: upbeat, extra voice, grace note, compressed', () => {
+  it('reads a file written by another program: upbeat, extra voice, grace note, compressed', async () => {
     const xml = `<?xml version="1.0"?>
 <score-partwise version="3.1">
   <movement-title>Imported</movement-title>
@@ -95,7 +95,7 @@ describe('MusicXML', () => {
       'META-INF/container.xml': strToU8('<container><rootfiles><rootfile full-path="score.xml"/></rootfiles></container>'),
       'score.xml': strToU8(xml),
     });
-    const { score, warnings } = fromMusicXml(unpackMxl(zipped));
+    const { score, warnings } = fromMusicXml(await unpackMxl(zipped));
     expect(validate(score)).toEqual([]);
     expect(score.title).toBe('Imported');
     expect(score.tempo).toBe(72);

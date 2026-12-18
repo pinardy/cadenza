@@ -3,7 +3,6 @@
  * actions of the Scores sheet. Each score keeps its own undo history, across reloads too (history.ts).
  */
 import { download, fileStem, parseNative } from '../io/files';
-import { toMusicXml } from '../io/musicxmlExport';
 import { firstSelection, locate, newScore } from '../model/score';
 import type { Score } from '../model/types';
 import { setMeta, stopPlayback } from './commands';
@@ -311,9 +310,11 @@ export async function restoreScore({ record, wasOpen, history }: Removed): Promi
   if (wasOpen) switchTo(record.id, record.score);
 }
 
-export function exportScore(score: Score, kind: 'file' | 'musicxml'): void {
-  if (kind === 'file') download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
-  else download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
+export async function exportScore(score: Score, kind: 'file' | 'musicxml'): Promise<void> {
+  if (kind === 'file') return download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
+  // MusicXML export is a chunk of its own, fetched when first used.
+  const { toMusicXml } = await import('../io/musicxmlExport');
+  download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
 }
 
 // --- Backup: every score in one file, for moving to another device --------------------------------

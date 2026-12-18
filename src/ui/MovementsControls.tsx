@@ -118,7 +118,7 @@ export function MovementsControls() {
               Play this movement from the start
             </button>
             {!embedded && (
-              <button type="button" className="btn" onClick={exportMovementMusicXml}>
+              <button type="button" className="btn" onClick={() => void exportMovementMusicXml()}>
                 Export this movement as MusicXML
               </button>
             )}
