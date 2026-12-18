@@ -9,6 +9,7 @@ import { App } from './App';
 import { embedded } from './env';
 import { AppBoundary } from './ui/ErrorBoundary';
 import { startScores } from './state/scores';
+import { startMediaSession } from './state/mediaSession';
 import './styles.css';
 
 // The service worker caches the app so it opens with no connection.
@@ -16,6 +17,8 @@ if (!embedded) registerSW({ immediate: true });
 
 // Open the score library (IndexedDB) while the fonts load.
 void startScores();
+// Media keys and the system's media controls follow playback.
+startMediaSession();
 
 /** Notation is measured with the music font, so wait for it before the first draw. */
 async function fontsReady(): Promise<void> {

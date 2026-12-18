@@ -687,6 +687,11 @@ export const playbackStopHooks = new Set<() => void>();
 /** Where a pause left off: the note the cursor was put on, and the exact bar and tick reached. */
 let resumeAt: { selection: Selection; measureIdx: number; tick: number } | null = null;
 
+/** Paused rather than stopped: the last playback ended with a pause (Media Session shows "paused"). */
+export function isPaused(): boolean {
+  return resumeAt !== null && !store.get().playing;
+}
+
 function startPlayback(fromStart = false): void {
   const s = store.get();
   const loc = locate(s.score, s.selection);
