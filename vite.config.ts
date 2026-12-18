@@ -63,6 +63,8 @@ export default defineConfig({
   assetsInclude: ['**/*.ttf.gz'],
   test: {
     environment: 'jsdom',
+    // One jsdom per worker instead of one per file (keeps per-file module isolation).
+    pool: 'vmThreads',
     include: ['tests/**/*.test.ts'],
   },
 });
