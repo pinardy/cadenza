@@ -605,6 +605,17 @@ export function setZoom(zoom: number): void {
   store.set({ zoom: Math.max(0.5, Math.min(2, Math.round(zoom * 20) / 20)) });
 }
 
+/** Ctrl + = / Ctrl + - / Ctrl + 0: the same steps as the zoom buttons, and back to 100%. */
+export function zoomIn(): void {
+  setZoom(store.get().zoom + 0.1);
+}
+export function zoomOut(): void {
+  setZoom(store.get().zoom - 0.1);
+}
+export function resetZoom(): void {
+  setZoom(1);
+}
+
 // --- Score details, bars, parts ----------------------------------------------------------------
 
 export function setMeta(patch: Partial<Pick<Score, 'title' | 'composer' | 'tempo'>>): void {

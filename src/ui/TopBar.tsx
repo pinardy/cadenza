@@ -251,6 +251,8 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const parts = realParts(useEditor((s) => s.score.parts));
   const view = useEditor((s) => s.view);
   const zoom = useEditor((s) => s.zoom);
+  const bindings = useBindings();
+  const zoomTip = (label: string, id: string) => (hintFor(bindings, id) ? `${label} (${hintFor(bindings, id)}, or ${isMac ? '⌘' : 'Ctrl'} + scroll)` : label);
   const playing = useEditor((s) => s.playing);
   const practising = useEditor((s) => s.practice.loop || s.practice.metronome || s.practice.speed !== 1 || s.practice.countIn > 0);
   const canUndo = useEditor((s) => s.past.length > 0);
@@ -350,11 +352,13 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
           </select>
         )}
         <div className="zoom wide-only">
-          <button type="button" className="tool" aria-label="Zoom out" onClick={() => setZoom(zoom - 0.1)}>
+          <button type="button" className="tool" aria-label="Zoom out" title={zoomTip('Zoom out', 'zoomOut')} onClick={() => setZoom(zoom - 0.1)}>
             <Icon name="minus" size={18} />
           </button>
-          <span className="zoom-value">{Math.round(zoom * 100)}%</span>
-          <button type="button" className="tool" aria-label="Zoom in" onClick={() => setZoom(zoom + 0.1)}>
+          <button type="button" className="zoom-value" aria-label={`Zoom ${Math.round(zoom * 100)}%: back to 100%`} title={zoomTip('Back to 100%', 'resetZoom')} onClick={() => setZoom(1)}>
+            {Math.round(zoom * 100)}%
+          </button>
+          <button type="button" className="tool" aria-label="Zoom in" title={zoomTip('Zoom in', 'zoomIn')} onClick={() => setZoom(zoom + 0.1)}>
             <Icon name="plus" size={18} />
           </button>
         </div>

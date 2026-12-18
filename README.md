@@ -48,6 +48,7 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
+| `Ctrl` + `=` / `-` / `0`, `Ctrl` + scroll | Zoom in / out / back to 100% |
 | `?` | Help and all shortcuts |
 
 Shortcuts can be changed under **Help** → **Change shortcuts…**. On a Mac, use `⌘` for `Ctrl`.
