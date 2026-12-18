@@ -841,24 +841,10 @@ export function saveFile(): void {
   download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
 }
 
-let exportingAudio = false;
-
-/** Render the whole score to a WAV file with the playback instruments. */
+/** Render the whole score to a WAV file with the playback instruments (with progress and Cancel; see exportCommands.ts). */
 export async function exportAudio(): Promise<void> {
-  if (exportingAudio) return;
-  exportingAudio = true;
-  const { score } = store.get();
-  notify('Making the audio file…');
-  try {
-    const { renderScoreWav } = await import('../audio/exportAudio');
-    const wav = await renderScoreWav(score);
-    download(`${fileStem(score)}.wav`, wav, 'audio/wav');
-    notify('Audio file saved.');
-  } catch (err) {
-    notify(err instanceof Error ? err.message : 'The audio file could not be made.', 'error');
-  } finally {
-    exportingAudio = false;
-  }
+  const { exportAudioAs } = await import('./exportCommands');
+  await exportAudioAs({ format: 'wav', kbps: 0 });
 }
 
 export function exportMusicXml(): void {
