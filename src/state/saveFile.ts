@@ -6,6 +6,7 @@
 import { download, fileStem, pickFile } from '../io/files';
 import { canSaveInPlace, handleFor, keepHandle, pickOpenHandle, pickSaveHandle, writeText, WriteRefused, type ScoreFileHandle } from '../io/fileAccess';
 import { NATIVE_SCORE } from '../io/fileTypes';
+import { fileSaved, fileUnlinked } from './fileStatus';
 import { keepStorage } from './persistence';
 import { store } from './store';
 
@@ -47,14 +48,20 @@ export async function saveScoreFile(as: boolean, copy = false): Promise<void> {
       if (!handle) return;
     }
     await writeText(handle, text);
-    if (!copy) keepHandle(id, handle);
+    if (!copy) {
+      keepHandle(id, handle);
+      fileSaved(id, handle.name, score);
+    }
     notify(`Saved to ${handle.name}.`);
     void keepStorage();
   } catch (err) {
     const file = handle ? `“${handle.name}”` : 'the file';
     if (err instanceof WriteRefused) notify(`Cadenza was not allowed to change ${file}. Save again to be asked again, or use Save as… to choose another file.`, 'error');
     else if (err instanceof DOMException && err.name === 'NotFoundError') {
-      if (handle === known) keepHandle(id, null);
+      if (handle === known) {
+        keepHandle(id, null);
+        fileUnlinked(id);
+      }
       notify(`${file} is no longer there (moved or deleted?). Save again to choose where to save.`, 'error');
     } else notify(`The score could not be saved to ${file}${err instanceof Error && err.message ? `: ${err.message}` : '.'}`, 'error');
   } finally {
@@ -77,10 +84,14 @@ export async function pickScoreFile(accept: string): Promise<{ file: File; handl
 
 /** After opening `file` as the open score: Ctrl+S writes back to it, if it is a Cadenza file. */
 export function linkOpenedFile(file: File, handle: ScoreFileHandle | undefined): void {
-  if (handle && NATIVE_SCORE.test(file.name)) keepHandle(store.get().scoreId ?? '', handle);
+  if (!handle || !NATIVE_SCORE.test(file.name)) return;
+  const { scoreId, score } = store.get();
+  keepHandle(scoreId ?? '', handle);
+  fileSaved(scoreId ?? '', handle.name, score);
 }
 
 /** A new open score with the library off has no file yet (the '' slot belonged to the score it replaced). */
 export function forgetUnlistedFile(): void {
   keepHandle('', null);
+  fileUnlinked('');
 }
