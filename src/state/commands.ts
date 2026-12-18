@@ -865,7 +865,12 @@ export async function openScoreFile(file: File, handle?: ScoreFileHandle): Promi
   // A PDF is read page by page: the notice shows how far it has got, with Cancel.
   const abort = new AbortController();
   let pdf: Parameters<typeof readScoreFile>[1];
-  if (/\.pdf$/i.test(file.name)) {
+  // MusicXML is read in a worker too: the same notice shows if it takes more than a moment (a long score).
+  let busy: number | undefined;
+  if (/\.(mxl|musicxml|xml)$/i.test(file.name)) {
+    pdf = { signal: abort.signal };
+    busy = window.setTimeout(() => store.set({ notice: { text: `Reading ${file.name}…`, kind: 'info', actions: [{ label: 'Cancel', run: () => abort.abort() }] } }), 400);
+  } else if (/\.pdf$/i.test(file.name)) {
     const actions = [{ label: 'Cancel', run: () => abort.abort() }];
     let shown: EditorState['notice'] = { text: `Reading ${file.name}…`, kind: 'info', actions };
     store.set({ notice: shown });
@@ -885,6 +890,8 @@ export async function openScoreFile(file: File, handle?: ScoreFileHandle): Promi
   } catch (err) {
     if (abort.signal.aborted) notify(`Stopped reading ${file.name}.`);
     else notify(err instanceof Error ? err.message : 'This file could not be opened.', 'error');
+  } finally {
+    window.clearTimeout(busy);
   }
 }
 

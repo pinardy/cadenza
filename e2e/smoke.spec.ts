@@ -193,8 +193,9 @@ test('works offline after one visit', async ({ page, context, browserName }) => 
   await page.reload();
   await menu(page, 'Open the example score');
   await drawsNotes(page);
-  // What loads on demand must be cached too: pdf.js and its .mjs worker.
+  // What loads on demand must be cached too: pdf.js and its .mjs worker, and the MusicXML worker.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
+  await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/piano.musicxml', 'Opened piano.musicxml');
 });
 
 test('desktop: the keypad is docked beside the score page, under a status bar', async ({ page, isMobile }) => {

@@ -1,9 +1,11 @@
 /**
- * A small XML reader for the PDF worker, which has no DOMParser: it builds just enough of the DOM
- * for src/io/musicxmlImport.ts (tagName, children, firstElementChild, textContent, getAttribute,
- * hasAttribute, getElementsByTagName), so the MusicXML recognised from a PDF becomes a score off
- * the page's thread. Namespaces are not resolved; DOCTYPEs, comments and processing instructions
- * are skipped.
+ * A small XML reader for workers, which have no DOMParser: it builds just enough of the DOM for
+ * src/io/musicxmlImport.ts (tagName, children, firstElementChild, textContent, getAttribute,
+ * hasAttribute, getElementsByTagName), so MusicXML files, and the MusicXML recognised from a PDF,
+ * become scores off the page's thread (musicxmlWorker.ts, pdf/pdfWorker.ts). Namespaces are not
+ * resolved; DOCTYPEs, comments and processing instructions are skipped. Line ends and whitespace in
+ * attribute values are normalised as XML parsers do, so the score comes out the same as through the
+ * DOM (tests/musicxml-worker.test.ts).
  */
 
 const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
@@ -61,6 +63,8 @@ const NAME_END = /[\s/>]/;
 
 /** Read an XML document. Throws on markup that is not well formed. */
 export function parseXml(source: string): Document {
+  // Line ends: \r\n and \r read as \n.
+  if (source.includes('\r')) source = source.replace(/\r\n?/g, '\n');
   const fail = (): never => {
     throw new Error('This file is not valid XML, so it cannot be read.');
   };
@@ -125,7 +129,8 @@ export function parseXml(source: string): Document {
         if (quote !== '"' && quote !== "'") fail();
         const close = source.indexOf(quote, q + 1);
         if (close < 0) fail();
-        (attrs ??= new Map()).set(attr, decode(source.slice(q + 1, close)));
+        // Attribute-value normalisation: each tab or line end in the markup reads as a space.
+        (attrs ??= new Map()).set(attr, decode(source.slice(q + 1, close).replace(/[\t\n]/g, ' ')));
         j = close + 1;
       }
       const el = new XmlElement(name, attrs);

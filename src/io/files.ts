@@ -4,6 +4,7 @@ import type { Score } from '../model/types';
 // Bundle size: the readers for other apps' files (MusicXML, MIDI, ABC, PDF, and the unzipper for
 // .mxl) are chunks of their own, fetched when a file of that kind is first opened.
 import type { ImportResult } from './musicxmlImport';
+export { unpackMxl } from './mxl';
 
 export function fileStem(score: Score): string {
   const stem = score.title.trim().replace(/[^\p{L}\p{N} _-]+/gu, '').trim();
@@ -32,21 +33,6 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
-/** Pull the score out of a compressed .mxl file (a zip with a pointer to the main XML file). */
-export async function unpackMxl(bytes: Uint8Array): Promise<string> {
-  const { strFromU8, unzipSync } = await import('fflate');
-  const files = unzipSync(bytes);
-  let path: string | undefined;
-  const container = files['META-INF/container.xml'];
-  if (container) {
-    const match = /full-path="([^"]+)"/.exec(strFromU8(container));
-    if (match && files[match[1]]) path = match[1];
-  }
-  path ??= Object.keys(files).find((name) => !name.startsWith('META-INF') && /\.(musicxml|xml)$/i.test(name));
-  if (!path) throw new Error('This .mxl file has no score inside it.');
-  return strFromU8(files[path]);
-}
-
 export function parseNative(source: string): Score {
   let data: unknown;
   try {
@@ -66,7 +52,7 @@ export function parseNative(source: string): Score {
 
 /**
  * Read any supported file: .musicxml / .xml / .mxl, .mid / .midi, .abc, .pdf, or this app's own .json.
- * A PDF reports its progress page by page and can be cancelled (`pdf`).
+ * A PDF reports its progress page by page; PDF and MusicXML are read in workers and can be cancelled (`pdf.signal`).
  */
 export async function readScoreFile(file: File, pdf?: import('./pdf').PdfOpenOptions): Promise<ImportResult> {
   const name = file.name.toLowerCase();
@@ -82,9 +68,10 @@ export async function readScoreFile(file: File, pdf?: import('./pdf').PdfOpenOpt
     if (isMidi(bytes)) return fromMidi(bytes);
     throw new Error('This is not a MIDI file, or it is damaged.');
   }
-  if (name.endsWith('.mxl')) {
-    const [{ fromMusicXml }, xml] = await Promise.all([import('./musicxmlImport'), file.arrayBuffer().then((b) => unpackMxl(new Uint8Array(b)))]);
-    return fromMusicXml(xml);
+  // --- MusicXML (read in a worker, so a long score does not freeze the page) ---
+  if (/\.(mxl|musicxml|xml)$/.test(name)) {
+    const [{ fromMusicXmlFile }, data] = await Promise.all([import('./musicxmlOpen'), file.arrayBuffer().then((b) => new Uint8Array(b))]);
+    return fromMusicXmlFile({ data, zipped: name.endsWith('.mxl') }, pdf?.signal);
   }
   const source = await file.text();
   if (name.endsWith('.abc')) {
