@@ -23,7 +23,7 @@ import { Timeline } from './ui/Timeline';
 // Desktop layout: docked side panel and status bar
 import { SidePanel, SidePanelToggle } from './ui/SidePanel';
 import { StatusBar } from './ui/StatusBar';
-import { useDesktop } from './ui/useDesktop';
+import { useLayout } from './ui/useLayout';
 // The lazily loaded parts below show behind small shells that read only whether they are open.
 import { useMic } from './state/micInput';
 import { usePerformance } from './state/performance';
@@ -166,7 +166,10 @@ export function App() {
   const setOpenPractice = useCallback(() => setOverlay('practice'), []);
   const mixer = useCallback(() => setOverlay('mixer'), []);
   // --- Desktop layout: the score column with the piano under it, the docked side panel and the status bar ---
-  const desktop = useDesktop();
+  const layout = useLayout();
+  const desktop = layout === 'desktop';
+  // Wide touch screens (an iPad held sideways): the docked side panel too, but no Properties and no status bar.
+  const docked = layout !== 'phone';
   const sidePanel = useEditor((s) => s.sidePanel);
 
   const stage = (
@@ -204,29 +207,31 @@ export function App() {
         onKeys={keys}
         onFilm={film}
         onMixer={mixer}
-        sidePanel={desktop ? sidePanelMenu : undefined}
+        sidePanel={docked ? sidePanelMenu : undefined}
         properties={desktop ? propertiesMenu : undefined}
       />
       <Timeline />
       <PrintComments />
-      {desktop ? (
+      {docked ? (
         <>
-          <div className="workspace">
+          <div className={desktop ? 'workspace' : 'workspace is-wide'}>
             <div className="score-column">
               {stage}
               {showPiano && <Piano />}
             </div>
             {sidePanel ? (
               <SidePanel onHelp={help} onTranspose={transpose} typingText={typingText} typingFree={typingFree}>
-                <Suspense fallback={null}>
-                  <PropertiesPanel onTranspose={transpose} />
-                </Suspense>
+                {desktop && (
+                  <Suspense fallback={null}>
+                    <PropertiesPanel onTranspose={transpose} />
+                  </Suspense>
+                )}
               </SidePanel>
             ) : (
               <SidePanelToggle open={false} />
             )}
           </div>
-          <StatusBar />
+          {desktop && <StatusBar />}
         </>
       ) : (
         <>

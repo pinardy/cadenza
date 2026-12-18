@@ -6415,9 +6415,10 @@ body.is-performing .app > :not(.perf) {
 /* --- Desktop layout: docked side panel and status bar (src/ui/SidePanel.tsx, StatusBar.tsx) --------
  * A wide screen with a mouse (src/ui/useDesktop.ts): the score takes the room left of a docked panel
  * holding the keypad (and Properties), the piano runs under the score, and a status bar closes the
- * window. Phones and tablets keep the dock at the foot (above).
+ * window. Phones and tablets keep the dock at the foot (above). Wide landscape touch screens (an iPad
+ * held sideways, src/ui/useLayout.ts) get the docked panel too: see "tablet-dock" at the end.
  */
-@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine), (min-width: 1000px) and (orientation: landscape) {
   /* A column of rows, however many bars sit above the score (menu bar, toolbar, timeline). */
   .app {
     display: flex;
@@ -7171,4 +7172,44 @@ body.is-performing .app > :not(.perf) {
 .palette-empty {
   margin: 16px;
   color: var(--muted);
+}
+
+/* --- tablet-dock --- */
+/* Wide touch screens (an iPad held sideways, src/ui/useLayout.ts): the docked side panel's edge
+ * is a touch target. The resize strip and the tab that hides the panel are 44 px across. */
+.workspace.is-wide .side-panel-resize {
+  left: -22px;
+  width: 44px;
+}
+
+.workspace.is-wide .side-panel-resize:active {
+  background: linear-gradient(to right, transparent 21px, var(--brass) 21px, var(--brass) 23px, transparent 23px);
+}
+
+.workspace.is-wide .side-panel-toggle {
+  left: -44px;
+  width: 44px;
+  height: 64px;
+  border-radius: 12px 0 0 12px;
+}
+
+.workspace.is-wide .side-panel-toggle.is-closed {
+  left: auto;
+}
+
+/* The keypad's categories and Help, at touch size: the categories take two rows of four. */
+.workspace.is-wide .side-panel .keypad-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.workspace.is-wide .side-panel .keypad-tab {
+  height: 44px;
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.workspace.is-wide .side-panel .keypad-help {
+  width: 44px;
+  height: 44px;
 }
