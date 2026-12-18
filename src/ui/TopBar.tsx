@@ -6,6 +6,7 @@ import {
   redo,
   rewind,
   saveFile,
+  saveFileAs,
   selectAll,
   setMeta,
   setView,
@@ -22,6 +23,7 @@ import { openFilter } from '../state/commands';
 import { saveOpenAsTemplate } from './TemplatePicker';
 import { realParts } from '../model/staves';
 import { embedded } from '../env';
+import { canSaveInPlace } from '../io/fileAccess';
 import { isGroupEnd } from '../model/score';
 import { displayShift } from '../model/written';
 import { NOTE_GLYPHS } from '../render/glyphs';
@@ -165,7 +167,14 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           ) : (
             <>
               <p className="menu-note">Your scores are kept in this browser as you work. Save a file to keep a copy or share it.</p>
-              {item('Save a copy as a file', saveFile, hint('save'))}
+              {canSaveInPlace() ? (
+                <>
+                  {item('Save', saveFile, hint('save'))}
+                  {item('Save as…', saveFileAs, hint('saveAs'))}
+                </>
+              ) : (
+                item('Save a copy as a file', saveFile, hint('save'))
+              )}
               {item('Export…', () => setExporting(true))}
               {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
               {manyParts && item('Print all parts', () => printScore('parts'))}

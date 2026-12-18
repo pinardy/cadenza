@@ -79,7 +79,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && lower === 'z') e.shiftKey ? cmd.redo() : cmd.undo();
   else if (mod && lower === 'y') cmd.redo();
   else if (mod && lower === 's') {
-    if (!embedded) cmd.saveFile();
+    if (!embedded) e.shiftKey ? cmd.saveFileAs() : cmd.saveFile();
   } else if (mod && lower === 'o') void cmd.openFile();
   else if (mod && lower === 'b') cmd.addBarAtEnd();
   else if (mod && !e.altKey && lower === 'a') cmd.selectAll();
@@ -335,6 +335,7 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Cmd+Shift+Z', () => press('z', { meta: true, shift: true }), {}, ['redo()']],
   ['Ctrl+S', () => press('s', { ctrl: true }), {}, ['saveFile()']],
   ['Ctrl+S embedded', () => press('s', { ctrl: true }), { embedded: true }, []],
+  ['Ctrl+Shift+S', () => press('s', { ctrl: true, shift: true }), {}, ['saveFileAs()']],
   ['Ctrl+O', () => press('o', { ctrl: true }), {}, ['openFile()']],
   ['Ctrl+B', () => press('b', { ctrl: true }), {}, ['addBarAtEnd()']],
   ['Ctrl+A', () => press('a', { ctrl: true }), {}, ['selectAll()']],

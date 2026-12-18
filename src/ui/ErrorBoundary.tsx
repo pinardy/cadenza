@@ -1,5 +1,6 @@
 import { Component, Suspense, type ErrorInfo, type ReactNode } from "react";
-import { saveFile, undo } from "../state/commands";
+import { undo } from "../state/commands";
+import { saveCopy } from "../state/saveFile";
 import { store, useEditor } from "../state/store";
 
 interface Props {
@@ -60,7 +61,7 @@ function ScoreFallback({ error, retry }: { error: Error; retry: () => void }) {
         <button type="button" className="btn" onClick={retry}>
           Try again
         </button>
-        <button type="button" className="btn" onClick={saveFile}>
+        <button type="button" className="btn" onClick={() => void saveCopy()}>
           Save a copy as a file
         </button>
       </div>
@@ -132,7 +133,7 @@ export function AppBoundary({ children }: { children: ReactNode }) {
             >
               Reload
             </button>
-            <button type="button" className="btn" onClick={saveFile}>
+            <button type="button" className="btn" onClick={() => void saveCopy()}>
               Save a copy as a file
             </button>
           </div>
