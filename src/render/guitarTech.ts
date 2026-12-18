@@ -20,7 +20,7 @@ import {
   type RenderContext,
   type StaveNote,
   type TabNote,
-} from 'vexflow/bravura';
+} from './vexflow';
 import { BEND_LABELS, hopoLetter } from '../model/guitarTech';
 import { midi } from '../model/pitch';
 import type { GuitarTech, NoteEvent, Part } from '../model/types';

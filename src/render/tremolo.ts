@@ -3,7 +3,7 @@
  * are spaced as the time they take, with parallel stems, and beams drawn between the stems (between
  * the noteheads for whole notes). VexFlow's AlternatingTremolo does the drawing.
  */
-import { AlternatingTremolo, Beam, type RenderContext, type StaveNote, type StaveNoteStruct } from 'vexflow/bravura';
+import { AlternatingTremolo, Beam, type RenderContext, type StaveNote, type StaveNoteStruct } from './vexflow';
 import { diatonic } from '../model/pitch';
 import { tremoloStart } from '../model/tremolo';
 import type { NoteEvent } from '../model/types';

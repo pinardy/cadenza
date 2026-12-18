@@ -2,7 +2,7 @@
  * Export: the fonts a saved SVG needs, embedded in it as @font-face data URIs so it looks the same in
  * any app or browser that opens it (and when drawn to a PNG, where page fonts are not available).
  *
- * VexFlow bundles Bravura and Academico as woff2 data URIs (registered by 'vexflow/bravura'); they are
+ * VexFlow bundles Bravura and Academico as woff2 data URIs (registered by musicFonts.ts); they are
  * read from VexFlow's own font modules when exporting. Page titles use EB Garamond, which is
  * fetched from the app's own files (they are precached, so this works offline).
  */

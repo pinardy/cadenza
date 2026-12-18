@@ -29,7 +29,7 @@ import {
   Tuplet,
   Voice,
   VoltaType,
-} from 'vexflow/bravura';
+} from './vexflow';
 import { eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
 import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, timeAt } from '../model/score';
@@ -62,7 +62,7 @@ import { DIAGRAM_ROOM, drawChordDiagram, drawTabNotes, makeTabStave, tabBottom, 
 import { addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
 import { drawTabSlashes } from './guitar';
 import { nextInVoice } from '../model/gliss';
-import type { TabNote } from 'vexflow/bravura';
+import type { TabNote } from './vexflow';
 import { drawNoteNames } from './theory';
 import { octaveAbove, octaveSpans } from '../model/lines';
 import { isMovementEnd, isMovementStart, movementBreakAfter, movementTitleAt, strongerBreak } from '../model/movements';

@@ -7,10 +7,13 @@ import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
 export default defineConfig({
   // Relative base so the build works from any sub-path (GitHub Pages, intranet folders, ...).
   base: './',
-  // Layout quality: VexFlow's Petaluma fonts (Jazz house style), which its package does not export by path.
+  // VexFlow's font data (Bravura and Academico at start; Petaluma for the Jazz house style), which its
+  // package does not export by path.
   resolve: {
     alias: {
       'vexflow-font-data': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src/fonts', import.meta.url).pathname),
+      // Bundle size: VexFlow class by class, leaving out the classes the app does not use (src/render/vexflow.ts).
+      'vexflow-src': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src', import.meta.url).pathname),
       // PDF export: jsPDF's optional helpers for features the app does not use (see src/render/pdfUnused.ts).
       ...Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((m) => [m, decodeURIComponent(new URL('./src/render/pdfUnused.ts', import.meta.url).pathname)])),
     },

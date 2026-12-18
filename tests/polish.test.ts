@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RenderContext, StaveNote } from 'vexflow/bravura';
+import type { RenderContext, StaveNote } from '../src/render/vexflow';
 import { enterNote } from '../src/model/edit';
 import { firstSelection, newScore } from '../src/model/score';
 import type { NoteEvent, Part, Pitch } from '../src/model/types';

@@ -2,7 +2,7 @@
  * Drawing for the staff features of src/model/staves.ts: small notes (cues and ossias), beams that
  * join notes on two staves (cross-staff), cue labels and the ossia staff itself.
  */
-import { Beam, type RenderContext, Stave, StaveNote, Stem, type StaveNoteStruct } from 'vexflow/bravura';
+import { Beam, type RenderContext, Stave, StaveNote, Stem, type StaveNoteStruct } from './vexflow';
 import type { NoteEvent } from '../model/types';
 
 /** Cue notes are drawn at this size; ossia staves and their notes at OSSIA_SCALE. */

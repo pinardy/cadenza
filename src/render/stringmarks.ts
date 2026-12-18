@@ -4,7 +4,7 @@
  * them clear of each other and of the articulations. String numbers are drawn here too, circled
  * under the staff (VexFlow's own sit on the stem tip, across the staff lines).
  */
-import { Annotation, AnnotationVerticalJustify, Articulation, Modifier, Tremolo, type RenderContext, type StaveNote } from 'vexflow/bravura';
+import { Annotation, AnnotationVerticalJustify, Articulation, Modifier, Tremolo, type RenderContext, type StaveNote } from './vexflow';
 import type { NoteEvent, Offset } from '../model/types';
 // Drag items: fingering and pizz./arco move by hand.
 import { itemKey } from '../model/offsets';

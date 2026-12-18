@@ -9,7 +9,7 @@
  * Hit testing reads these back from the drawn SVG (see measureItems), so the boxes follow page
  * view, zoom and systems pushed apart without any bookkeeping in the layout.
  */
-import type { RenderContext } from 'vexflow/bravura';
+import type { RenderContext } from './vexflow';
 import type { Offset, OffsetKind } from '../model/types';
 
 /** Layout units in a staff space: offsets are stored in staff spaces. */

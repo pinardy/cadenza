@@ -2,8 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/eb-garamond';
-// Importing VexFlow registers its music fonts (embedded in the bundle, so they work offline).
-import 'vexflow/bravura';
+// The music fonts (embedded in the bundle, so they work offline).
+import './render/musicFonts';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { embedded } from './env';

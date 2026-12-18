@@ -2,7 +2,7 @@
  * Lyrics under the staff and chord symbols above it. Each system keeps one lyric line and one
  * chord line per staff, placed clear of the notes, dynamics and hairpins on that system.
  */
-import { Annotation, type Modifier, type RenderContext, type StaveNote } from 'vexflow/bravura';
+import { Annotation, type Modifier, type RenderContext, type StaveNote } from './vexflow';
 import { chordDisplay } from '../model/chords';
 import { DYNAMIC_GLYPHS } from './glyphs';
 import { drawStringNumber } from './stringmarks';

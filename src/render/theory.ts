@@ -2,7 +2,7 @@
  * Theory tools on the page: figured bass and Roman numerals under the staff, and note names on
  * (or beside) the noteheads. Called from text.ts (lines under the staff) and engrave.ts.
  */
-import type { RenderContext, StaveNote } from 'vexflow/bravura';
+import type { RenderContext, StaveNote } from './vexflow';
 import { parseFigures, parseRoman, slashed, type Figure, type FigureSign, type RomanParts } from '../model/theory';
 import type { NoteEvent, Part } from '../model/types';
 import { voicesOf } from '../model/voices';
