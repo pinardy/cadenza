@@ -109,6 +109,17 @@ test('works offline after one visit', async ({ page, context }) => {
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
 });
 
+test('desktop: the keypad is docked beside the score page, under a status bar', async ({ page }) => {
+  const keypad = (await page.getByRole('region', { name: 'Keypad' }).boundingBox())!;
+  const paper = (await page.locator('.paper').boundingBox())!;
+  expect(keypad.x).toBeGreaterThanOrEqual(paper.x + paper.width);
+  await expect(page.locator('.status-bar')).toContainText('Bar 1');
+  await page.getByRole('button', { name: 'Hide the keypad panel' }).click();
+  await expect(page.getByRole('region', { name: 'Keypad' })).toBeHidden();
+  await page.getByRole('button', { name: 'Show the keypad panel' }).click();
+  await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
+});
+
 test('has no serious accessibility problems (axe) with the File menu open', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await menu(page, 'Open the example score');

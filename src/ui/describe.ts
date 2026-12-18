@@ -27,7 +27,7 @@ const VALUES: Record<DurationBase, string> = {
   '32': '32nd',
 };
 
-function valueWords(base: DurationBase, dots: number): string {
+export function valueWords(base: DurationBase, dots: number): string {
   return `${dots === 2 ? 'double dotted ' : dots ? 'dotted ' : ''}${VALUES[base] ?? base}`;
 }
 

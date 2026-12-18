@@ -6408,3 +6408,217 @@ body.is-performing .app > :not(.perf) {
 .engraving g.vf-cz-item.is-selected text {
   stroke: none;
 }
+
+/* --- Desktop layout: docked side panel and status bar (src/ui/SidePanel.tsx, StatusBar.tsx) --------
+ * A wide screen with a mouse (src/ui/useDesktop.ts): the score takes the room left of a docked panel
+ * holding the keypad (and Properties), the piano runs under the score, and a status bar closes the
+ * window. Phones and tablets keep the dock at the foot (above).
+ */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  /* A column of rows, however many bars sit above the score (menu bar, toolbar, timeline). */
+  .app {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace {
+    position: relative;
+    flex: 1 1 0;
+    min-height: 0;
+    display: flex;
+  }
+
+  .score-column {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .score-column > .stage {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .score-column > .piano {
+    flex: none;
+  }
+
+  /* Nothing floats over the score any more: the page is centred in the room it has. */
+  .desk {
+    padding: 28px 28px 64px;
+  }
+
+  .check-panel {
+    right: 30px;
+    max-height: calc(100% - 24px);
+  }
+
+  .side-panel {
+    position: relative;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--ink);
+    color: var(--on-ink);
+    border-left: 1px solid var(--ink-deep);
+  }
+
+  .side-panel :focus-visible,
+  .status-bar :focus-visible {
+    outline-color: var(--brass);
+  }
+
+  .side-panel-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-high) transparent;
+  }
+
+  .side-panel-keys[hidden] {
+    display: none;
+  }
+
+  /* The keypad sits in the panel: no longer a floating card. Help joins the guide line, so the categories get a row of their own. */
+  .side-panel .keypad {
+    position: static;
+    width: auto;
+    padding: 12px 14px 16px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    grid-template-areas:
+      'range range range'
+      'guide nav help'
+      'cats cats cats'
+      'keys keys keys';
+  }
+
+  .side-panel .keypad:not(:has(.keypad-nav)) .keypad-guide {
+    grid-column: 1 / 3;
+  }
+
+  .side-panel .keypad-help {
+    align-self: start;
+    margin-bottom: 6px;
+  }
+
+  .side-panel .keypad-tabs {
+    flex-wrap: nowrap;
+  }
+
+  .side-panel .keypad-tab {
+    flex: 1 1 auto;
+    padding: 0 3px;
+    font-size: 11.5px;
+  }
+
+  /* Drag the panel's left edge to resize it. */
+  .side-panel-resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -3px;
+    z-index: 3;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .side-panel-resize:hover,
+  .side-panel-resize:focus-visible {
+    outline: none;
+    background: linear-gradient(to right, transparent 2px, var(--brass) 2px, var(--brass) 4px, transparent 4px);
+  }
+
+  /* The tab that hides the panel, at its edge; with the panel hidden, at the window's edge. */
+  .side-panel-toggle {
+    position: absolute;
+    top: 50%;
+    left: -22px;
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px 0 0 8px;
+    background: var(--ink);
+    color: var(--on-ink-dim);
+    box-shadow: -2px 0 6px rgba(12, 21, 41, 0.18);
+    transform: translateY(-50%);
+  }
+
+  .side-panel-toggle:hover {
+    color: var(--on-ink);
+    background: var(--ink-raised);
+  }
+
+  .side-panel-toggle.is-closed {
+    left: auto;
+    right: 0;
+  }
+
+  .status-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 26px;
+    padding: 0 6px;
+    background: var(--ink);
+    color: var(--on-ink-dim);
+    border-top: 1px solid var(--ink-deep);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .status-gap {
+    flex: 1 1 0;
+  }
+
+  .status-item {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    height: 22px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 5px;
+    background: none;
+    color: inherit;
+    font: inherit;
+  }
+
+  .status-gap ~ .status-item + .status-item {
+    box-shadow: inset 1px 0 0 var(--ink-high);
+  }
+
+  button.status-item:hover {
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .status-selection {
+    flex: 0 1 auto;
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 22px;
+    color: var(--on-ink);
+  }
+
+  .status-item.is-on,
+  .status-item.is-edited {
+    color: var(--brass);
+  }
+}
