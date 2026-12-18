@@ -12,6 +12,7 @@ import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
+import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
 import { CheckPanel } from './ui/CheckPanel';
 import { RecordingBar } from './ui/RecordPanel';
 // Filters
@@ -105,8 +106,28 @@ function Notice() {
   );
 }
 
+const DOCK_KEY = 'cadenza:dock-collapsed';
+
+function loadCollapsed(): boolean {
+  try {
+    return localStorage.getItem(DOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const [overlay, setOverlay] = useState<Overlay>('none');
+  // Short screens (landscape phones): the keypad and piano fold down to a slim bar (styles.css).
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const collapse = useCallback((on: boolean) => {
+    setCollapsed(on);
+    try {
+      localStorage.setItem(DOCK_KEY, on ? '1' : '0');
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  }, []);
   const showPiano = useEditor((s) => s.showPiano);
   // On touch screens, typing lyrics or chords swaps the keypad for a text bar above the on-screen keyboard.
   const typingText = useEditor((s) => !!s.textEntry) && touch;
@@ -136,7 +157,9 @@ export function App() {
       />
       <Timeline />
       <main className="stage">
-        <ScoreView />
+        <ScoreBoundary>
+          <ScoreView />
+        </ScoreBoundary>
         <ScoreAnnouncer />
         <Notice />
         {/* Theory tools: the part-writing check, beside the score */}
@@ -149,15 +172,15 @@ export function App() {
         </Suspense>
       </main>
       <PrintComments />
-      <footer className="dock">
+      <footer className={collapsed ? 'dock is-collapsed' : 'dock'}>
         <div className="dock-keys" hidden={typingText || typingFree}>
-          <Keypad onHelp={help} onTranspose={transpose} />
+          <Keypad onHelp={help} onTranspose={transpose} collapsed={collapsed} onCollapse={collapse} />
           {showPiano && <Piano />}
         </div>
         {typingText && <TextEntryBar />}
         {typingFree && <FreeTextBar />}
       </footer>
-      <Suspense fallback={null}>
+      <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'new' && <NewScoreDialog onClose={close} />}
         {overlay === 'setup' && <SetupPanel onClose={close} onMixer={mixer} />}
         {overlay === 'help' && <HelpDialog onClose={close} onKeys={keys} />}
@@ -165,16 +188,16 @@ export function App() {
         {overlay === 'practice' && <PracticePanel onClose={close} onMixer={mixer} />}
         {overlay === 'mixer' && <MixerPanel onClose={close} />}
         {overlay === 'transpose' && <TransposeDialog onClose={close} />}
-      </Suspense>
+      </OverlayBoundary>
       <ArrangeHost />
       <FilterHost />
-      <Suspense fallback={null}>
+      <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'keys' && <KeysDialog onClose={close} />}
         {overlay === 'film' && <FilmDialog onClose={close} />}
         <VideoShell onSettings={film} />
         <ReviewShell />
         <MicSheetShell />
-      </Suspense>
+      </OverlayBoundary>
       <DropOverlay />
       <Suspense fallback={null}>
         <PerformanceShell />
