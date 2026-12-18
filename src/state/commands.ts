@@ -28,7 +28,7 @@ import { rangeContains } from '../model/range';
 import { eventTicks } from '../model/durations';
 import { cyclePizz, cycleStringNo, cycleTremolo, nextTremolo, toggleHarmonic, toggleRehearsal } from '../model/textmarks';
 import type { Articulation, BarMarker, Clef, DurationBase, Dynamic, GlissStyle, HairpinKind, Pitch, Score, Selection, Step, TimeSig, VoiceNo } from '../model/types';
-import { store, type EditorState, type Snapshot } from './store';
+import { clampPanelWidth, store, type EditorState, type Snapshot } from './store';
 import { openInLibrary } from './scores';
 // Bundle size: MusicXML, MIDI and ABC (export, and reading other apps' music on the clipboard) are
 // chunks of their own, fetched when first used (see also readScoreFile).
@@ -592,6 +592,17 @@ export function toggleChord(): void {
 
 export function togglePiano(): void {
   store.set({ showPiano: !store.get().showPiano });
+}
+
+// --- Desktop layout: the docked side panel (View > Keypad panel) ---
+/** Show or hide the side panel with the keypad (and Properties) on desktop. */
+export function toggleSidePanel(): void {
+  store.set({ sidePanel: !store.get().sidePanel });
+}
+
+/** The side panel's width, dragged at its edge (kept between SIDE_PANEL_MIN and SIDE_PANEL_MAX). */
+export function setSidePanelWidth(width: number): void {
+  store.set({ sidePanelWidth: clampPanelWidth(width) });
 }
 
 export function setView(view: string): void {

@@ -19,6 +19,10 @@ import { RecordingBar } from './ui/RecordPanel';
 import { FilterHost } from './ui/FilterDialog';
 import { PrintComments } from './ui/ReviewLayer';
 import { Timeline } from './ui/Timeline';
+// Desktop layout: docked side panel and status bar
+import { SidePanel, SidePanelToggle } from './ui/SidePanel';
+import { StatusBar } from './ui/StatusBar';
+import { useDesktop } from './ui/useDesktop';
 // The lazily loaded parts below show behind small shells that read only whether they are open.
 import { useMic } from './state/micInput';
 import { usePerformance } from './state/performance';
@@ -158,6 +162,28 @@ export function App() {
   useShortcuts(help);
   const setOpenPractice = useCallback(() => setOverlay('practice'), []);
   const mixer = useCallback(() => setOverlay('mixer'), []);
+  // --- Desktop layout: the score column with the piano under it, the docked side panel and the status bar ---
+  const desktop = useDesktop();
+  const sidePanel = useEditor((s) => s.sidePanel);
+
+  const stage = (
+    <main className="stage">
+      <ScoreHeading />
+      <ScoreBoundary>
+        <ScoreView />
+      </ScoreBoundary>
+      <ScoreAnnouncer />
+      <Notice />
+      {/* Theory tools: the part-writing check, beside the score */}
+      <CheckPanel />
+      <RecordingBar />
+      {/* Microphone input */}
+      <Suspense fallback={null}>
+        <MicBarShell />
+        <CompareShell />
+      </Suspense>
+    </main>
+  );
 
   return (
     <div className="app">
@@ -173,31 +199,37 @@ export function App() {
         onMixer={mixer}
       />
       <Timeline />
-      <main className="stage">
-        <ScoreHeading />
-        <ScoreBoundary>
-          <ScoreView />
-        </ScoreBoundary>
-        <ScoreAnnouncer />
-        <Notice />
-        {/* Theory tools: the part-writing check, beside the score */}
-        <CheckPanel />
-        <RecordingBar />
-        {/* Microphone input */}
-        <Suspense fallback={null}>
-          <MicBarShell />
-          <CompareShell />
-        </Suspense>
-      </main>
       <PrintComments />
-      <footer className={collapsed ? 'dock is-collapsed' : 'dock'}>
-        <div className="dock-keys" hidden={typingText || typingFree}>
-          <Keypad onHelp={help} onTranspose={transpose} collapsed={collapsed} onCollapse={collapse} />
-          {showPiano && <Piano />}
-        </div>
-        {typingText && <TextEntryBar />}
-        {typingFree && <FreeTextBar />}
-      </footer>
+      {desktop ? (
+        <>
+          <div className="workspace">
+            <div className="score-column">
+              {stage}
+              {showPiano && <Piano />}
+            </div>
+            {sidePanel ? (
+              <SidePanel onHelp={help} onTranspose={transpose} typingText={typingText} typingFree={typingFree}>
+                {/* Properties (the PropertiesPanel) goes here, below the keypad. */}
+              </SidePanel>
+            ) : (
+              <SidePanelToggle open={false} />
+            )}
+          </div>
+          <StatusBar />
+        </>
+      ) : (
+        <>
+          {stage}
+          <footer className={collapsed ? 'dock is-collapsed' : 'dock'}>
+            <div className="dock-keys" hidden={typingText || typingFree}>
+              <Keypad onHelp={help} onTranspose={transpose} collapsed={collapsed} onCollapse={collapse} />
+              {showPiano && <Piano />}
+            </div>
+            {typingText && <TextEntryBar />}
+            {typingFree && <FreeTextBar />}
+          </footer>
+        </>
+      )}
       <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'new' && <NewScoreDialog onClose={close} />}
         {overlay === 'setup' && <SetupPanel onClose={close} onMixer={mixer} />}
