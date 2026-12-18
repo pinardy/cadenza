@@ -10,13 +10,16 @@ import { embedded } from './env';
 import { AppBoundary } from './ui/ErrorBoundary';
 import { startScores } from './state/scores';
 import { startMediaSession } from './state/mediaSession';
+import { watchLaunches } from './state/launch';
 import './styles.css';
 
 // The service worker caches the app so it opens with no connection.
 if (!embedded) registerSW({ immediate: true });
 
 // Open the score library (IndexedDB) while the fonts load.
-void startScores();
+const libraryReady = startScores();
+// The installed app: files opened with it, or shared to it, open once the library is ready.
+if (!embedded) watchLaunches(libraryReady);
 // Media keys and the system's media controls follow playback.
 startMediaSession();
 

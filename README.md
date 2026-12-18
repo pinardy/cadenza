@@ -11,6 +11,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
 - 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, and backups to move to another device.
+- 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it.
 
 Press `?` in the app for a guide and every keyboard shortcut.
 
@@ -42,7 +43,7 @@ npm run preview   # try the built app, with offline support
 | `T` / `S` / `P` | Tie / slur / triplet |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
-| `Ctrl` + `S` / `Ctrl` + `O` | Save / open |
+| `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
 | `?` | Help and all shortcuts |
 
 Shortcuts can be changed under **Help** → **Change shortcuts…**. On a Mac, use `⌘` for `Ctrl`.
