@@ -157,7 +157,7 @@ export function shownClef(instrumentId: string, clef: Clef, concert: boolean): C
 }
 
 /** Show a part in its concert clef wherever it is in its usual written clef, in place. */
-function useConcertClef(part: Part, written: Clef, concert: Clef): void {
+export function useConcertClef(part: Part, written: Clef, concert: Clef): void {
   const swap = (c: Clef) => (c === written ? concert : c);
   part.clef = swap(part.clef);
   for (const measure of part.measures) {

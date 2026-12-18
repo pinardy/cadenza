@@ -6,7 +6,7 @@ import { kindText, stepText } from '../model/chords';
 import { buildMeasure, type NoteMarks, type RawNote, type RawTuplet } from '../model/edit';
 import { guessInstrument, type Transposition } from '../model/instruments';
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
-import { concertKeyOf, partToConcert } from '../model/written';
+import { concertKeyOf, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
 import { clampKey } from '../model/pitch';
 import { emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
 import { EXTRA_VOICES, setVoiceEvents, VOICES } from '../model/voices';
@@ -52,8 +52,10 @@ import { readFiguredBass, readRoman } from './theoryXml';
 import { migrateLayouts, SCORE_LAYOUT, setStaffGap, setSystemGap, STAFF_DISTANCE_BASE, SYSTEM_DISTANCE_BASE } from '../model/layouts';
 
 const DYNAMIC_NAMES: Record<string, Dynamic> = {
-  pppp: 'pp', ppp: 'pp', pp: 'pp', p: 'p', mp: 'mp', mf: 'mf', f: 'f', ff: 'ff', fff: 'ff', ffff: 'ff',
-  sf: 'sfz', sfz: 'sfz', sffz: 'sfz', fz: 'sfz', rf: 'sfz', rfz: 'sfz', fp: 'fp', sfp: 'fp',
+  pppp: 'pppp', ppp: 'ppp', pp: 'pp', p: 'p', mp: 'mp', mf: 'mf', f: 'f', ff: 'ff', fff: 'fff', ffff: 'ffff',
+  sf: 'sf', sfz: 'sfz', rfz: 'rfz', fp: 'fp',
+  // Close enough to read as one of the above (a warning says so).
+  pppppp: 'pppp', ppppp: 'pppp', fffff: 'ffff', ffffff: 'ffff', sffz: 'sfz', fz: 'sfz', rf: 'rfz', sfp: 'fp', sfpp: 'fp', sfzp: 'fp',
 };
 
 const ARTICULATION_TAGS: [tag: string, mark: Articulation][] = [
@@ -106,9 +108,13 @@ function num(el: Element | null | undefined, name: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function clefFrom(el: Element): Clef {
+function clefFrom(el: Element, counts: Dropped): Clef {
   const sign = text(el, 'sign');
   const line = num(el, 'line');
+  const octave = num(el, 'clef-octave-change') ?? 0;
+  if (sign === 'G' && octave === -1) return 'treble8vb';
+  // Other octave clefs (treble 8va, bass 8vb...) are drawn without their small number.
+  if (octave && sign !== 'percussion' && sign !== 'TAB') counts.clefs += 1;
   if (sign === 'percussion') return 'percussion';
   if (sign === 'F') return 'bass';
   if (sign === 'C') return line === 4 ? 'tenor' : 'alto';
@@ -486,6 +492,11 @@ interface Dropped {
   tuplets: number;
   grace: number;
   clefs: number;
+  /** Dynamics read as the nearest one the app has (sffz as sfz...). */
+  dynamics: number;
+  /** Notes in values finer than the 32nd grid, rounded to it; and those of them left out. */
+  short: number;
+  shortLeftOut: number;
 }
 
 /**
@@ -555,6 +566,10 @@ function readPart(
       if (s && s > 0) staves = Math.min(4, s);
       const timeEl = child(attrs, 'time');
       const t = timeEl ? validTime(num(timeEl, 'beats'), num(timeEl, 'beat-type')) : null;
+      // Common and cut time: the symbol only where it means 4/4 or 2/2.
+      const symbol = timeEl?.getAttribute('symbol');
+      if (t && symbol === 'common' && t.beats === 4 && t.beatType === 4) t.symbol = 'common';
+      if (t && symbol === 'cut' && t.beats === 2 && t.beatType === 2) t.symbol = 'cut';
       if (t && partNo === 0) {
         time = t;
         bars[m].time = t;
@@ -605,7 +620,7 @@ function readPart(
         readTabAttributes(el, tabRead);
         for (const clefEl of Array.from(el.children).filter((c) => c.tagName === 'clef')) {
           const staffIdx = Math.max(0, Number(clefEl.getAttribute('number') ?? '1') - 1);
-          const clef = clefFrom(clefEl);
+          const clef = clefFrom(clefEl, counts);
           if (clefs[staffIdx] === undefined) {
             clefs[staffIdx] = clef;
             current[staffIdx] = clef;
@@ -702,7 +717,9 @@ function readPart(
         const bpm = Number(sound?.getAttribute('tempo') ?? '') || num(el.getElementsByTagName('metronome')[0], 'per-minute');
         if (bpm && tempo === null) tempo = bpm;
         const onStaff = staffOf(el, staves);
-        const dynamic = DYNAMIC_NAMES[el.getElementsByTagName('dynamics')[0]?.firstElementChild?.tagName ?? ''];
+        const dynTag = el.getElementsByTagName('dynamics')[0]?.firstElementChild?.tagName ?? '';
+        const dynamic = DYNAMIC_NAMES[dynTag];
+        if (dynamic && dynamic !== dynTag) counts.dynamics += 1;
         if (dynamic) pendingDynamic[onStaff] = dynamic;
         // Drag items: a dynamic or hairpin moved by hand.
         const dynamicOff = dynamic && relOffset(el.getElementsByTagName('dynamics')[0]);
@@ -921,7 +938,20 @@ function readPart(
           lastNote[li] = undefined;
           continue;
         }
-        const note: RawNote = { start, len, pitches: [pitch], tie: tieStart, ...marksNow() };
+        // Values finer than the 32nd grid (64ths, 128ths, dotted 32nds) are rounded to it. A note that
+        // then starts with the one before it in its voice is left out, not made into a chord with it.
+        // Such a note off the grid goes back to the grid line before it, so a pair of 64ths keeps its first.
+        let at = start;
+        if (!mod && Math.abs(len - snap(len)) > 0.5) {
+          counts.short += 1;
+          if (Math.abs(start - snap(start)) > 0.5) at = Math.floor(start / GRID) * GRID;
+          const before = perStaff[li]?.at(-1);
+          if (before && snap(before.start) === snap(at)) {
+            counts.shortLeftOut += 1;
+            continue;
+          }
+        }
+        const note: RawNote = { start: at, len, pitches: [pitch], tie: tieStart, ...marksNow() };
         (perStaff[li] ??= []).push(note);
         lastNote[li] = note;
         lastPitched[staffIdx] = note;
@@ -1037,7 +1067,7 @@ export function fromMusicXml(source: string): ImportResult {
   }
   if (root.tagName !== 'score-partwise') throw new Error('This does not look like a MusicXML score.');
 
-  const counts: Dropped = { voices: 0, tuplets: 0, grace: 0, clefs: 0 };
+  const counts: Dropped = { voices: 0, tuplets: 0, grace: 0, clefs: 0, dynamics: 0, short: 0, shortLeftOut: 0 };
   // Files without tuplet brackets give no other clue to where a tuplet ends than the beat.
   const hasBrackets = source.includes('<tuplet');
   const names = new Map<string, string>();
@@ -1081,6 +1111,12 @@ export function fromMusicXml(source: string): ImportResult {
   if (counts.voices) warnings.push(`${counts.voices} notes in extra voices were left out (four voices per staff at most).`);
   if (counts.tuplets) warnings.push(`${counts.tuplets} notes in unusual or nested tuplets were rounded to the nearest plain rhythm.`);
   if (counts.grace) warnings.push(`${counts.grace} grace notes with no note after them were left out.`);
+  if (counts.clefs) warnings.push(`${counts.clefs} octave clefs other than treble 8vb were read without their octave mark.`);
+  if (counts.dynamics) warnings.push(`${counts.dynamics} dynamics were read as the nearest one the app has (sffz as sfz, rf as rfz...).`);
+  if (counts.short) {
+    const out = counts.shortLeftOut ? `, and ${counts.shortLeftOut} of them that then fell on the note before were left out` : '';
+    warnings.push(`${counts.short} notes finer than a 32nd (64ths, 128ths, dotted 32nds) were rounded to 32nds${out}.`);
+  }
 
   const score: Score = {
     version: 1,
@@ -1103,6 +1139,11 @@ export function fromMusicXml(source: string): ImportResult {
   }
   // Guitar techniques: dead notes on a guitar (before the noteheads go to sounding pitch), guitar slides on other staves back to glissandi.
   for (const part of parts) settleGuitarTech(part);
+  // A guitar's treble 8vb is its usual treble clef: the instrument is already shown an octave up.
+  for (const part of parts) {
+    const t = transpositionOf(part.instrument);
+    if (t && isOctaveOnly(t)) useConcertClef(part, 'treble8vb', 'treble');
+  }
   // The score stores sounding pitch.
   for (const w of written) for (const part of w.parts) partToConcert(score, part, w.transposition);
   // Guitar and rhythm section: string numbers that only repeat the tab's own choice are dropped.

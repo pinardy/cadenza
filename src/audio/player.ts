@@ -87,7 +87,7 @@ export interface Timeline {
   total: number;
 }
 
-const LEVELS: Partial<Record<Dynamic, number>> = { pp: 0.4, p: 0.55, mp: 0.78, mf: 1, f: 1.25, ff: 1.5 };
+const LEVELS: Partial<Record<Dynamic, number>> = { pppp: 0.2, ppp: 0.3, pp: 0.4, p: 0.55, mp: 0.78, mf: 1, f: 1.25, ff: 1.5, fff: 1.56, ffff: 1.59 };
 /** How much longer a fermata holds its note (and everything sounding with it). */
 const FERMATA_EXTRA = 0.8;
 
@@ -102,7 +102,7 @@ function loudness(notes: NoteEvent[]): number[] {
   let ramp: { from: number; to: number; start: number; end: number } | null = null;
   notes.forEach((ev, i) => {
     let accent = 1;
-    if (ev.dynamic === 'sfz') accent = 1.35;
+    if (ev.dynamic === 'sfz' || ev.dynamic === 'sf' || ev.dynamic === 'rfz') accent = 1.35;
     else if (ev.dynamic === 'fp') level = LEVELS.f as number;
     else if (ev.dynamic) level = LEVELS[ev.dynamic] ?? level;
     if (ev.hairpinStart) {
