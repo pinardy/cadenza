@@ -138,7 +138,8 @@ test('changes the time signature of the selected bar in Properties (desktop), an
   await expect(props.getByLabel('Time signature')).toHaveValue('4/4');
 });
 
-test('sets the time signature from the menu bar in a small dialog (desktop), and undoes it', async ({ page }) => {
+test('sets the time signature from the menu bar in a small dialog (desktop), and undoes it', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the menu bar is desktop only');
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   const heads = page.locator('.engraving .vf-notehead');
