@@ -302,16 +302,20 @@ const ARTICULATIONS: [Articulation, string][] = [
   ['trill', 'Trill'],
 ];
 
-const DYNAMICS: [Dynamic, string][] = [
-  ['pp', 'Pianissimo'],
-  ['p', 'Piano'],
-  ['mp', 'Mezzo-piano'],
-  ['mf', 'Mezzo-forte'],
-  ['f', 'Forte'],
-  ['ff', 'Fortissimo'],
-  ['sfz', 'Sforzando'],
-  ['fp', 'Forte-piano'],
+/** One key per family: pressing it again on its own mark steps on (pp, ppp, pppp), then takes it off. */
+const DYNAMICS: [Dynamic[], string][] = [
+  [['pp', 'ppp', 'pppp'], 'Pianissimo; press again for ppp, pppp'],
+  [['p'], 'Piano'],
+  [['mp'], 'Mezzo-piano'],
+  [['mf'], 'Mezzo-forte'],
+  [['f'], 'Forte'],
+  [['ff', 'fff', 'ffff'], 'Fortissimo; press again for fff, ffff'],
+  [['sfz', 'sf', 'rfz'], 'Sforzato; press again for sf, rfz'],
+  [['fp'], 'Forte-piano'],
 ];
+
+/** The family member on the marked note, if any. */
+const dynIn = (family: Dynamic[], c: KeyCtx): number => family.indexOf(c.marked?.dynamic as Dynamic);
 
 const articulationKey = ([mark, label]: [Articulation, string]): KeyDef => ({
   id: `artic.${mark}`,
@@ -355,13 +359,14 @@ const marks: KeyCategory = {
       phone: 8,
       desk: 4,
       keys: DYNAMICS.map(
-        ([level, label]): KeyDef => ({
-          id: `dyn.${level}`,
+        ([family, label]): KeyDef => ({
+          id: `dyn.${family[0]}`,
           label,
-          face: { glyph: DYNAMIC_GLYPHS[level], cls: 'glyph-dyn' },
+          face: { glyph: (c) => DYNAMIC_GLYPHS[family[Math.max(0, dynIn(family, c))]], cls: 'glyph-dyn' },
           cmd: 'dynamic',
-          args: [level],
-          on: (c) => c.marked?.dynamic === level,
+          // The next one of the family; the last again takes it off.
+          args: (c) => [family[Math.min(family.length - 1, dynIn(family, c) + 1)]],
+          on: (c) => dynIn(family, c) >= 0,
           disabled: needs.markOrRange,
         }),
       ),

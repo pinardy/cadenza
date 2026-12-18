@@ -13,6 +13,7 @@
  */
 import { clefAt, clone, emptyMeasure, firstSelection, keyAt, timeAt } from './score';
 import { tidyClefs } from './structure';
+import { sameTime } from './durations';
 import type { EditResult } from './edit';
 import type { BarAttrs, Score } from './types';
 
@@ -148,7 +149,7 @@ export function deleteMovement(src: Score, index: number): EditResult | null {
   delete bar.movement;
   // A time or key the movement only repeated is no longer needed.
   const t = timeAt(score, mv.first - 1);
-  if (bar.time && bar.time.beats === t.beats && bar.time.beatType === t.beatType) delete bar.time;
+  if (bar.time && sameTime(bar.time, t)) delete bar.time;
   if (bar.key !== undefined && bar.key === keyAt(score, mv.first - 1)) delete bar.key;
   // Back to one movement: the first bar's blank mark goes too.
   if (!hasMovements(score) && score.bars[0].movement && !score.bars[0].movement.title.trim()) delete score.bars[0].movement;

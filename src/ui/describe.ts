@@ -32,13 +32,19 @@ function valueWords(base: DurationBase, dots: number): string {
 }
 
 const DYNAMICS: Record<Dynamic, string> = {
+  pppp: 'pianississississimo',
+  ppp: 'pianississimo',
   pp: 'pianissimo',
   p: 'piano',
   mp: 'mezzo piano',
   mf: 'mezzo forte',
   f: 'forte',
   ff: 'fortissimo',
-  sfz: 'sforzando',
+  fff: 'fortississimo',
+  ffff: 'fortissississimo',
+  sf: 'sforzando',
+  sfz: 'sforzato',
+  rfz: 'rinforzando',
   fp: 'forte piano',
 };
 

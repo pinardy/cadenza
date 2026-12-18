@@ -73,7 +73,7 @@ export const INSTRUMENTS: Instrument[] = [
   { id: 'glockenspiel', name: 'Glockenspiel', staves: [{ clef: 'treble' }], timbre: 'pluck', family: 'keyboards', transposition: T(14, 24) },
   { id: 'soprano', name: 'Soprano', staves: [{ clef: 'treble' }], timbre: 'voice', family: 'voices' },
   { id: 'alto-voice', name: 'Alto', staves: [{ clef: 'treble' }], timbre: 'voice', family: 'voices' },
-  { id: 'tenor-voice', name: 'Tenor', staves: [{ clef: 'treble' }], timbre: 'voice', family: 'voices' },
+  { id: 'tenor-voice', name: 'Tenor', staves: [{ clef: 'treble8vb' }], timbre: 'voice', family: 'voices' },
   { id: 'bass-voice', name: 'Bass', staves: [{ clef: 'bass' }], timbre: 'voice', family: 'voices' },
   // --- Percussion: drum maps in percussion.ts (timpani are pitched) ---
   { id: 'drum-kit', name: 'Drum kit', staves: [{ clef: 'percussion' }], timbre: 'drums', family: 'percussion' },
