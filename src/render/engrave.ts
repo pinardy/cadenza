@@ -44,7 +44,7 @@ import { MARK_LINE_STEP, markedVoices, voiceMarkOffset } from './markLines';
 import { VOICES, voiceEvents, voicesOf, voiceStem } from '../model/voices';
 import { addTextRoom, freeStack, hasSystemText, removeTextRoom, SystemText, TEMPO_ROOM, textRoom, type FreeTextBox, type TextLines } from './text';
 import { shownFreeTexts } from '../model/freetext';
-import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PageSizeId, type StaffSizeId } from '../model/pages';
+import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PaginateOptions, type PageSizeId, type StaffSizeId } from '../model/pages';
 import { addStringMarks, dropDrawnMarks } from './stringmarks';
 import { rehearsalLabels } from '../model/textmarks';
 import { drawTremoloBeams, tremoloBeams, tremoloEndpoint, tremoloPlan, unbeamPairs, type TremoloBeams } from './tremolo';
@@ -820,9 +820,22 @@ function drawSystemStart(ctx: RenderContext, parts: Part[], staves: Stave[], sys
 }
 
 export function engrave(container: HTMLElement, stored: Score, opts: EngraveOptions): Layout {
+  return startEngrave(container, stored, opts).layout;
+}
+
+/**
+ * Performance: engrave in steps. The whole score is laid out at once (which bars go on which system),
+ * but only the systems down to `first` are drawn now; `run` and `drawTo` draw the rest, in order. Until
+ * then the systems not drawn yet hold room of the size the ones drawn suggest, and the layout holds only
+ * what is drawn (on page view, the pages that are complete). Without `first`, everything is drawn now.
+ * A new engraving of the same container stops the one before.
+ */
+export function startEngrave(container: HTMLElement, stored: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+  running.get(container)?.cancel();
   // Performance: what this container showed after the last call, to reuse (forgotten until this call succeeds).
   const before = opts.incremental ? drawnBefore.get(container) : undefined;
-  drawnIds = new Map();
+  const ids = new Map<string, Element>();
+  drawnIds = ids;
   drawnBefore.delete(container);
   if (!before) container.replaceChildren();
   // Transposing instruments: draw written pitch, each staff with its own key signature.
@@ -847,7 +860,7 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
   if (!parts.length || !barCount) {
     container.replaceChildren();
     drawnIds = null;
-    return layout;
+    return finishedJob(layout);
   }
   // Multi-bar rests: the first bar of each run stands for the whole run; the bars after it are hidden.
   // Layout: this view's breaks and hand-dragged gaps.
@@ -1057,7 +1070,7 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
   const holders: HTMLElement[] = [];
   const keep = new Map<string, KeptSystem>();
 
-  systems.forEach((sys, systemIdx) => {
+  const drawSystem = (sys: Sys, systemIdx: number) => {
     const sysKey = opts.incremental ? systemKey(sys, systemIdx) : '';
     const startIdle = !!opts.incremental && passesIdle();
     const old = startIdle ? reusable?.systems.get(sysKey) : undefined;
@@ -1711,8 +1724,8 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
       gap,
       ...(sp.length < parts.length ? { staves: sp.map((p) => p.id) } : {}),
     });
+    holders.push(holder);
     if (opts.incremental) {
-      holders.push(holder);
       keep.set(sysKey, {
         holder,
         svg: drawnSystem.svg,
@@ -1724,18 +1737,205 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
         system: { ...(layout.systems.at(-1) as SystemBox) },
       });
     }
-  });
+  };
 
+  // --- Performance: drawing in steps. `next` is the first system not drawn yet.
   drawnIds = null;
-  linePass.finish();
-  layout.height = offsetPx / zoom;
-  const pages = paged ? layoutPages(container, layout, drawn, score, opts, paged, opts.incremental ? (reusable?.pages ?? []) : undefined) : [];
-  if (!paged && opts.incremental) placeChildren(container, holders);
-  contents.done();
-  if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: keep, pages, contents, naturals });
+  let next = 0;
+  let done = false;
+  let cancelled = false;
+  let pageZoom = opts.zoom;
+  let kept: KeptPage[] = opts.incremental ? (reusable?.pages ?? []) : [];
+  let shown_: Layout = layout;
+  /** Systems whose place is settled: all drawn ones, or on page view those on pages before the last one drawn on. */
+  let settled = 0;
+  const pending = paged ? null : document.createElement('div');
+  pending?.setAttribute('class', 'systems-to-come');
+  const gapOf = (s: number) => opts.layout?.systemGaps?.[systems[s].first] ?? 0;
+  /** The height (layout units, as drawn) a system not drawn yet is given: that of the last one drawn with as many staves. */
+  const guess = (s: number): number => {
+    const count = (i: number) => shown[i]?.filter(Boolean).length;
+    let fallback = drawn.at(-1)?.height ?? 0;
+    for (let i = drawn.length - 1; i >= 0; i--) {
+      if (i === 0 && drawn.length > 1) continue;
+      if (count(i) === count(s)) return drawn[i].height;
+      if (i === drawn.length - 1) fallback = drawn[i].height;
+    }
+    return fallback;
+  };
+  const rest = (): PendingSystems => {
+    const out: PendingSystems = { heights: [], lastMeasure: [], gaps: [] };
+    for (let s = next; s < systems.length; s++) {
+      out.heights.push(guess(s));
+      out.lastMeasure.push(systems[s].last);
+      out.gaps.push(gapOf(s));
+    }
+    return out;
+  };
+  /** Draw systems in order until `stop` says enough (at least one). */
+  const drawSome = (stop: () => boolean) => {
+    if (useHouse(stored.engraving)) {
+      metricsCache.clear();
+      headerCache.clear();
+      textCache.clear();
+    }
+    drawnIds = ids;
+    try {
+      do {
+        drawSystem(systems[next], next);
+        next++;
+        // Lines and ornaments: octave and trill lines are drawn as soon as they end.
+        linePass.flush();
+      } while (next < systems.length && !stop());
+    } finally {
+      drawnIds = null;
+    }
+  };
+  /** After a step: lay out what is drawn, with room kept for the rest. */
+  const place = () => {
+    if (next === systems.length) {
+      done = true;
+      running.delete(container);
+      linePass.finish();
+      layout.height = offsetPx / zoom;
+      kept = paged ? layoutPages(container, layout, drawn, score, opts, paged, opts.incremental ? kept : undefined).kept : [];
+      if (!paged) placeChildren(container, holders);
+      contents.done();
+      if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: keep, pages: kept, contents, naturals });
+      settled = systems.length;
+      if (pageZoom !== opts.zoom) setPageZoom(container, layout, pageZoom);
+      shown_ = layout;
+      return;
+    }
+    const more = rest();
+    if (paged) {
+      const laid = layoutPages(container, layout, drawn, score, { ...opts, zoom: pageZoom }, paged, kept, more);
+      kept = laid.kept;
+      settled = laid.settled;
+    } else {
+      const px = more.heights.reduce((sum, h, i) => sum + Math.round(h * zoom) + (more.gaps[i] ? Math.round(Math.max(-40, more.gaps[i]) * zoom) : 0), 0);
+      pending!.style.height = `${px}px`;
+      placeChildren(container, [...holders, pending!]);
+      layout.height = (offsetPx + px) / zoom;
+      settled = next;
+    }
+    // A system drawn again later may reuse what this step drew (an edit before the rest is drawn).
+    if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: new Map([...(reusable?.systems ?? []), ...keep]), pages: kept, contents, naturals });
+    const upTo = drawn[settled] ?? { events: layout.events.length, measures: layout.measures.length, textLines: layout.textLines.length, freeTexts: layout.freeTexts.length };
+    shown_ = {
+      ...layout,
+      events: layout.events.slice(0, upTo.events),
+      measures: layout.measures.slice(0, upTo.measures),
+      textLines: layout.textLines.slice(0, upTo.textLines),
+      freeTexts: layout.freeTexts.slice(0, upTo.freeTexts),
+      systems: layout.systems.slice(0, settled),
+      pages: layout.pages?.slice(),
+      zoom: paged ? pageZoom : zoom,
+    };
+  };
+  const step = (stop: () => boolean): Layout => {
+    if (done || cancelled) return shown_;
+    drawSome(stop);
+    place();
+    return shown_;
+  };
+  /** The layout y (unzoomed) down to which everything is drawn and settled. */
+  const settledY = () => {
+    if (done) return Infinity;
+    if (!paged) return offsetPx / zoom;
+    return settled ? ((layout.systems[settled - 1].page ?? 0) + 1) * (paged.height + PAGE_GAP) : 0;
+  };
+  const reached = (t: DrawTarget) => {
+    if (t.bar !== undefined && !(settled > 0 && layout.systems[settled - 1].lastMeasure >= t.bar)) return false;
+    if (t.y !== undefined && settledY() < t.y) return false;
+    return true;
+  };
+  /** Page view: how many systems would be settled with what is drawn now (pages are filled in order). */
+  const settledNow = () => {
+    if (!paged) return next;
+    if (next === systems.length) return next;
+    const heights = drawn.map((d) => d.height - TRIM_TOP - TRIM_BOTTOM);
+    const plan = paginate(heights, pagePlanOptions(paged, score, opts, layout.systems.map((s) => s.lastMeasure), layout.systems.map((s) => s.gap ?? 0)));
+    return plan.length > 1 ? plan[plan.length - 1].systems[0] : 0;
+  };
+  /** The same test as `reached`, before the pages are laid out (cheaper: only the count of settled systems is needed). */
+  const reachedNow = (t: DrawTarget) => {
+    const n = settledNow();
+    if (t.bar !== undefined && !(n > 0 && systems[n - 1].last >= t.bar)) return false;
+    if (t.y !== undefined) {
+      if (n === 0) return false;
+      // A rough test first (the systems' bottoms as drawn, before the pages): pages only add room.
+      if (!paged) return offsetPx / zoom >= t.y;
+      const g = paged;
+      const pagesDone = paginate(
+        drawn.slice(0, n).map((d) => d.height - TRIM_TOP - TRIM_BOTTOM),
+        pagePlanOptions(g, score, opts, layout.systems.map((s) => s.lastMeasure), layout.systems.map((s) => s.gap ?? 0)),
+      ).length;
+      return pagesDone * (g.height + PAGE_GAP) >= t.y;
+    }
+    return true;
+  };
+  const job: EngraveJob = {
+    get layout() {
+      return shown_;
+    },
+    get done() {
+      return done;
+    },
+    run(more) {
+      return step(() => !more());
+    },
+    drawTo(target) {
+      if (done || cancelled || reached(target)) return shown_;
+      const t0 = performance.now();
+      return step(() => reachedNow(target) && performance.now() - t0 >= (target.budget ?? 0));
+    },
+    setZoom(z) {
+      pageZoom = z;
+      if (paged && !done) shown_ = { ...shown_, zoom: z };
+    },
+    cancel() {
+      if (done || cancelled) return;
+      cancelled = true;
+      contents.done();
+      if (running.get(container) === job) running.delete(container);
+    },
+  };
+  running.set(container, job);
+  const drawStart = performance.now();
+  drawSome(() => !!first && reachedNow(first) && performance.now() - drawStart >= (first.budget ?? 0));
+  place();
   container.setAttribute('role', 'img');
   container.setAttribute('aria-label', score.title ? `Score: ${score.title}` : 'Score');
-  return layout;
+  return job;
+}
+
+/** Performance: how far a step of engraving draws: down to a place (unzoomed layout y) and through a bar, then for at least `budget` ms. */
+export interface DrawTarget {
+  y?: number;
+  bar?: number;
+  budget?: number;
+}
+
+/** Performance: an engraving in progress (see startEngrave). */
+export interface EngraveJob {
+  /** What is drawn so far (all of it once done). */
+  readonly layout: Layout;
+  readonly done: boolean;
+  /** Draw on, a system at a time, while `more` says so (at least one system). */
+  run(more: () => boolean): Layout;
+  /** Draw on until `target` is drawn. */
+  drawTo(target: DrawTarget): Layout;
+  /** Page view: the pages were resized (setPageZoom); later steps keep the new size. */
+  setZoom(zoom: number): void;
+  /** Stop: nothing more is drawn. */
+  cancel(): void;
+}
+
+const running = new WeakMap<HTMLElement, EngraveJob>();
+
+function finishedJob(layout: Layout): EngraveJob {
+  return { layout, done: true, run: () => layout, drawTo: () => layout, setZoom: () => {}, cancel: () => {} };
 }
 
 // --- Layout quality: the ink of what has been drawn, for the skylines ------------------------------------
@@ -2134,6 +2334,8 @@ interface DrawnSystem {
   measures: number;
   textLines: number;
   freeTexts: number;
+  /** Page view: moved to its place on its page (once, when the page is settled). */
+  placed?: boolean;
 }
 
 // --- Performance: systems kept from one engraving to the next (EngraveOptions.incremental) ---------
@@ -2315,40 +2517,85 @@ function svgText(parent: Element, text: string, x: number, y: number, size: numb
   parent.appendChild(el);
 }
 
-/**
- * Move the drawn systems onto pages: one SVG per page with the systems nested in it, the title block
- * on page 1 and page numbers on the rest. Hit boxes move with their systems.
- * Performance: given the pages laid out last time (`before`), a page that holds the same systems in
- * the same places and the same title is kept, with only its systems drawn again swapped in.
- */
-function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[], score: Score, opts: EngraveOptions, g: PageGeometry, before?: KeptPage[]): KeptPage[] {
+/** Page 1's title block: the title centred, the part name at the left and the composer at the right under it. */
+function titleBlock(g: PageGeometry) {
   const mmU = (mm: number) => mm / g.mm;
-  const left = g.margin;
-  const right = g.width - g.margin;
-  const centre = g.width / 2;
-  // Title block: the title centred, the part name at the left and the composer at the right under it.
   const titleSize = mmU(7.5);
   const composerSize = mmU(4);
   // The block keeps its room when empty, so the title can be typed in on screen.
   const titleY = g.margin + titleSize * 0.8;
   const composerY = titleY + titleSize * 0.45 + composerSize;
   const headerH = composerY + composerSize * 0.6 + mmU(3) - g.margin;
-  layout.header = { x: left, w: right - left, titleY, titleSize, composerY, composerSize };
+  return { titleSize, composerSize, titleY, composerY, headerH };
+}
 
-  const heights = drawn.map((d) => d.height - TRIM_TOP - TRIM_BOTTOM);
+/** How systems are put on pages: the room on each page, the breaks asked for and the gaps dragged by hand (per system). */
+function pagePlanOptions(g: PageGeometry, score: Score, opts: EngraveOptions, lastMeasure: number[], gaps: number[]): PaginateOptions {
   const avail = g.height - 2 * g.margin;
   const breakOf = (m: number) => strongerBreak(movementBreakAfter(score, m), opts.layout ? opts.layout.breaks?.[m] : score.bars[m]?.breakAfter);
-  const plan = paginate(heights, {
-    firstAvail: avail - headerH,
+  return {
+    firstAvail: avail - titleBlock(g).headerH,
     avail,
-    pageBreakAfter: (s) => breakOf(layout.systems[s].lastMeasure) === 'page',
-    maxGap: mmU(25),
-    gaps: layout.systems.map((s) => s.gap ?? 0),
-  });
+    pageBreakAfter: (s) => breakOf(lastMeasure[s]) === 'page',
+    maxGap: 25 / g.mm,
+    gaps,
+  };
+}
+
+/** Performance: the systems not drawn yet, after those drawn: their guessed heights (as drawn), last bars and dragged gaps. */
+interface PendingSystems {
+  heights: number[];
+  lastMeasure: number[];
+  gaps: number[];
+}
+
+/**
+ * Move the drawn systems onto pages: one SVG per page with the systems nested in it, the title block
+ * on page 1 and page numbers on the rest. Hit boxes move with their systems.
+ * Performance: given the pages laid out last time (`before`), a page that holds the same systems in
+ * the same places and the same title is kept, with only its systems drawn again swapped in. With
+ * systems still to come (`more`), pages are laid out for them too, at their guessed heights; only the
+ * systems on the pages before the last one drawn on are settled (moved to their place for good).
+ */
+function layoutPages(
+  container: HTMLElement,
+  layout: Layout,
+  drawn: DrawnSystem[],
+  score: Score,
+  opts: EngraveOptions,
+  g: PageGeometry,
+  before?: KeptPage[],
+  more?: PendingSystems,
+): { kept: KeptPage[]; settled: number } {
+  const mmU = (mm: number) => mm / g.mm;
+  const left = g.margin;
+  const right = g.width - g.margin;
+  const centre = g.width / 2;
+  const { titleSize, composerSize, titleY, composerY, headerH } = titleBlock(g);
+  layout.header = { x: left, w: right - left, titleY, titleSize, composerY, composerSize };
+
+  const heights = [...drawn.map((d) => d.height), ...(more?.heights ?? [])].map((h) => h - TRIM_TOP - TRIM_BOTTOM);
+  const lastMeasure = [...layout.systems.map((s) => s.lastMeasure), ...(more?.lastMeasure ?? [])];
+  const gaps = [...layout.systems.map((s) => s.gap ?? 0), ...(more?.gaps ?? [])];
+  const plan = paginate(heights, pagePlanOptions(g, score, opts, lastMeasure, gaps));
+  // With systems to come, the page the last drawn system is on may still change.
+  const open = more ? Math.max(0, plan.findIndex((p) => p.systems.includes(drawn.length - 1))) : plan.length;
+  const settled = open < plan.length ? plan[open].systems[0] : drawn.length;
 
   const pages: SVGSVGElement[] = [];
   const kept: KeptPage[] = [];
   layout.pages = [];
+  /** Put system `s` (the k-th on page `pi`) on its page; it is moved for good once its page is settled. */
+  const placeOn = (pi: number, top: number, k: number, s: number, x: number, y: number, spread: number) => {
+    const d = drawn[s];
+    if (!d.svg) return;
+    placeSystem(d.svg, x, y);
+    if (pi >= open || d.placed) return;
+    d.placed = true;
+    shiftSystem(layout, s, d, drawn[s + 1], x, top + y - d.dy);
+    layout.systems[s].page = pi;
+    layout.systems[s].spread = k > 0 ? spread : 0;
+  };
   plan.forEach((page, pi) => {
     const top = pi * (g.height + PAGE_GAP);
     layout.pages?.push({ top, width: g.width, height: g.height });
@@ -2359,53 +2606,40 @@ function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[
     const svg = old?.svg ?? document.createElementNS(SVG_NS, 'svg');
     const groups: (SVGGElement | null)[] = old?.groups ?? [];
     kept.push({ svg, sig, groups });
-    if (old) {
-      // The same page: only the drawings of systems drawn again are swapped in.
-      page.systems.forEach((s, k) => {
-        const d = drawn[s];
-        const inner = d.svg;
-        const group = groups[k];
-        if (!inner || !group) return;
-        placeSystem(inner, x, yIns[k]);
-        if (group.firstChild !== inner || group.childNodes.length !== 1) group.replaceChildren(inner);
-        shiftSystem(layout, s, d, drawn[s + 1], x, top + yIns[k] - d.dy);
-        layout.systems[s].page = pi;
-        layout.systems[s].spread = k > 0 ? (page.spread ?? 0) : 0;
-      });
-      pages.push(svg);
-      return;
-    }
-    svg.setAttribute('class', 'page');
-    svg.setAttribute('viewBox', `0 0 ${g.width} ${g.height}`);
-    svg.setAttribute('role', 'img');
-    svg.setAttribute('aria-label', `Page ${pi + 1}`);
-    if (pi === 0) {
-      if (score.title) svgText(svg, score.title, centre, titleY, titleSize, 'middle');
-      if (score.composer) svgText(svg, score.composer, right, composerY, composerSize, 'end');
-      if (opts.partName) svgText(svg, opts.partName, left, composerY, composerSize, 'start');
-    } else {
-      // Later pages: the page number at the outer corner and the title, small, in the middle.
-      const hy = g.margin - mmU(5);
-      svgText(svg, String(pi + 1), pi % 2 === 0 ? right : left, hy, mmU(4), pi % 2 === 0 ? 'end' : 'start');
-      const running = [score.title, opts.partName].filter(Boolean).join(' · ');
-      if (running) svgText(svg, running, centre, hy, mmU(3.2), 'middle', 'italic');
+    if (!old) {
+      svg.setAttribute('class', 'page');
+      svg.setAttribute('viewBox', `0 0 ${g.width} ${g.height}`);
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', `Page ${pi + 1}`);
+      if (pi === 0) {
+        if (score.title) svgText(svg, score.title, centre, titleY, titleSize, 'middle');
+        if (score.composer) svgText(svg, score.composer, right, composerY, composerSize, 'end');
+        if (opts.partName) svgText(svg, opts.partName, left, composerY, composerSize, 'start');
+      } else {
+        // Later pages: the page number at the outer corner and the title, small, in the middle.
+        const hy = g.margin - mmU(5);
+        svgText(svg, String(pi + 1), pi % 2 === 0 ? right : left, hy, mmU(4), pi % 2 === 0 ? 'end' : 'start');
+        const running = [score.title, opts.partName].filter(Boolean).join(' · ');
+        if (running) svgText(svg, running, centre, hy, mmU(3.2), 'middle', 'italic');
+      }
     }
     page.systems.forEach((s, k) => {
-      const d = drawn[s];
-      const inner = d.svg;
-      groups[k] = null;
-      if (!inner) return;
-      const yIn = yIns[k];
-      placeSystem(inner, x, yIn);
+      const inner = drawn[s]?.svg;
+      if (!inner) {
+        if (!old) groups[k] = null;
+        return;
+      }
+      // The same page: only the drawings of systems drawn again are swapped in.
       // Layout: each system in a group of its own, so a dragged system can be moved before it is let go.
-      const group = document.createElementNS(SVG_NS, 'g');
-      group.setAttribute('data-system', String(s));
-      group.appendChild(inner);
-      svg.appendChild(group);
-      groups[k] = group;
-      shiftSystem(layout, s, d, drawn[s + 1], x, top + yIn - d.dy);
-      layout.systems[s].page = pi;
-      layout.systems[s].spread = k > 0 ? (page.spread ?? 0) : 0;
+      let group = groups[k];
+      if (!group) {
+        group = document.createElementNS(SVG_NS, 'g');
+        group.setAttribute('data-system', String(s));
+        svg.appendChild(group);
+        groups[k] = group;
+      }
+      if (group.firstChild !== inner || group.childNodes.length !== 1) group.replaceChildren(inner);
+      placeOn(pi, top, k, s, x, yIns[k], page.spread ?? 0);
     });
     pages.push(svg);
   });
@@ -2414,7 +2648,7 @@ function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[
   layout.width = g.width;
   layout.height = plan.length * (g.height + PAGE_GAP) - PAGE_GAP;
   setPageZoom(container, layout, opts.zoom);
-  return kept;
+  return { kept, settled };
 }
 
 /** A system's drawing at its place on a page. */

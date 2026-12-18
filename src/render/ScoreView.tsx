@@ -8,13 +8,13 @@ import { layoutForView } from '../state/commands';
 import { LayoutHandles } from './LayoutHandles';
 import { extendRangeTo, nudge, setZoom, startRange } from '../state/commands';
 import { rangeContains, type Range } from '../model/range';
-import { capacityAt } from '../model/score';
+import { capacityAt, locate } from '../model/score';
 import { hasExtraVoices } from '../model/voices';
 import { store, useEditor } from '../state/store';
 import { touch } from '../ui/guide';
 import { TextEntryInScore } from '../ui/TextEntry';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
-import { engrave, engravePrint, setPageZoom, type EngraveOptions, type Layout } from './engrave';
+import { engravePrint, setPageZoom, startEngrave, type DrawTarget, type EngraveJob, type EngraveOptions, type Layout } from './engrave';
 import { houseFontsReady, houseOf, loadHouseFonts } from './house';
 // Theory tools: the part-writing check's marks on the score.
 import { CheckMarks } from '../ui/CheckPanel';
@@ -86,6 +86,36 @@ export function ScoreView() {
   /** Page view does not engrave again for a new zoom or window width: the pages are only resized. */
   const engraveKey = pageOpts ? 'page' : `${width}|${zoom}`;
   const drawnRef = useRef<Layout | null>(null);
+  // Performance: a big score is drawn in steps, the first view first and the rest while the browser is idle.
+  const jobRef = useRef<EngraveJob | null>(null);
+  // Drawing later runs outside React (idle callbacks, scroll, taps): an error there is thrown again while rendering,
+  // so an error boundary around the view still catches it.
+  const [, setFailed] = useState(0);
+  const fail = (err: unknown) =>
+    setFailed(() => {
+      throw err;
+    });
+  /** Show what is drawn so far. */
+  function show(next: Layout) {
+    drawnRef.current = next;
+    layoutRef.current = next;
+    setLayout(next);
+  }
+  /** Draw on (now) down to `target`; nothing to do once it is drawn. */
+  function drawTo(target: DrawTarget) {
+    const job = jobRef.current;
+    if (!job || job.done) return;
+    try {
+      const next = job.drawTo(target);
+      if (next !== layoutRef.current) show(next);
+    } catch (err) {
+      job.cancel();
+      fail(err);
+    }
+  }
+  /** The bar the selection or the playhead is in, which is drawn before anything else is shown. */
+  const selectedBar = useMemo(() => locate(score, selection)?.measureIdx ?? -1, [score, selection]);
+  const wantedBar = Math.max(selectedBar, playhead?.measureIdx ?? -1);
 
   useLayoutEffect(() => {
     const el = sheetRef.current;
@@ -144,10 +174,20 @@ export function ScoreView() {
     if (!hostRef.current || width < 50) return;
     // Performance: only the systems an edit changed are drawn again.
     const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true };
-    const drawn = engrave(hostRef.current, score, opts);
-    drawnRef.current = drawn;
-    setLayout(drawn);
+    // Performance: draw what shows (and a screen more) and the selected bar now, the rest while the browser is idle.
+    const host = hostRef.current;
+    const desk = host.closest('.desk')?.getBoundingClientRect();
+    const below = (desk ? desk.bottom + desk.height : 2 * window.innerHeight) - host.getBoundingClientRect().top;
+    const job = startEngrave(host, score, opts, { y: Math.max(0, below / scale), bar: wantedBar >= 0 ? wantedBar : undefined, budget: 30 });
+    jobRef.current = job;
+    show(job.layout);
     restorePinch();
+    if (job.done) return;
+    const stop = drawWhenIdle(job, show, fail);
+    return () => {
+      stop();
+      job.cancel();
+    };
     // Scale is read when engraving; a change to it alone is handled below (page view) or by engraveKey.
   }, [score, visible, pageOpts, multiRests, partName, engraveKey, width < 50, concertPitch, viewed, noteNames, fontsLoaded]);
 
@@ -156,6 +196,7 @@ export function ScoreView() {
     const drawn = drawnRef.current;
     if (!pageOpts || !hostRef.current || !drawn?.pages || drawn.zoom === scale) return;
     const next = setPageZoom(hostRef.current, drawn, scale);
+    jobRef.current?.setZoom(scale);
     drawnRef.current = next;
     setLayout(next);
     restorePinch();
@@ -174,6 +215,38 @@ export function ScoreView() {
         desk.scrollTop = done.fy * done.ratio - (done.fy - desk.scrollTop);
       }
     }
+  }
+
+  // Performance: the selection or playhead moved into bars not drawn yet: draw down to them now.
+  useLayoutEffect(() => {
+    if (wantedBar >= 0) drawTo({ bar: wantedBar });
+  }, [wantedBar]);
+
+  // Performance: scrolled past what is drawn: draw down to the bottom of the screen now.
+  useEffect(() => {
+    const host = hostRef.current;
+    const desk = host?.closest('.desk');
+    if (!host || !desk) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame || !jobRef.current || jobRef.current.done) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const bottom = desk.getBoundingClientRect().bottom - host.getBoundingClientRect().top;
+        drawTo({ y: bottom / (layoutRef.current?.zoom ?? 1) });
+      });
+    };
+    desk.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      desk.removeEventListener('scroll', onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  /** A tap below what is drawn so far draws down to it first. */
+  function drawDownTo(clientY: number) {
+    const host = hostRef.current;
+    if (host && jobRef.current && !jobRef.current.done) drawTo({ y: (clientY - host.getBoundingClientRect().top) / (layoutRef.current?.zoom ?? 1) + 40 });
   }
 
   const selectedBox = useMemo(
@@ -214,6 +287,8 @@ export function ScoreView() {
 
   /** What is under a point of the screen: a note or rest to select, 'none' away from every staff, or null. */
   function hitAt(clientX: number, clientY: number): ScoreTap | 'none' | null {
+    drawDownTo(clientY);
+    const layout = layoutRef.current;
     if (!layout || !hostRef.current) return null;
     const rect = hostRef.current.getBoundingClientRect();
     const x = (clientX - rect.left) / layout.zoom;
@@ -337,7 +412,7 @@ export function ScoreView() {
     const found = hitAt(e.clientX, e.clientY);
     const hit = found && found !== 'none' ? found : null;
     const s = store.get();
-    const box = hit && layout?.events.find((b) => b.eventId === hit.eventId && b.partId === hit.partId && !b.grace);
+    const box = hit && layoutRef.current?.events.find((b) => b.eventId === hit.eventId && b.partId === hit.partId && !b.grace);
     const onSelected = !!hit && !!box && !box.isRest && !hit.grace && !s.range && s.selection?.eventId === hit.eventId && !s.selection.grace;
     const p = { id: e.pointerId, x: e.clientX, y: e.clientY, hit, onSelected, dragging: false, steps: 0, timer: null as number | null };
     if (hit && e.pointerType !== 'mouse') {
@@ -603,4 +678,33 @@ function rangeBands(layout: Layout, range: Range, capacity: (measureIdx: number)
     }
   }
   return out;
+}
+
+// --- Performance: drawing the rest of a big score in steps ---------------------------------------
+
+/** Draw the rest of `job` while the browser is idle, showing it now and then; returns a stop function. */
+function drawWhenIdle(job: EngraveJob, show: (layout: Layout) => void, fail: (err: unknown) => void): () => void {
+  const idle = window.requestIdleCallback ?? ((cb: IdleRequestCallback) => window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 12 }), 1));
+  const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+  let shown = performance.now();
+  let task = 0;
+  const step = (deadline: IdleDeadline) => {
+    const end = performance.now() + Math.max(12, deadline.timeRemaining());
+    let layout: Layout;
+    try {
+      layout = job.run(() => performance.now() < end);
+    } catch (err) {
+      job.cancel();
+      fail(err);
+      return;
+    }
+    // Showing a layout makes the layers over the score work again: not after every step.
+    if (job.done || performance.now() - shown > 500) {
+      show(layout);
+      shown = performance.now();
+    }
+    if (!job.done) task = idle(step, { timeout: 1000 });
+  };
+  task = idle(step, { timeout: 1000 });
+  return () => cancel(task);
 }
