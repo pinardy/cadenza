@@ -303,7 +303,7 @@ describe('edits over a range', () => {
     const notes = rangeEvents(st, r).filter((e) => e.event.pitches.length);
     expect(notes.every((n) => n.event.artics?.includes('staccato'))).toBe(true);
     expect(rangeEvents(ok(rangeArticulation(st, r, 'staccato')), r).some((n) => n.event.artics)).toBe(false);
-    const dyn = ok(rangeDynamic(score, r, 'p'));
+    const dyn = ok(rangeDynamic(score, r, 'mf'));
     const withDyn = rangeEvents(dyn, r).filter((e) => e.event.dynamic);
     expect(withDyn.map((e) => [e.partIdx, e.measureIdx, e.tick])).toEqual([
       [0, 0, 0],

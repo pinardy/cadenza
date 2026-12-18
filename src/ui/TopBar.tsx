@@ -30,7 +30,8 @@ import { ArrangeItems } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './MovementsControls';
 import { ExportDialog } from './ExportDialog';
-import { hintFor, useBindings, useHasKeyboard } from './keymapStore';
+import { formatBinding } from './keymap';
+import { hintFor, isMac, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { RecordButton } from './RecordPanel';
 import { openMicPanel } from '../state/micInput';
 // Review: versions, comments, timeline
@@ -66,6 +67,9 @@ interface TopBarProps {
   /** Opens the Mixer. */
   onMixer?: () => void;
 }
+
+/** The browser's own print shortcut, in the same form as the keymap's hints (Ctrl+P, ⌘P). */
+const PRINT_HINT = formatBinding({ key: 'p', ctrl: true }, { mac: isMac, compact: true });
 
 /** The menu group left open last time. */
 let lastGroup: string | null = null;
@@ -117,7 +121,8 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
       }}
     >
       <span>{label}</span>
-      {hint && <span className="menu-hint">{hint}</span>}
+      {/* Touch screens without a keyboard: no shortcut hints, they only take room. */}
+      {hint && hasKeyboard && <span className="menu-hint">{hint}</span>}
     </button>
   );
 
@@ -162,7 +167,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
               <p className="menu-note">Your scores are kept in this browser as you work. Save a file to keep a copy or share it.</p>
               {item('Save a copy as a file', saveFile, hint('save'))}
               {item('Export…', () => setExporting(true))}
-              {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), 'Ctrl P')}
+              {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
               {manyParts && item('Print all parts', () => printScore('parts'))}
               {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
             </>
@@ -241,6 +246,8 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const practising = useEditor((s) => s.practice.loop || s.practice.metronome || s.practice.speed !== 1 || s.practice.countIn > 0);
   const canUndo = useEditor((s) => s.past.length > 0);
   const canRedo = useEditor((s) => s.future.length > 0);
+  const undoKey = useKeyHint('undo');
+  const redoKey = useKeyHint('redo');
   const concertPitch = useEditor((s) => s.concertPitch);
   // Transposing instruments: the concert pitch switch shows when a part reads other notes than it sounds.
   const transposing = parts.some((p) => displayShift(p.instrument, true) === null && displayShift(p.instrument, false) !== null);
@@ -305,10 +312,10 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
       </div>
 
       <div className="topbar-end">
-        <button type="button" className="tool" aria-label="Undo" title="Undo (Ctrl Z)" disabled={!canUndo} onClick={undo}>
+        <button type="button" className="tool" aria-label="Undo" title={undoKey ? `Undo (${undoKey})` : 'Undo'} disabled={!canUndo} onClick={undo}>
           <Icon name="undo" />
         </button>
-        <button type="button" className="tool" aria-label="Redo" title="Redo (Ctrl Y)" disabled={!canRedo} onClick={redo}>
+        <button type="button" className="tool" aria-label="Redo" title={redoKey ? `Redo (${redoKey})` : 'Redo'} disabled={!canRedo} onClick={redo}>
           <Icon name="redo" />
         </button>
         <PencilToggle />

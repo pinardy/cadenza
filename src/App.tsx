@@ -5,6 +5,7 @@ import { useEditor } from './state/store';
 import { HelpDialog, NewScoreDialog } from './ui/Dialogs';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
+import { ScoreAnnouncer } from './ui/ScoreAnnouncer';
 import { KeysDialog } from './ui/KeysDialog';
 import { LibrarySheet } from './ui/LibrarySheet';
 import { Piano } from './ui/Piano';
@@ -100,6 +101,7 @@ export function App() {
       <Timeline />
       <main className="stage">
         <ScoreView />
+        <ScoreAnnouncer />
         <Notice />
         {/* Theory tools: the part-writing check, beside the score */}
         <CheckPanel />

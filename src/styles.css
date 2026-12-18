@@ -1775,8 +1775,26 @@ input[type='range'] {
   display: none;
 }
 
-.sheet-inner:focus {
+.sheet-inner:focus:not(:focus-visible) {
   outline: none;
+}
+
+/* Tabbing to the score: a ring just inside the paper, so the sheet's edge doesn't clip it. */
+.sheet-inner:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .key-labelled {
