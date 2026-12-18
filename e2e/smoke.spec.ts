@@ -7,11 +7,13 @@ import { expect, test, type Download, type Page } from '@playwright/test';
 const KEYBOARD_ONLY = 'keyboard shortcuts and a mouse wheel: not how a phone is used';
 
 let errors: string[] = [];
+/** Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint). */
+const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized/;
 
 test.beforeEach(async ({ page }) => {
   errors = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(e.message));
   // Catch file choosers from the start: turned on at the first waitForEvent, it can miss that chooser.
