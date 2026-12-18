@@ -73,7 +73,7 @@ npm run preview   # try the built app, with offline support
 4. Add the note: type `A`–`G`, tap a piano key, or turn on **Write** (`N`) and tap the staff. The cursor moves on.
 5. Fix a note: `↑` `↓` to move it, `7` `8` `9` for natural, sharp and flat.
 6. The keypad groups its keys by category: **Notes**, **Marks** (articulations, hairpins, dynamics), **Lines** (slurs, glissandos, grace notes, tuplets, pedal, slashes), **Text** (lyrics, chords, tempo, staff text, figured bass, numerals), **Strings**, **Drums** (noteheads and drum sounds) and **Ornament** (mordents, turns, breaths, arpeggios, octave lines, jazz marks). Less common tools are in the menu, folded into groups.
-7. Press `Space` (or ▶️) to listen. Use **Score setup** for instruments, key and time.
+7. Press `Space` (or ▶️) to listen, and `Space` again to pause; the next `Space` carries on from there. Use **Score setup** for instruments, key and time.
 
 ## ⌨️ Keyboard shortcuts
 
@@ -132,7 +132,7 @@ These are the defaults. To change one, open **Help** and choose **Change shortcu
 | `Ctrl` + `Shift` + `Alt` + `F` | Filter: select only the dynamics, top notes, a voice... of the passage (or the whole score) |
 | `↑` `↓` on a passage | Move it a step (`Ctrl`: an octave, `Shift`: a semitone) |
 | `N` | Write mode on or off |
-| `Space` | Play or stop |
+| `Space` | Play or pause: the cursor stops on the note reached, and the next `Space` carries on from that beat (`Esc` stops without moving the cursor) |
 | `Ctrl` + `Shift` + `F` | Record from the selected bar (play along with the click; `Space` or `Esc` stops) |
 | `Alt` + `I` | Microphone: sing or play notes in (step entry, a real-time take or the tuner, as chosen under Practice); again or `Esc` stops |
 | `Esc` | Stop, clear the passage, leave Write mode, or clear the selection |
@@ -178,6 +178,8 @@ docs: explain keyboard shortcuts
 
 - **pre-commit** checks types and runs the tests.
 - **commit-msg** uses [commitlint](https://commitlint.js.org) to reject badly formed messages.
+
+On GitHub, CI (`.github/workflows/ci.yml`) checks types, runs the tests and builds every pull request and every push to `main`.
 
 ## 🚧 Not done yet
 

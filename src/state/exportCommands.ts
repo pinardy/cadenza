@@ -69,50 +69,64 @@ export type AudioFormat = 'wav' | 'mp3' | 'webm';
 
 let busy = false;
 
-/** Render the score with the playback instruments and save it as WAV, MP3 or WebM (Opus). */
+/** Of each format's progress, the share taken by rendering (the rest is encoding or recording). */
+const RENDER_SHARE: Record<AudioFormat, number> = { wav: 1, mp3: 0.7, webm: 0.25 };
+
+/**
+ * Render the score with the playback instruments and save it as WAV, MP3 or WebM (Opus). One notice
+ * stays up for the whole export with the percentage done and Cancel; once dismissed (or replaced by
+ * another notice) it is not shown again until the file is saved.
+ */
 export async function exportAudioAs(opts: { format: AudioFormat; kbps: number }): Promise<void> {
   if (busy) return;
   busy = true;
   const { score } = store.get();
-  notify('Making the audio file…');
+  const abort = new AbortController();
+  let encoding: { cancel(): void } | null = null;
+  const actions = [
+    {
+      label: 'Cancel',
+      run: () => {
+        abort.abort();
+        encoding?.cancel();
+      },
+    },
+  ];
+  const label = `Making the ${{ wav: 'audio', mp3: 'MP3', webm: 'WebM' }[opts.format]} file…`;
+  let shown: EditorState['notice'] = { text: label, kind: 'info', actions };
+  store.set({ notice: shown });
+  const progress = (fraction: number, note = '') => {
+    if (store.get().notice !== shown) return;
+    shown = { text: `${label} ${Math.floor(Math.max(0, Math.min(1, fraction)) * 100)}%${note}`, kind: 'info', actions };
+    store.set({ notice: shown });
+  };
+  const share = RENDER_SHARE[opts.format];
   try {
     const { renderScoreAudio } = await import('../audio/exportAudio');
-    const { channels, sampleRate } = await renderScoreAudio(score);
+    const { channels, sampleRate } = await renderScoreAudio(score, { onProgress: (f) => progress(f * share), signal: abort.signal });
     if (opts.format === 'wav') {
       const { encodeWav } = await import('../audio/wav');
       download(exportName(score.title, [], 'wav'), encodeWav(channels, sampleRate), 'audio/wav');
     } else if (opts.format === 'mp3') {
-      download(exportName(score.title, [], 'mp3'), await encodeMp3WithProgress(channels, sampleRate, opts.kbps), 'audio/mpeg');
+      // MP3: encoded in a worker, its own Cancel ending the job.
+      const job = encodeMp3InWorker(channels, sampleRate, opts.kbps, (f) => progress(share + f * (1 - share)));
+      encoding = job;
+      download(exportName(score.title, [], 'mp3'), await job.result, 'audio/mpeg');
     } else {
+      // WebM is recorded as it plays, so it takes as long as the music.
       const seconds = Math.round((channels[0]?.length ?? 0) / sampleRate);
-      notify(`Recording the WebM file (this takes as long as the music, about ${seconds} seconds)…`);
-      const blob = await recordOpus(channels, sampleRate, opts.kbps);
+      const note = ` (recording takes as long as the music, about ${seconds} seconds)`;
+      progress(share, note);
+      const blob = await recordOpus(channels, sampleRate, opts.kbps, (f) => progress(share + f * (1 - share), note), abort.signal);
       download(exportName(score.title, [], 'webm'), new Uint8Array(await blob.arrayBuffer()), 'audio/webm');
     }
     notify('Audio file saved.');
   } catch (err) {
-    if (err instanceof Mp3Cancelled) notify(err.message);
+    if (err instanceof Mp3Cancelled || (err as { name?: string } | null)?.name === 'AbortError') notify('Audio export cancelled.');
     else failed(err, 'The audio file could not be made.');
   } finally {
     busy = false;
   }
-}
-
-/**
- * MP3: encoded in a worker, with the percentage done and a Cancel button in the notice. Once the
- * notice is dismissed (or replaced) it is not shown again until the file is saved.
- */
-async function encodeMp3WithProgress(channels: Float32Array[], sampleRate: number, kbps: number): Promise<Uint8Array> {
-  const actions = [{ label: 'Cancel', run: () => job.cancel() }];
-  let shown: EditorState['notice'] = { text: 'Making the MP3 file…', kind: 'info', actions };
-  store.set({ notice: shown });
-  const progress = (fraction: number) => {
-    if (store.get().notice !== shown) return;
-    shown = { text: `Making the MP3 file… ${Math.floor(fraction * 100)}%`, kind: 'info', actions };
-    store.set({ notice: shown });
-  };
-  const job = encodeMp3InWorker(channels, sampleRate, kbps, progress);
-  return job.result;
 }
 
 /** Whether MP3 can be made here (the encoder package is installed). */
