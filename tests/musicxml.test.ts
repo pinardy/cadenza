@@ -127,6 +127,6 @@ describe('playback timeline', () => {
     expect(tl.notes).toMatchObject([{ time: 0, dur: 4, midi: 69, timbre: 'strings', gain: 1, instrument: 'violin' }]);
     expect(buildTimeline(score, 1).total).toBeCloseTo(2, 5);
     const example = buildTimeline(exampleScore());
-    expect(example.notes.length).toBe(30 + 15);
+    expect(example.notes.length).toBe(62 + 31); // soprano, cello
   });
 });

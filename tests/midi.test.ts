@@ -191,7 +191,9 @@ describe('MIDI file import', () => {
     const score = exampleScore();
     const back = fromMidi(toMidi(score));
     expect(validate(back.score)).toEqual([]);
-    expect(back.score.bars).toEqual(score.bars);
+    // MIDI keeps time and key signatures, not barlines or rehearsal marks.
+    const signatures = (s: typeof score) => s.bars.map((b) => ({ time: b.time, key: b.key }));
+    expect(signatures(back.score)).toEqual(signatures(score));
     expect(shape(back.score)).toEqual(shape(score));
   });
 
