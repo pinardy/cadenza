@@ -54,13 +54,19 @@ export const LINE_GLYPHS = {
 } as const;
 
 export const DYNAMIC_GLYPHS: Record<Dynamic, string> = {
+  pppp: '\uE529',
+  ppp: '\uE52A',
   pp: '\uE52B',
   p: '\uE520',
   mp: '\uE52C',
   mf: '\uE52D',
   f: '\uE522',
   ff: '\uE52F',
+  fff: '\uE530',
+  ffff: '\uE531',
+  sf: '\uE536',
   sfz: '\uE539',
+  rfz: '\uE53D',
   fp: '\uE534',
 };
 

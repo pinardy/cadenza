@@ -88,8 +88,8 @@ export function parseKey(value: string, warn: (w: string) => void = () => undefi
 /** M: field: "6/8", "C", "C|", "none" (free time is written in 4/4). */
 export function parseMeter(value: string, warn: (w: string) => void = () => undefined): TimeSig {
   const v = value.trim();
-  if (v === 'C') return { beats: 4, beatType: 4 };
-  if (v === 'C|') return { beats: 2, beatType: 2 };
+  if (v === 'C') return { beats: 4, beatType: 4, symbol: 'common' };
+  if (v === 'C|') return { beats: 2, beatType: 2, symbol: 'cut' };
   const simple = /^(\d+)\s*\/\s*(\d+)$/.exec(v);
   if (simple) return { beats: Number(simple[1]), beatType: Number(simple[2]) };
   const sum = /^\(?([\d+]+)\)?\s*\/\s*(\d+)$/.exec(v);
@@ -181,6 +181,12 @@ const DECORATIONS: Record<string, Articulation | Dynamic | null> = {
   mf: 'mf',
   f: 'f',
   ff: 'ff',
+  pppp: 'pppp',
+  ppp: 'ppp',
+  fff: 'fff',
+  ffff: 'ffff',
+  sf: 'sf',
+  rfz: 'rfz',
   sfz: 'sfz',
   fp: 'fp',
   // Lines and ornaments: mordents, turns and breath marks.
@@ -222,7 +228,7 @@ const DECORATIONS: Record<string, Articulation | Dynamic | null> = {
   '>)': null,
 };
 const SHORT_DECORATIONS: Record<string, string> = { '.': 'staccato', '~': 'roll', H: 'fermata', T: 'trill', u: 'upbow', v: 'downbow', L: 'accent', M: 'mordent', P: 'pralltriller', S: 'segno', O: 'coda', R: 'roll', J: 'slide' };
-const DYNAMICS = new Set(['pp', 'p', 'mp', 'mf', 'f', 'ff', 'sfz', 'fp']);
+const DYNAMICS = new Set(['pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'ffff', 'sf', 'sfz', 'rfz', 'fp']);
 /** Tuplet "in the time of" defaults from the ABC standard, where they match the app's tuplets. */
 const TUPLET_NORMAL: Record<number, number> = { 2: 3, 3: 2, 4: 3, 5: 4, 6: 4, 7: 4, 9: 8 };
 

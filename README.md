@@ -6,7 +6,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 - 🎼 **Write music.** Notes, chords and rests, up to four voices per staff (stems and colours as in Sibelius), ties, slurs, tuplets (2 to 9) and grace notes.
 - 🪆 **Nested tuplets.** Put a tuplet inside a tuplet (a triplet inside a quintuplet): press another tuplet key on a note in a tuplet, or `Shift` + `P` for a triplet inside a triplet. They play, print and travel through MusicXML and MIDI.
-- 🎨 **Add markings.** Accidentals, key and time signatures, articulations, bowings, dynamics, hairpins and glissandos (straight or wavy).
+- 🎨 **Add markings.** Accidentals, key and time signatures (any from 1 to 32 beats, common and cut time), articulations, bowings, dynamics from pppp to ffff with sf, sfz, rfz and fp (press pp, ff or sfz again for the next one), hairpins and glissandos (straight or wavy).
 - ✂️ **Select, copy and transpose.** Select a passage across bars and staves, then copy, paste, repeat it or transpose it (or the whole score) to another key. On touch, press and hold a note to start, pinch to zoom.
 - 🧩 **Arrange and transform.** Explode chords over several staves, reduce several staves onto one (or a piano's two), and invert, retrograde, double or halve a passage, or move it by steps in the key (`↑` `↓`): **Arrange** in the File menu or the passage bar.
 - 🎤 **Lyrics and chords.** Type lyrics under the notes and chord symbols (Am7, Bb/D) above them.
@@ -17,7 +17,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 🎺 **Many instruments.** Add, rename, reorder and mute them. Piano gets a grand staff. View the full score or one part.
 - 🎷 **Transposing instruments.** Clarinets, saxophones, horn, B♭ trumpet, cor anglais and more show the notes their players read, in their own key. Switch to **Concert pitch** to see how everything sounds.
 - 🔂 **Repeats and jumps.** Repeat barlines, 1st and 2nd endings, segno, coda, D.C. and D.S., pickup bars and clef changes. Playback follows them.
-- 🧭 **Clefs and markers.** Clef changes anywhere in a bar (drawn small before the note), several jump markings per bar (Segno with To Coda), and bass clef for bass clarinet and baritone sax at concert pitch.
+- 🧭 **Clefs and markers.** Treble 8vb clef for tenor voices (the SATB tenor uses it), clef changes anywhere in a bar (drawn small before the note), several jump markings per bar (Segno with To Coda), and bass clef for bass clarinet and baritone sax at concert pitch.
 - 🥁 **Percussion.** Drum kit on a five-line percussion staff (hands up, feet down) and one-line snare, bass drum, cymbals, triangle, tambourine, woodblock and claps, plus timpani. A drum map turns each place and notehead (x, circled x, diamond, slash, triangle; on any staff too) into a sound; `Shift` + `1`–`0` or the **Drums** keys write the kit's sounds. Synthesised drums play back and export, MIDI uses channel 10, MusicXML keeps unpitched notes and noteheads.
 - ▶️ **Play it back.** Hear your score. Playback follows dynamics, hairpins, articulations and glissandos.
 - 🎻 **Sampled instruments.** Playback and audio export use recordings of real instruments. Each one downloads the first time a score plays it (or all at once from Practice) and then works offline; the built-in synth stands in until it arrives, or all the time if you choose it.
@@ -25,7 +25,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 🎧 **Practise and export audio.** Slow down or speed up, loop bars, add a metronome click and count-in, solo instruments. Save the score as a WAV file.
 - ⌨️ **Keyboard or touch.** Sibelius-style shortcuts, or a touch keypad, an on-screen piano and Write mode.
 - 🎛️ **Your own shortcuts.** Change any shortcut under **Help** → **Change shortcuts…**; Help and the keypad show your keys.
-- 🔁 **MusicXML.** Export `.musicxml`. Import `.musicxml`, `.xml` and `.mxl` from other notation apps.
+- 🔁 **MusicXML.** Export `.musicxml`. Import `.musicxml`, `.xml` and `.mxl` from other notation apps; what has to be approximated (64th notes, rarer dynamics, other octave clefs) is listed when the file opens.
 - 🎹 **MIDI.** Export and open `.mid` files, and play notes in from a MIDI keyboard (Chrome or Edge; turn it on in **Score setup**).
 - 🎹 **Chord playback.** Chord symbols play along as block chords, piano comping, guitar strumming, bass and chords, or jazz (walking bass under drop-2 voicings or guitar shells), with voicings that move as little as they can; N.C. is silent and slash bars play too. Own **Chords** strip in the mixer, a switch in Practice, and its own tracks in MIDI export: **Score setup** → **Chord playback**.
 - 🎸 **Guitar and rhythm section.** Tablature under a guitar or bass guitar staff, or in its place, with frets worked out from the notes (string numbers pick the string) in standard, drop D and other tunings; chord diagrams over chord symbols; beat and rhythm slashes for chord charts (they play silent). Tablature, tunings and slashes travel through MusicXML.
@@ -202,7 +202,8 @@ docs: explain keyboard shortcuts
 - Performance mode: auto-scroll follows the bars as written (not repeats and jumps)
 - PDF export of a selected passage only, and text in PDFs is set without kerning
 - Pencil marks in SVG, PNG and zip exports (they print, and go into exported PDFs), a lasso to move marks, and erasing part of a line (the eraser takes whole lines)
-- Templates: a tenor staff in treble-8vb clef (it uses the treble clef), a tuba (brass templates use a bass trombone), and brackets in MusicXML; filters can't hide items, and copying a filter makes a line of top notes, bottom notes or one voice only
+- Notes shorter than a 32nd (64ths are rounded to 32nds, and a 64th then landing on the note before is left out), treble 8va and bass 8vb clefs (drawn without their 8), and guitar staves in treble 8vb (a guitar keeps its octave-up treble clef)
+- Templates: a tuba (brass templates use a bass trombone), and brackets in MusicXML; filters can't hide items, and copying a filter makes a line of top notes, bottom notes or one voice only
 - Chord playback: no drum groove, one style for the whole score, and the ballad feel (below 80 bpm) reads the opening tempo only
 - Short names on later systems only when empty staves are hidden; Jazz style for text measured inside VexFlow (fingering, the opening metronome mark) uses the classic font's widths
 

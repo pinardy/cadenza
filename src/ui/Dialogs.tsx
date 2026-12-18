@@ -1,3 +1,4 @@
+import type { TimeSig } from '../model/types';
 import { useState, type FormEvent } from 'react';
 import { BASE_TICKS } from '../model/durations';
 import { INSTRUMENTS, instrumentsByFamily } from '../model/instruments';
@@ -13,14 +14,14 @@ import { touch } from './guide';
 import { GROUPS, formatBinding, helpRows, type Group } from './keymap';
 import { isMac, labelOptions, useBindings, useHasKeyboard } from './keymapStore';
 import { Modal } from './Modal';
-import { KEY_CHOICES, TIME_CHOICES } from './SetupPanel';
+import { KEY_CHOICES, TimeField } from './SetupPanel';
 
 export function NewScoreDialog({ onClose }: { onClose: () => void }) {
   const [title, setTitle] = useState('');
   const [composer, setComposer] = useState('');
   const [chosen, setChosen] = useState<string[]>(['violin']);
   const [key, setKey] = useState(0);
-  const [time, setTime] = useState('4/4');
+  const [time, setTime] = useState<TimeSig>({ beats: 4, beatType: 4 });
   const [bars, setBars] = useState(16);
   const [tempo, setTempo] = useState(96);
   const library = useEditor((s) => s.library);
@@ -33,9 +34,7 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
     setTemplate(t);
     if (!t.instruments.length) return;
     setKey(t.key ?? 0);
-    const tm = t.time ?? { beats: 4, beatType: 4 };
-    const label = `${tm.beats}/${tm.beatType}`;
-    setTime(TIME_CHOICES.some((c) => `${c.beats}/${c.beatType}` === label) ? label : '4/4');
+    setTime(t.time ?? { beats: 4, beatType: 4 });
     setTempo(t.tempo ?? 96);
     setBars(t.bars ?? 16);
     setPickup(0);
@@ -49,13 +48,13 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
   function submit(e: FormEvent) {
     e.preventDefault();
     if (custom && !chosen.length) return;
-    const [beats, beatType] = time.split('/').map(Number);
+    const { beats, beatType } = time;
     if (!custom) {
       createFromTemplate(template, {
         title,
         composer,
         key,
-        time: { beats, beatType },
+        time,
         bars: Math.max(1, Math.min(400, bars || 16)),
         tempo: Math.max(20, Math.min(300, tempo || 96)),
         pickup: pickup > 0 && pickup < beats ? (pickup * BASE_TICKS.w) / beatType : 0,
@@ -68,7 +67,7 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
       composer: composer.trim(),
       instruments: INSTRUMENTS.filter((i) => chosen.includes(i.id)).map((i) => i.id),
       key,
-      time: { beats, beatType },
+      time,
       bars: Math.max(1, Math.min(400, bars || 16)),
       tempo: Math.max(20, Math.min(300, tempo || 96)),
       pickup: pickup > 0 && pickup < beats ? (pickup * BASE_TICKS.w) / beatType : 0,
@@ -125,26 +124,18 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
               ))}
             </select>
           </label>
-          <label className="labelled">
-            <span>Time signature</span>
-            <select
-              className="field"
-              value={time}
-              onChange={(e) => {
-                setTime(e.target.value);
-                setPickup((p) => Math.min(p, Number(e.target.value.split('/')[0]) - 1));
-              }}
-            >
-              {TIME_CHOICES.map((t) => (
-                <option key={`${t.beats}/${t.beatType}`}>{`${t.beats}/${t.beatType}`}</option>
-              ))}
-            </select>
-          </label>
+          <TimeField
+            value={time}
+            onChange={(t) => {
+              setTime(t);
+              setPickup((p) => Math.min(p, t.beats - 1));
+            }}
+          />
           <label className="labelled">
             <span>Pickup bar</span>
             <select className="field" value={pickup} onChange={(e) => setPickup(Number(e.target.value))}>
               <option value={0}>None</option>
-              {Array.from({ length: Number(time.split('/')[0]) - 1 }, (_, i) => i + 1).map((n) => (
+              {Array.from({ length: time.beats - 1 }, (_, i) => i + 1).map((n) => (
                 <option key={n} value={n}>
                   {n} {n === 1 ? 'beat' : 'beats'}
                 </option>

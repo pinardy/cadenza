@@ -32,6 +32,25 @@ export function durTicks(base: DurationBase, dots: Dots = 0): number {
   return dots === 2 ? t * 1.75 : dots === 1 ? t * 1.5 : t;
 }
 
+/** Same time signature, symbol included. */
+export function sameTime(a: TimeSig, b: TimeSig): boolean {
+  return a.beats === b.beats && a.beatType === b.beatType && a.symbol === b.symbol;
+}
+
+/** A time signature as one word: '3/4', or 'C' and '¢' for common and cut time. */
+export function timeId(t: TimeSig): string {
+  return t.symbol === 'common' ? 'C' : t.symbol === 'cut' ? '¢' : `${t.beats}/${t.beatType}`;
+}
+
+/** Back from timeId; null for anything else. Beats 1 to 32 over 1, 2, 4, 8, 16 or 32. */
+export function parseTimeId(id: string): TimeSig | null {
+  if (id === 'C') return { beats: 4, beatType: 4, symbol: 'common' };
+  if (id === '¢') return { beats: 2, beatType: 2, symbol: 'cut' };
+  const [beats, beatType] = id.split('/').map(Number);
+  if (!Number.isInteger(beats) || beats < 1 || beats > 32 || ![1, 2, 4, 8, 16, 32].includes(beatType)) return null;
+  return { beats, beatType };
+}
+
 export function barTicks(time: TimeSig): number {
   return (time.beats * BASE_TICKS.w) / time.beatType;
 }
