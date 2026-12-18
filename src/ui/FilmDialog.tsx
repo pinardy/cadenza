@@ -6,10 +6,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { beatsOf } from '../audio/practice';
 import { barTicks } from '../model/durations';
 import { barNumber, capacityAt, pickupTicks, timeAt } from '../model/score';
-import { FRAME_RATES, ScoreClock, formatTimecode, fpsOf, hitPosition, parseTimecode, sortedHits, type TempoSuggestion } from '../model/timecode';
+import { FRAME_RATES, ScoreClock, findTempo, formatTimecode, fpsOf, hitPosition, parseTimecode, sortedHits, type TempoSuggestion } from '../model/timecode';
 import type { HitPoint, Score } from '../model/types';
 import { useEditor } from '../state/store';
-import { addHit, applyTempo, attachVideo, currentVideoTime, removeHit, removeVideo, setFilm, showVideo, suggestTempo, updateHit, useVideo } from '../state/video';
+import { addHit, applyTempo, attachVideo, currentVideoTime, removeHit, removeVideo, setFilm, showVideo, updateHit, useVideo } from '../state/video';
 import { Icon } from './icons';
 import { Modal } from './Modal';
 import { barInMovement, hasMovements, movementAt, movementLabel } from '../model/movements';
@@ -78,7 +78,7 @@ function FindTempo({ score, clock, hit }: { score: Score; clock: ScoreClock; hit
   const pickup = mv.first === 0 && !!pickupTicks(score);
   const [shownBar, setShownBar] = useState(() => barNumber(score, near));
   const idx = pickup ? Math.min(mv.last, shownBar) : barInMovement(mv, shownBar);
-  const suggestion: TempoSuggestion | null = useMemo(() => (idx >= 1 ? suggestTempo(idx, hit.time) : null), [idx, hit.time, score]);
+  const suggestion: TempoSuggestion | null = useMemo(() => (idx >= 1 ? findTempo(score, idx, hit.time) : null), [idx, hit.time, score]);
   const fps = fpsOf(score.film);
   return (
     <div className="film-find">

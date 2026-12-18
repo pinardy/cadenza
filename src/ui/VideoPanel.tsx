@@ -46,6 +46,10 @@ export function VideoPanel({ onSettings }: { onSettings: () => void }) {
     el.currentTime = Math.max(0, Number.isFinite(el.duration) ? Math.min(el.duration, at) : at);
   };
 
+  // The timing as it is now, for the effect below, which runs only when playback starts or stops.
+  const timing = useRef({ clock, offset });
+  timing.current = { clock, offset };
+
   // Playback starts: show the frame where it starts and wait for the count-in.
   useEffect(() => {
     const el = ref.current;
@@ -54,6 +58,7 @@ export function VideoPanel({ onSettings }: { onSettings: () => void }) {
       const head = store.get().playhead;
       startHead.current = head;
       el.pause();
+      const { clock, offset } = timing.current;
       if (head) seek(el, offset + clock.secondsAt(head.measureIdx, head.tick));
     } else {
       el.pause();
@@ -74,15 +79,15 @@ export function VideoPanel({ onSettings }: { onSettings: () => void }) {
     el.playbackRate = speed > 0 ? speed : 1;
     if (Math.abs(el.currentTime - want) > DRIFT && performance.now() - lastSeek.current > 400) seek(el, want);
     if (el.paused) void el.play().catch(() => undefined);
-  }, [playhead]);
+  }, [playhead, playing, clock, offset, speed]);
 
-  // Not playing: the frame at the start of the selected bar.
+  // Not playing (and when playback stops): the frame at the start of the selected bar.
   const bar = locate(score, selection)?.measureIdx ?? null;
   useEffect(() => {
     const el = ref.current;
     if (!el || playing || bar === null) return;
     seek(el, offset + clock.secondsAt(bar));
-  }, [bar, offset, clock, video.url, video.shown]);
+  }, [bar, playing, offset, clock, video.url, video.shown]);
 
   if (!video.url || !video.shown) return null;
 

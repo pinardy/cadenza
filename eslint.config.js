@@ -12,7 +12,8 @@ registerHooks({
 const { default: tseslint } = await import('typescript-eslint');
 
 export default defineConfig(
-  { ignores: ['dist', 'dev-dist', 'test-results', 'playwright-report'] },
+  // .claude: agent worktrees (each a full checkout), which would otherwise be linted with this one.
+  { ignores: ['dist', 'dev-dist', 'test-results', 'playwright-report', '.claude'] },
   js.configs.recommended,
   // Not type-aware: that doubled the time and mostly flagged needless type assertions and awaitless asyncs.
   tseslint.configs.recommended,

@@ -115,10 +115,8 @@ export function VersionPreview({ version }: { version: ScoreVersion }) {
 
 function CompareList({ version }: { version: ScoreVersion }) {
   const score = useEditor((s) => s.score);
-  const diff = useMemo(() => {
-    void score;
-    return currentDiff();
-  }, [score, version]);
+  // currentDiff caches the diff of the version and the score, and the component renders again when either changes.
+  const diff = currentDiff();
   if (!diff) return null;
   const groups = groupByStaff(diff);
   const staffName = (id: string | null) => (id === null ? 'All staves' : (score.parts.find((p) => p.id === id)?.name ?? 'Staff'));

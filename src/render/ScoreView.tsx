@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { CLEF_BOTTOM_LINE } from '../model/pitch';
 import { openExample, select, setMeta, tapScore, visiblePartIds, type ScoreTap } from '../state/commands';
@@ -91,28 +91,34 @@ export function ScoreView() {
   // Drawing later runs outside React (idle callbacks, scroll, taps): an error there is thrown again while rendering,
   // so an error boundary around the view still catches it.
   const [, setFailed] = useState(0);
-  const fail = (err: unknown) =>
-    setFailed(() => {
-      throw err;
-    });
+  const fail = useCallback(
+    (err: unknown) =>
+      setFailed(() => {
+        throw err;
+      }),
+    [],
+  );
   /** Show what is drawn so far. */
-  function show(next: Layout) {
+  const show = useCallback((next: Layout) => {
     drawnRef.current = next;
     layoutRef.current = next;
     setLayout(next);
-  }
+  }, []);
   /** Draw on (now) down to `target`; nothing to do once it is drawn. */
-  function drawTo(target: DrawTarget) {
-    const job = jobRef.current;
-    if (!job || job.done) return;
-    try {
-      const next = job.drawTo(target);
-      if (next !== layoutRef.current) show(next);
-    } catch (err) {
-      job.cancel();
-      fail(err);
-    }
-  }
+  const drawTo = useCallback(
+    (target: DrawTarget) => {
+      const job = jobRef.current;
+      if (!job || job.done) return;
+      try {
+        const next = job.drawTo(target);
+        if (next !== layoutRef.current) show(next);
+      } catch (err) {
+        job.cancel();
+        fail(err);
+      }
+    },
+    [show, fail],
+  );
   /** The bar the selection or the playhead is in, which is drawn before anything else is shown. */
   const selectedBar = useMemo(() => locate(score, selection)?.measureIdx ?? -1, [score, selection]);
   const wantedBar = Math.max(selectedBar, playhead?.measureIdx ?? -1);
@@ -170,8 +176,15 @@ export function ScoreView() {
     };
   }, []);
 
+  // Read when engraving, but not a reason to engrave again: a new zoom or width is (engraveKey, or the page view
+  // effect below), and the selected bar is drawn to by the effect after that.
+  const engraveWith = useRef({ width, scale, wantedBar });
+  engraveWith.current = { width, scale, wantedBar };
+  const sized = width >= 50;
+
   useLayoutEffect(() => {
-    if (!hostRef.current || width < 50) return;
+    if (!hostRef.current || !sized) return;
+    const { width, scale, wantedBar } = engraveWith.current;
     // Performance: only the systems an edit changed are drawn again.
     const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true };
     // Performance: draw what shows (and a screen more) and the selected bar now, the rest while the browser is idle.
@@ -188,8 +201,7 @@ export function ScoreView() {
       stop();
       job.cancel();
     };
-    // Scale is read when engraving; a change to it alone is handled below (page view) or by engraveKey.
-  }, [score, visible, pageOpts, multiRests, partName, engraveKey, width < 50, concertPitch, viewed, noteNames, fontsLoaded]);
+  }, [score, visible, pageOpts, multiRests, partName, engraveKey, sized, concertPitch, viewed, noteNames, fontsLoaded, show, fail]);
 
   // Page view: a new zoom or window width only resizes the pages.
   useLayoutEffect(() => {
@@ -220,7 +232,7 @@ export function ScoreView() {
   // Performance: the selection or playhead moved into bars not drawn yet: draw down to them now.
   useLayoutEffect(() => {
     if (wantedBar >= 0) drawTo({ bar: wantedBar });
-  }, [wantedBar]);
+  }, [wantedBar, drawTo]);
 
   // Performance: scrolled past what is drawn: draw down to the bottom of the screen now.
   useEffect(() => {
@@ -241,7 +253,7 @@ export function ScoreView() {
       desk.removeEventListener('scroll', onScroll);
       cancelAnimationFrame(frame);
     };
-  }, []);
+  }, [drawTo]);
 
   /** A tap below what is drawn so far draws down to it first. */
   function drawDownTo(clientY: number) {
