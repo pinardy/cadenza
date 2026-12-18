@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p e2e",
     "prepare": "husky",
     "e2e": "playwright test",
-    "lint": "eslint ."
+    "lint": "eslint . --max-warnings 0"
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",

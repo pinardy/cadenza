@@ -8,7 +8,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { clone, uid } from '../model/score';
-import { addHitPoint, findTempo, removeHitPoint, scaleTempi, updateHitPoint, type TempoSuggestion } from '../model/timecode';
+import { addHitPoint, removeHitPoint, scaleTempi, updateHitPoint, type TempoSuggestion } from '../model/timecode';
 import type { FilmSettings, HitPoint, Score } from '../model/types';
 import { store } from './store';
 
@@ -116,11 +116,6 @@ export function updateHit(id: string, patch: Partial<Omit<HitPoint, 'id'>>, coal
 export function removeHit(id: string): void {
   const score = store.get().score;
   commit({ ...score, film: removeHitPoint(filmOf(score), id) });
-}
-
-/** The tempo that puts `bar` on a hit point (see findTempo). */
-export function suggestTempo(bar: number, hitTime: number): TempoSuggestion | null {
-  return findTempo(store.get().score, bar, hitTime);
 }
 
 /** Use a suggested tempo: the opening tempo and the metronome marks before the bar are scaled. */

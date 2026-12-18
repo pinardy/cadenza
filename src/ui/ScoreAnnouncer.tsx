@@ -42,7 +42,8 @@ export function ScoreAnnouncer() {
       playing || pencil || textKind
         ? guideText({ score, selection: null, value, pencil, playing, showPiano: false, tab: 'notes', touch, text: textKind })
         : null,
-    // Only the mode itself, not every edit, should repeat it.
+    // Only the mode itself, not every edit or new note value, should repeat it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- score and value only fill in the mode's words
     [playing, pencil, textKind],
   );
 

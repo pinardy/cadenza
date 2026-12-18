@@ -138,19 +138,23 @@ function Performing() {
   // --- Engrave: page view for turning pages, continuous for scrolling ------------------------------
   const scrollZoom = Math.max(0.9, Math.min(1.6, size.w / 760));
   const scrollWidth = Math.min(size.w, 1400);
+  // Page view does not depend on the screen size (pages are scaled to fit below), so it is not drawn again for it.
+  const drawWidth = scrolling ? scrollWidth : 0;
+  const drawZoom = scrolling ? scrollZoom : 0;
+  const sized = size.w >= 50;
   useLayoutEffect(() => {
     const host = hostRef.current;
-    if (!host || size.w < 50) return;
+    if (!host || !sized) return;
     const common = { visible, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames } as const;
     const drawn = scrolling
-      ? engrave(host, score, { ...common, width: scrollWidth - 2 * PAD, zoom: scrollZoom })
+      ? engrave(host, score, { ...common, width: drawWidth - 2 * PAD, zoom: drawZoom })
       : engrave(host, score, { ...common, width: 0, zoom: 1, page: { size: page.pageSize, staff: viewed.staff } });
     setLayout(drawn);
     const drawnPages = scrolling ? [] : Array.from(host.querySelectorAll<SVGSVGElement>(':scope > svg.page'));
     // Pencil marks go onto the pages before they are copied onto the screen.
     if (!marksHidden && drawnPages.length) drawPencilOnPages(drawnPages, drawn, score, markView, partsInScore);
     setPages(drawnPages);
-  }, [score, visible, multiRests, partName, concertPitch, viewed, noteNames, page.pageSize, scrolling, scrolling ? scrollWidth : 0, scrolling ? scrollZoom : 0, size.w < 50, marksHidden, partsInScore, markView]);
+  }, [score, visible, multiRests, partName, concertPitch, viewed, noteNames, page.pageSize, scrolling, drawWidth, drawZoom, sized, marksHidden, partsInScore, markView]);
 
   // --- Pages on screen ----------------------------------------------------------------------------
   const total = pages.length;

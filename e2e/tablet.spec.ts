@@ -3,6 +3,9 @@ import { devices, expect, test } from '@playwright/test';
 // An iPad held sideways: the keypad is docked in the side panel, under the touch top bar.
 const { defaultBrowserType: _browser, ...ipad } = devices['iPad Pro 11 landscape'];
 test.use(ipad);
+// Chromium only: the finger drag uses DevTools touch events, and Firefox can't emulate a mobile device.
+// eslint-disable-next-line no-empty-pattern -- Playwright needs the fixtures argument to reach testInfo
+test.beforeEach(({}, info) => test.skip(info.project.name !== 'chromium', 'Runs once, in desktop Chromium'));
 
 test('docks the keypad in a touch-sized side panel on a landscape iPad', async ({ page }) => {
   await page.goto('./');

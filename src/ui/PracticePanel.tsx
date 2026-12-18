@@ -3,7 +3,7 @@ import { MAX_SPEED, MIN_SPEED } from '../audio/practice';
 import { barNumber, isGroupEnd, locate } from '../model/score';
 import { hasMovements, movementAt, movementLabel, movementList } from '../model/movements';
 import { setLoopBars, setPractice, togglePlayback, toggleSolo } from '../state/commands';
-import { useEditor } from '../state/store';
+import { store, useEditor } from '../state/store';
 import { Icon } from './icons';
 import { Modal } from './Modal';
 import { realParts } from '../model/staves';
@@ -23,10 +23,11 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
   const bars = score.bars.length;
   const bar = locate(score, selection)?.measureIdx ?? 0;
 
-  // With the loop off, offer the selected bar as the loop.
+  // With the loop off, offer the selected bar as the loop: only when the panel opens, so read the store then.
   useEffect(() => {
-    if (!practice.loop) setPractice({ loopFrom: bar, loopTo: bar });
-    // Only when the panel opens.
+    const s = store.get();
+    const at = locate(s.score, s.selection)?.measureIdx ?? 0;
+    if (!s.practice.loop) setPractice({ loopFrom: at, loopTo: at });
   }, []);
 
   const from = Math.min(practice.loopFrom, bars - 1);

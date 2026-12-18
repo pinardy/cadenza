@@ -7213,3 +7213,22 @@ body.is-performing .app > :not(.perf) {
   width: 44px;
   height: 44px;
 }
+
+/* --- quality --- */
+/* The start-page hint sits on the white paper (continuous view, e.g. phones), which stays white in dark
+   mode, so it keeps dark text there; in page view it sits on the desk and follows the theme. */
+.paper-hint {
+  color: #535e72;
+}
+
+.paper-hint .link {
+  color: #1a4bc8;
+}
+
+.paper.is-pages > .paper-hint {
+  color: var(--muted);
+}
+
+.paper.is-pages > .paper-hint .link {
+  color: var(--link);
+}
