@@ -129,6 +129,23 @@ test('changes the time signature of the selected bar in Properties (desktop), an
   await expect(props.getByLabel('Time signature')).toHaveValue('4/4');
 });
 
+test('sets the time signature from the menu bar in a small dialog (desktop), and undoes it', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const heads = page.locator('.engraving .vf-notehead');
+  const before = await heads.count();
+  await menu(page, 'Time signature…', 'Notations');
+  const dialog = page.getByRole('dialog', { name: 'Time signature' });
+  await expect(dialog).toContainText('From bar 1');
+  await expect(dialog.getByLabel('Time signature')).toBeFocused();
+  await dialog.getByLabel('Time signature').selectOption('3/4');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => heads.count()).toBeLessThan(before);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => heads.count()).toBe(before);
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
