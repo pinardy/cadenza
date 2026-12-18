@@ -19,7 +19,7 @@ import { partsZipFiles, toMxl, zipFiles, zipInstruments, type PartsZipOptions } 
 import { pdfPlan, type PdfView, type PdfWhat } from '../io/exportPdfPlan';
 import { toMidi } from '../io/midi';
 import { toMusicXml } from '../io/musicxmlExport';
-import { instrumentPartIds, layoutForView, saveFile, visiblePartIds } from './commands';
+import { instrumentPartIds, layoutForView, visiblePartIds } from './commands';
 import { store, type EditorState } from './store';
 import { getPencil } from './pencilMarks';
 // Pencil marks: already loaded for the screen (this module itself loads only when exporting).
@@ -61,7 +61,8 @@ export function exportMidiAs(opts: { scope: ExportScope }): void {
   download(exportName(s.score.title, [label], 'mid'), toMidi(score), 'audio/midi');
 }
 
-export { saveFile as exportNative };
+// "Save a copy": a file chosen now; the score keeps its own file (src/state/saveFile.ts).
+export { saveCopy as exportNative } from './saveFile';
 
 // --- Audio ---------------------------------------------------------------------------------------
 

@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { soundsPlugin } from './scripts/sounds.mjs';
+import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
 
 export default defineConfig({
   // Relative base so the build works from any sub-path (GitHub Pages, intranet folders, ...).
@@ -36,8 +37,22 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'pwa-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // "Open with Cadenza" for score files once installed (src/state/launch.ts reads window.launchQueue).
+        // Systems match the last extension only, so Cadenza files (.cadenza.json) are listed as .json.
+        file_handlers: [{ action: './', accept: SCORE_FILE_TYPES }],
+        // "Share" to Cadenza (Android): public/share-target.js takes the POST, then the app opens the files.
+        share_target: {
+          action: './share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            files: [{ name: 'files', accept: [...Object.keys(SCORE_FILE_TYPES), ...SCORE_MIME_ALIASES, ...Object.values(SCORE_FILE_TYPES).flat()] }],
+          },
+        },
       },
       workbox: {
+        // The share target's POST handler (see share_target above); the routes below are GET only.
+        importScripts: ['share-target.js'],
         globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Sampled sounds are too big to precache: each pack is cached the first time it is played

@@ -2,7 +2,9 @@
 import { chordPlayOn, chordPlaySettings, withChordPlay, type ChordPlay } from '../model/chordplay';
 import { player } from '../audio/player';
 import { clampSpeed, loopRange, type PracticeSettings } from '../audio/practice';
-import { download, fileStem, pickFile, readScoreFile } from '../io/files';
+import { download, fileStem, readScoreFile } from '../io/files';
+import type { ScoreFileHandle } from '../io/fileAccess';
+import { forgetUnlistedFile, linkOpenedFile, pickScoreFile, saveScoreFile } from './saveFile';
 import { toMusicXml } from '../io/musicxmlExport';
 import { toMidi } from '../io/midi';
 import { barTicks, durTicks, type NoteValue } from '../model/durations';
@@ -797,6 +799,7 @@ export function toggleSolo(partId: string): void {
 /** Add a score to the library and open it. With the library off, replace the open score (it stays one undo away). */
 function openScore(score: Score, message?: string): void {
   if (openInLibrary(score, message)) return;
+  forgetUnlistedFile();
   const s = store.get();
   if (s.playing) stopPlayback();
   store.set({
@@ -826,25 +829,34 @@ export function openExample(): void {
 }
 
 export async function openFile(): Promise<void> {
-  const file = await pickFile('.musicxml,.xml,.mxl,.mid,.midi,.json,.abc,.pdf,application/pdf,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/json,text/vnd.abc');
-  if (!file) return;
-  await openScoreFile(file);
+  const picked = await pickScoreFile('.musicxml,.xml,.mxl,.mid,.midi,.json,.abc,.pdf,application/pdf,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,application/json,text/vnd.abc');
+  if (!picked) return;
+  await openScoreFile(picked.file, picked.handle);
 }
 
-/** Open a score file (picked, or dropped on the window) as a new score in the library. */
-export async function openScoreFile(file: File): Promise<void> {
+/**
+ * Open a score file (picked, dropped on the window, or opened from the system) as a new score in the
+ * library. With its handle, a Cadenza file is then saved back to with Ctrl+S (src/state/saveFile.ts).
+ */
+export async function openScoreFile(file: File, handle?: ScoreFileHandle): Promise<void> {
   try {
     if (/\.pdf$/i.test(file.name)) notify(`Reading ${file.name}…`);
     const { score, warnings } = await readScoreFile(file);
     openScore(score, warnings.length ? `Opened with changes: ${warnings.join(' ')}` : `Opened ${file.name}.`);
+    linkOpenedFile(file, handle);
   } catch (err) {
     notify(err instanceof Error ? err.message : 'This file could not be opened.', 'error');
   }
 }
 
-export function saveFile(): void {
-  const { score } = store.get();
-  download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
+/** Save the score as a Cadenza file: back to its own file where the browser allows that, else a download. */
+export function saveFile(): Promise<void> {
+  return saveScoreFile(false);
+}
+
+/** Save the score to a file chosen now (where the browser can write files; elsewhere the same as saveFile). */
+export function saveFileAs(): Promise<void> {
+  return saveScoreFile(true);
 }
 
 /** Render the whole score to a WAV file with the playback instruments (with progress and Cancel; see exportCommands.ts). */

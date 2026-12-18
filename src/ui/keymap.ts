@@ -87,6 +87,7 @@ type LayerFns = Pick<
   | 'undo'
   | 'redo'
   | 'saveFile'
+  | 'saveFileAs'
   | 'openFile'
   // Direct PDF export
   | 'exportPdfView'
@@ -397,7 +398,16 @@ export const COMMANDS: KeyCommand[] = [
     group: 'File',
     keys: [{ key: 's', ctrl: true }],
     run: (c) => {
-      if (!c.embedded) c.saveFile();
+      if (!c.embedded) void c.saveFile();
+    },
+  },
+  {
+    id: 'saveAs',
+    label: 'Save the score to a file chosen now (Save as)',
+    group: 'File',
+    keys: [{ key: 's', ctrl: true, shift: true }],
+    run: (c) => {
+      if (!c.embedded) void c.saveFileAs();
     },
   },
   { id: 'open', label: 'Open file', group: 'File', keys: [{ key: 'o', ctrl: true }], run: (c) => void c.openFile() },

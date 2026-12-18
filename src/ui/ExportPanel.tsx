@@ -132,7 +132,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
       case 'parts':
         return void exportPartsZip(parts);
       case 'native':
-        return exportNative();
+        return void exportNative();
     }
   }
 
