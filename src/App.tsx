@@ -117,6 +117,12 @@ function Notice() {
   );
 }
 
+/** The page's heading, for screen readers: the score's title on the page is a field, not a heading. */
+function ScoreHeading() {
+  const title = useEditor((s) => s.score.title);
+  return <h1 className="visually-hidden">Cadenza — {title || 'Untitled score'}</h1>;
+}
+
 const DOCK_KEY = 'cadenza:dock-collapsed';
 
 function loadCollapsed(): boolean {
@@ -168,6 +174,7 @@ export function App() {
       />
       <Timeline />
       <main className="stage">
+        <ScoreHeading />
         <ScoreBoundary>
           <ScoreView />
         </ScoreBoundary>
