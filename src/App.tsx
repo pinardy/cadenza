@@ -12,6 +12,7 @@ import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
+import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
 import { CheckPanel } from './ui/CheckPanel';
 import { RecordingBar } from './ui/RecordPanel';
 // Filters
@@ -156,7 +157,9 @@ export function App() {
       />
       <Timeline />
       <main className="stage">
-        <ScoreView />
+        <ScoreBoundary>
+          <ScoreView />
+        </ScoreBoundary>
         <ScoreAnnouncer />
         <Notice />
         {/* Theory tools: the part-writing check, beside the score */}
@@ -177,7 +180,7 @@ export function App() {
         {typingText && <TextEntryBar />}
         {typingFree && <FreeTextBar />}
       </footer>
-      <Suspense fallback={null}>
+      <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'new' && <NewScoreDialog onClose={close} />}
         {overlay === 'setup' && <SetupPanel onClose={close} onMixer={mixer} />}
         {overlay === 'help' && <HelpDialog onClose={close} onKeys={keys} />}
@@ -185,16 +188,16 @@ export function App() {
         {overlay === 'practice' && <PracticePanel onClose={close} onMixer={mixer} />}
         {overlay === 'mixer' && <MixerPanel onClose={close} />}
         {overlay === 'transpose' && <TransposeDialog onClose={close} />}
-      </Suspense>
+      </OverlayBoundary>
       <ArrangeHost />
       <FilterHost />
-      <Suspense fallback={null}>
+      <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'keys' && <KeysDialog onClose={close} />}
         {overlay === 'film' && <FilmDialog onClose={close} />}
         <VideoShell onSettings={film} />
         <ReviewShell />
         <MicSheetShell />
-      </Suspense>
+      </OverlayBoundary>
       <DropOverlay />
       <Suspense fallback={null}>
         <PerformanceShell />
