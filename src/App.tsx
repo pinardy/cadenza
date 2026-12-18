@@ -105,8 +105,28 @@ function Notice() {
   );
 }
 
+const DOCK_KEY = 'cadenza:dock-collapsed';
+
+function loadCollapsed(): boolean {
+  try {
+    return localStorage.getItem(DOCK_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function App() {
   const [overlay, setOverlay] = useState<Overlay>('none');
+  // Short screens (landscape phones): the keypad and piano fold down to a slim bar (styles.css).
+  const [collapsed, setCollapsed] = useState(loadCollapsed);
+  const collapse = useCallback((on: boolean) => {
+    setCollapsed(on);
+    try {
+      localStorage.setItem(DOCK_KEY, on ? '1' : '0');
+    } catch {
+      // Private mode: the choice lasts for this visit.
+    }
+  }, []);
   const showPiano = useEditor((s) => s.showPiano);
   // On touch screens, typing lyrics or chords swaps the keypad for a text bar above the on-screen keyboard.
   const typingText = useEditor((s) => !!s.textEntry) && touch;
@@ -149,9 +169,9 @@ export function App() {
         </Suspense>
       </main>
       <PrintComments />
-      <footer className="dock">
+      <footer className={collapsed ? 'dock is-collapsed' : 'dock'}>
         <div className="dock-keys" hidden={typingText || typingFree}>
-          <Keypad onHelp={help} onTranspose={transpose} />
+          <Keypad onHelp={help} onTranspose={transpose} collapsed={collapsed} onCollapse={collapse} />
           {showPiano && <Piano />}
         </div>
         {typingText && <TextEntryBar />}
