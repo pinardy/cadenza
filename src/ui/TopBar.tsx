@@ -277,7 +277,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
         <button
           type="button"
           className={`tool tool-play${playing ? ' is-on' : ''}`}
-          aria-label={playing ? 'Stop' : 'Play from the selected bar'}
+          aria-label={playing ? 'Pause' : 'Play from the selected bar'}
           title={playing ? 'Pause (Space): the cursor stops where the music is, and Play carries on from there' : 'Play from the selected bar (Space)'}
           onClick={togglePlayback}
         >
