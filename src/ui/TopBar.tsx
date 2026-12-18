@@ -29,6 +29,7 @@ import { canSaveInPlace } from '../io/fileAccess';
 import { isGroupEnd } from '../model/score';
 import { displayShift } from '../model/written';
 import { NOTE_GLYPHS } from '../render/glyphs';
+import { useFileStatus } from '../state/fileStatus';
 import { useEditor } from '../state/store';
 import { ArrangeItems } from './ArrangeDialog';
 import { Icon } from './icons';
@@ -249,6 +250,8 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
 
 export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTranspose, onKeys, onMixer, onFilm }: TopBarProps) {
   const title = useEditor((s) => s.score.title);
+  // The score's own file, and whether it has unsaved changes.
+  const file = useFileStatus();
   const tempo = useEditor((s) => s.score.tempo);
   // Staves: ossias are not instruments.
   const parts = realParts(useEditor((s) => s.score.parts));
@@ -278,8 +281,12 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
         <span className="wide-only">Scores</span>
       </button>
       <div className="topbar-title">
-        <button type="button" className="topbar-title-btn" title={`${title || 'Untitled score'}: show your scores`} onClick={onLibrary}>
-          {title || 'Untitled score'}
+        <button type="button" className="topbar-title-btn" title={`${title || 'Untitled score'}${file ? ` (${file.name}${file.edited ? ', unsaved changes' : ''})` : ''}: show your scores`} onClick={onLibrary}>
+          <span className="topbar-title-text">{title || 'Untitled score'}</span>
+          {/* Saved to (or opened from) a file, and changed since: Ctrl+S writes the changes to it. */}
+          {file?.edited && (
+            <span className="topbar-title-edited" role="img" aria-label={`Unsaved changes to ${file.name}`} />
+          )}
         </button>
         <MovementSwitcher />
       </div>

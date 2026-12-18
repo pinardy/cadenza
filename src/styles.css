@@ -2255,6 +2255,28 @@ input[type='range'] {
   background: var(--ink-high);
 }
 
+/* The title with an "edited" dot after it: the title shortens, the dot stays. */
+.topbar-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  vertical-align: middle;
+}
+
+.topbar-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-title-edited {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
 @media (min-width: 640px) {
   .lib-open {
     display: inline-flex;
