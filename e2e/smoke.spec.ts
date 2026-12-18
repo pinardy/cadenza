@@ -158,6 +158,27 @@ test('sets the time signature from the menu bar in a small dialog (desktop), and
   await expect.poll(() => heads.count()).toBe(before);
 });
 
+test('right-click on a note shows its menu, and an item runs (desktop); Shift + F10 and Esc', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a right-click needs a mouse');
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const note = (await page.locator('.engraving .vf-notehead').nth(2).boundingBox())!;
+  await page.mouse.click(note.x + note.width / 2, note.y + note.height / 2, { button: 'right' });
+  const ctx = page.getByRole('menu', { name: /^(Note|Chord)$/ });
+  await expect(ctx.getByRole('menuitem', { name: /^Tie/ })).toBeVisible();
+  await expect(ctx.getByRole('menuitem', { name: 'Properties' })).toBeVisible();
+  await ctx.getByRole('menuitem', { name: /^Delete/ }).click();
+  await expect(ctx).toBeHidden();
+  // The note became a rest.
+  await expect(page.locator('#keypad-guide')).toContainText('rest');
+  // The keyboard opens it for the selection; Esc closes it and goes back to the score.
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu', { name: 'Rest' }).getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Rest' })).toBeHidden();
+  await expect(page.locator('.sheet-inner')).toBeFocused();
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');

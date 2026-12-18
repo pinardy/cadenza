@@ -14,6 +14,7 @@ import { touch } from './guide';
 import { GROUPS, formatBinding, helpRows, type Group } from './keymap';
 import { isMac, labelOptions, useBindings, useHasKeyboard } from './keymapStore';
 import { Modal } from './Modal';
+import { useDesktop } from './useDesktop';
 import { KEY_CHOICES, TimeField } from './BarSettings';
 
 export function NewScoreDialog({ onClose }: { onClose: () => void }) {
@@ -232,6 +233,8 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
   const respellKeys = [keyOf('respell'), keyOf('respellForKey') && `${keyOf('respellForKey')} for the key`].filter(Boolean).join('; ');
   // Live recording
   const recordKey = bindings.record?.[0];
+  // Desktop layout: the menu bar, command search, panels, status bar and right-click menu.
+  const desktop = useDesktop();
   return (
     <Modal title="Help" onClose={onClose}>
       <h3 className="help-head">Write your first notes</h3>
@@ -246,6 +249,15 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
           ? 'To select a passage, press and hold a note, then tap the last note you want. Buttons above the keypad copy, paste, transpose, arrange and delete it. Pinch to zoom; drag a selected note up or down to change it.'
           : 'To select a passage, click a note, then Shift + click the last note you want. Transpose… in the menu moves the passage or the whole score to another key.'}
       </p>
+      {/* Desktop layout */}
+      {desktop && (
+        <p className="setup-note">
+          On a computer, every command is in the menu bar at the top: press Alt or F10 to reach it from the keyboard. Search commands
+          {keyOf('commandSearch') ? ` (${keyOf('commandSearch')})` : ''} finds any command by name. Right-click a note, rest, bar or mark for its commands, or press
+          Shift + F10 for the selection. The View menu shows or hides the keypad panel and the Properties panel beside the score; the status bar at the foot of the window
+          shows what is selected, the page, the zoom and whether the file is saved (click the selection to go to a bar).
+        </p>
+      )}
       {/* Lyrics and chord symbols */}
       <p className="setup-note">
         Lyrics and chord symbols are on the keypad's Text keys{touch || !textKeys ? '' : ` (${textKeys})`}. Select a note, then type; each word or chord moves you on.

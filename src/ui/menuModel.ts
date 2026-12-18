@@ -599,18 +599,18 @@ export const hintIdOf = (x: MenuAction): string | undefined => x.hint ?? x.cmd;
 
 export type ShownNode = { kind: 'item'; action: MenuAction } | { kind: 'sep' } | { kind: 'sub'; sub: SubMenu; items: ShownNode[] };
 
-/** A menu's items as shown now: hidden items left out, no separator first, last or twice. */
-export function shownItems(nodes: MenuNode[] | undefined, c: MenuCtx, generate?: (c: MenuCtx) => MenuAction[]): ShownNode[] {
+/** A menu's items as shown now: hidden items left out, no separator first, last or twice. `lookup` finds an item by id (the right-click menu adds a few of its own). */
+export function shownItems(nodes: MenuNode[] | undefined, c: MenuCtx, generate?: (c: MenuCtx) => MenuAction[], lookup: (id: string) => MenuAction | undefined = (id) => ACTIONS.get(id)): ShownNode[] {
   const raw: ShownNode[] = generate
     ? generate(c).map((action) => ({ kind: 'item', action }))
     : (nodes ?? []).flatMap((n): ShownNode[] => {
         if (n === SEP) return [{ kind: 'sep' }];
         if (typeof n === 'string') {
-          const action = ACTIONS.get(n);
+          const action = lookup(n);
           return action && !action.hidden?.(c) ? [{ kind: 'item', action }] : [];
         }
         if (n.hidden?.(c)) return [];
-        const items = shownItems(n.items, c, n.generate);
+        const items = shownItems(n.items, c, n.generate, lookup);
         return items.length ? [{ kind: 'sub', sub: n, items }] : [];
       });
   return raw.filter((n, i) => n.kind !== 'sep' || (i > 0 && i < raw.length - 1 && raw[i - 1].kind !== 'sep'));

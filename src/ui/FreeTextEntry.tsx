@@ -100,6 +100,7 @@ export function FreeTextLayer({ layout, host }: { layout: Layout; host: HTMLElem
           <div
             key={b.id}
             className={`free-text-hit${b.id === selected ? ' is-selected' : ''}`}
+            data-free-text={b.id}
             style={{ left: b.x * z, top: b.y * z, width: b.w * z, height: b.h * z }}
             role="button"
             aria-label={`Text: ${findFreeText(store.get().score, b.id)?.text.text ?? ''}. Drag to move, double-click to edit`}

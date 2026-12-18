@@ -184,7 +184,8 @@ export function ItemLayer({ layout, host, hidden }: { layout: Layout; host: HTML
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
       onClick={(e) => e.stopPropagation()}
-      onContextMenu={(e) => e.preventDefault()}
+      // A right-click opens the score's menu for this mark (ScoreView.tsx).
+      data-item={key}
     />
   );
 
