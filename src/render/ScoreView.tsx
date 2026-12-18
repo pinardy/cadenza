@@ -142,7 +142,8 @@ export function ScoreView() {
 
   useLayoutEffect(() => {
     if (!hostRef.current || width < 50) return;
-    const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames };
+    // Performance: only the systems an edit changed are drawn again.
+    const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true };
     const drawn = engrave(hostRef.current, score, opts);
     drawnRef.current = drawn;
     setLayout(drawn);
