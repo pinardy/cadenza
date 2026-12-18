@@ -1,9 +1,12 @@
 /**
- * Opening a PDF, the heavy part: read the pages with pdf.js and recognise the music on them, as
- * MusicXML. No DOM here, so it runs in the PDF worker (see pdfWorker.ts) as well as in tests.
+ * Opening a PDF, the heavy part: read the pages with pdf.js, recognise the music on them as MusicXML,
+ * and turn that into a score. No DOM here (the XML is read by xml.ts), so it all runs in the PDF
+ * worker (see pdfWorker.ts) as well as in tests.
  */
+import { fromMusicXml, type ImportResult } from '../musicxmlImport';
 import { readPdf, type PdfJs, type ReadOptions } from './extract';
 import { recognise } from './recognise';
+import { parseXml } from './xml';
 
 const OMR_HINT =
   'Scanned or photographed music needs an OMR program to read it first: try Audiveris (free), MuseScore\u2019s PDF import, PlayScore or SmartScore, save the result as MusicXML and open that here.';
@@ -37,4 +40,11 @@ export async function pdfToMusicXml(pdfjs: PdfJs, data: Uint8Array, opts: ReadOp
   const warnings = [...r.warnings];
   if (total > pages.length) warnings.unshift(`This PDF has ${total} pages; only the first ${pages.length} were read.`);
   return { musicXml: r.musicXml, warnings };
+}
+
+/** Turn PDF bytes into a score with the pdf.js given, on this thread (the PDF worker, and tests). */
+export async function pdfToScore(pdfjs: PdfJs, data: Uint8Array, opts: ReadOptions = {}): Promise<ImportResult> {
+  const { musicXml, warnings } = await pdfToMusicXml(pdfjs, data, opts);
+  const result = fromMusicXml(musicXml, parseXml);
+  return { score: result.score, warnings: ['Read from a PDF: check the notes against the original.', ...warnings, ...result.warnings] };
 }

@@ -3,12 +3,12 @@
  * LilyPond, Dorico, Cadenza, ...) and turns it into MusicXML, then a score. Scans and photos are
  * pictures, not drawings, so they cannot be read here: the error says where to take them.
  *
- * pdf.js (large) is loaded only when a PDF is opened, in a worker (pdfWorker.ts) so that a long PDF does
- * not freeze the page; progress comes back page by page, and the reading can be cancelled.
+ * pdf.js (large) is loaded only when a PDF is opened, in a worker (pdfWorker.ts) that does all the
+ * work, the MusicXML to score step included, so that a long PDF does not freeze the page; progress
+ * comes back page by page, and the reading can be cancelled. Tests read on their own thread with
+ * pdfToScore (read.ts).
  */
-import { fromMusicXml, type ImportResult } from '../musicxmlImport';
-import type { PdfJs } from './extract';
-import { pdfToMusicXml, type PdfMusic } from './read';
+import type { ImportResult } from '../musicxmlImport';
 import type { PdfReply, PdfRequest } from './pdfWorker';
 
 export interface PdfOpenOptions {
@@ -16,18 +16,6 @@ export interface PdfOpenOptions {
   onProgress?: (done: number, of: number) => void;
   /** Cancels the reading: the promise then rejects with an AbortError. */
   signal?: AbortSignal;
-  /** Read at most this many pages (default 60). */
-  maxPages?: number;
-}
-
-function toScore({ musicXml, warnings }: PdfMusic): ImportResult {
-  const result = fromMusicXml(musicXml);
-  return { score: result.score, warnings: ['Read from a PDF: check the notes against the original.', ...warnings, ...result.warnings] };
-}
-
-/** Turn PDF bytes into a score with the pdf.js given, on this thread (tests). */
-export async function fromPdfWith(pdfjs: PdfJs, data: Uint8Array, opts: PdfOpenOptions = {}): Promise<ImportResult> {
-  return toScore(await pdfToMusicXml(pdfjs, data, { maxPages: opts.maxPages, onPage: opts.onProgress, signal: opts.signal }));
 }
 
 /** Turn PDF bytes into a score (browser): read in a worker. The bytes are handed to it, so `data` is empty afterwards. */
@@ -35,7 +23,7 @@ export async function fromPdf(data: Uint8Array, opts: PdfOpenOptions = {}): Prom
   opts.signal?.throwIfAborted();
   if (typeof Worker === 'undefined') throw new Error('This browser cannot read PDFs (it has no web workers).');
   const worker = new Worker(new URL('./pdfWorker.ts', import.meta.url), { type: 'module', name: 'pdf' });
-  const music = await new Promise<PdfMusic>((resolve, reject) => {
+  return new Promise<ImportResult>((resolve, reject) => {
     const stop = () => {
       worker.terminate();
       reject(opts.signal?.reason ?? new DOMException('Cancelled', 'AbortError'));
@@ -51,7 +39,7 @@ export async function fromPdf(data: Uint8Array, opts: PdfOpenOptions = {}): Prom
       if (reply?.type === 'progress') opts.onProgress?.(reply.done, reply.of);
       else if (reply?.type === 'done') {
         end();
-        resolve(reply);
+        resolve({ score: reply.score, warnings: reply.warnings });
       } else if (reply?.type === 'error') {
         end();
         reject(new Error(reply.message));
@@ -65,7 +53,6 @@ export async function fromPdf(data: Uint8Array, opts: PdfOpenOptions = {}): Prom
     const request: PdfRequest = { data };
     worker.postMessage(request, [data.buffer as ArrayBuffer]);
   });
-  return toScore(music);
 }
 
 export function isPdf(bytes: Uint8Array): boolean {

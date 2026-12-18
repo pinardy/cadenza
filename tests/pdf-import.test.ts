@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { fromPdfWith } from '../src/io/pdf';
+import { pdfToScore } from '../src/io/pdf/read';
 import type { PdfJs } from '../src/io/pdf/extract';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { eventTicks } from '../src/model/durations';
@@ -34,7 +34,7 @@ describe('PDF import', () => {
     ['MuseScore (SMuFL font)', museScore],
     ['LilyPond (Emmentaler font)', lilyPond],
   ])('reads a grand staff exported by %s', async (_, pdf) => {
-    const { score } = await fromPdfWith(await pdfjs(), bytes(pdf));
+    const { score } = await pdfToScore(await pdfjs(), bytes(pdf));
     expect(score.title).toBe('Piano Test');
     expect(music(score)).toEqual(want);
   }, 30_000);
@@ -44,7 +44,7 @@ describe('PDF import', () => {
     ['MuseScore', museScoreDuet],
     ['LilyPond', lilyPondDuet],
   ])('reads repeats, endings, jumps, hairpins and grace notes over three pages (%s)', async (_, pdf) => {
-    const { score, warnings } = await fromPdfWith(await pdfjs(), bytes(pdf));
+    const { score, warnings } = await pdfToScore(await pdfjs(), bytes(pdf));
     expect(score.parts.map((p) => p.name)).toEqual(['Flute', 'Violoncello']);
     expect(music(score)).toEqual(music(duet));
     expect(marks(score)).toEqual(marks(duet));
@@ -52,17 +52,17 @@ describe('PDF import', () => {
   }, 30_000);
 
   test('says when it stops at the page limit, and can be cancelled', async () => {
-    const { warnings } = await fromPdfWith(await pdfjs(), bytes(museScoreDuet), { maxPages: 2 });
+    const { warnings } = await pdfToScore(await pdfjs(), bytes(museScoreDuet), { maxPages: 2 });
     expect(warnings).toContain('This PDF has 3 pages; only the first 2 were read.');
     const abort = new AbortController();
     const pages: number[] = [];
-    const read = fromPdfWith(await pdfjs(), bytes(museScoreDuet), { signal: abort.signal, onProgress: (done) => (pages.push(done), abort.abort()) });
+    const read = pdfToScore(await pdfjs(), bytes(museScoreDuet), { signal: abort.signal, onPage: (done) => (pages.push(done), abort.abort()) });
     await expect(read).rejects.toThrow(/abort/i);
     expect(pages).toEqual([1]);
   }, 30_000);
 
   test('says a PDF without drawn music is a scan', async () => {
     const empty = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
-    await expect(fromPdfWith(await pdfjs(), new TextEncoder().encode(empty))).rejects.toThrow(/scan.*Audiveris/);
+    await expect(pdfToScore(await pdfjs(), new TextEncoder().encode(empty))).rejects.toThrow(/scan.*Audiveris/);
   });
 });

@@ -1058,8 +1058,12 @@ function readTranspose(el: Element): Transposition | null {
   return steps || chromatic ? { steps, semitones: chromatic } : null;
 }
 
-export function fromMusicXml(source: string): ImportResult {
-  const doc = new DOMParser().parseFromString(source, 'application/xml');
+/**
+ * Read a MusicXML score. `parse` reads the XML: the browser's DOMParser by default; the PDF worker,
+ * which has none, passes a small reader of its own (src/io/pdf/xml.ts).
+ */
+export function fromMusicXml(source: string, parse: (xml: string) => Document = (xml) => new DOMParser().parseFromString(xml, 'application/xml')): ImportResult {
+  const doc = parse(source);
   if (doc.getElementsByTagName('parsererror').length) throw new Error('This file is not valid XML, so it cannot be read.');
   const root = doc.documentElement;
   if (root.tagName === 'score-timewise') {
