@@ -51,7 +51,7 @@ import { drawTremoloBeams, tremoloBeams, tremoloEndpoint, tremoloPlan, unbeamPai
 import type { ViewLayout } from '../model/layouts';
 import { shortName, shownStaves } from '../model/staffHiding';
 import { alignMarkLines, clearance, Skyline, type Box, type MarkItem } from './skyline';
-import { houseFonts, spacingFactor, swapFamily, useHouse } from './house';
+import { houseFonts, houseFontsReady, houseOf, spacingFactor, swapFamily, useHouse } from './house';
 import { DYNAMIC_GLYPHS } from './glyphs';
 import { exprTextWidth } from './text';
 // --- Guitar and rhythm section ---
@@ -166,6 +166,13 @@ export interface EngraveOptions {
   // --- Theory tools ---
   /** Letter names on the noteheads (teaching): inside them or beside them. */
   noteNames?: 'inside' | 'beside';
+  // --- Performance ---
+  /**
+   * Keep each system's drawing in `container` from one call to the next and draw again only the
+   * systems whose bars, place or surroundings changed (the editor's own view of the score). The
+   * result is the same as drawing everything again. Print and export leave this off.
+   */
+  incremental?: boolean;
 }
 
 // --- Performance: VexFlow's SVG context deep-clones its state on every save and restore (thousands of
@@ -208,6 +215,23 @@ Metrics.get = ((key: string, defaultValue?: unknown) => {
   metricsCache.set(id, value);
   return value;
 }) as typeof Metrics.get;
+
+// VexFlow finds a drawn element by its id in the whole document. The same notes can be drawn twice in it:
+// the screen's score while a print or export is engraved, and (performance) a system's old drawing while
+// it is drawn again, until the new one is swapped in. So the groups opened with an id while engraving are
+// remembered, and the lookup finds the one in the drawing being made.
+let drawnIds: Map<string, Element> | null = null;
+const svgOpenGroup = SVGContext.prototype.openGroup;
+SVGContext.prototype.openGroup = function (this: SVGContext, cls?: string, id?: string) {
+  const group = svgOpenGroup.call(this, cls, id);
+  if (id && drawnIds && !drawnIds.has(id)) drawnIds.set(id, group as Element);
+  return group;
+} as typeof svgOpenGroup;
+const lookupProto = VexElement.prototype as unknown as { getSVGElement: (suffix?: string) => SVGElement | undefined; attrs: { id: string } };
+const getSVGElement = lookupProto.getSVGElement;
+lookupProto.getSVGElement = function (this: { attrs: { id: string } }, suffix = '') {
+  return (drawnIds?.get(`${this.attrs.id}${suffix}`) as SVGElement | undefined) ?? getSVGElement.call(this, suffix);
+};
 
 type Measured = { _textMetrics: TextMetrics; _height: number; _width: number; metricsValid: boolean; fontInfo: Record<string, unknown>; text: string };
 const textCache = new Map<string, TextMetrics>();
@@ -796,7 +820,11 @@ function drawSystemStart(ctx: RenderContext, parts: Part[], staves: Stave[], sys
 }
 
 export function engrave(container: HTMLElement, stored: Score, opts: EngraveOptions): Layout {
-  container.replaceChildren();
+  // Performance: what this container showed after the last call, to reuse (forgotten until this call succeeds).
+  const before = opts.incremental ? drawnBefore.get(container) : undefined;
+  drawnIds = new Map();
+  drawnBefore.delete(container);
+  if (!before) container.replaceChildren();
   // Transposing instruments: draw written pitch, each staff with its own key signature.
   const concert = !!opts.concertPitch;
   const score = displayScore(stored, concert);
@@ -816,7 +844,11 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
   const density = spacingFactor(stored.engraving);
   const barCount = score.bars.length;
   const layout: Layout = { width: pageW, height: 0, zoom, events: [], measures: [], systems: [], textLines: [], freeTexts: [] };
-  if (!parts.length || !barCount) return layout;
+  if (!parts.length || !barCount) {
+    container.replaceChildren();
+    drawnIds = null;
+    return layout;
+  }
   // Multi-bar rests: the first bar of each run stands for the whole run; the bars after it are hidden.
   // Layout: this view's breaks and hand-dragged gaps.
   // Movements: a new system (or page) before each movement, whatever the layout says.
@@ -852,24 +884,32 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
   const ossiaBuilt: (BuiltLane[] | null)[][] = [];
   const ossiaOpen = ossias.map(() => VOICES.map(() => noSpanners()));
 
+  // Performance: systems and bar widths found last time can be reused only while everything that is not kept per bar or per system is the same.
+  const wholeKey = opts.incremental ? scoreKey(stored, opts, [pageW, zoom, density, cuesShown]) : '';
+  const reusable = before?.key === wholeKey ? before : undefined;
+  const contents = new Contents(before?.contents);
+  const spansOf = opts.incremental ? parts.map((p) => octaveSpans(score, p)) : [];
+  /** What a bar's notes are built from: its content and what is in force there. */
+  const barKey = (m: number): string => {
+    const k: unknown[] = [m, restRuns.has(m), m === 0 ? pickupTicks(score) : 0, timeSpec(timeAt(score, m)), capacityAt(score, m), contents.id(stored.bars[m])];
+    for (const p of stored.parts) k.push(contents.id(p.measures[m]));
+    parts.forEach((p, pi) => k.push(clefAt(p, m), partKey(p, m), JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= m && o.toBar >= m))));
+    return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
+  };
+  const naturals = new Map<string, number>();
+
   // 1. Build the notes for every bar and find how much room each bar wants.
+  // Performance: a bar whose width is known from last time is built only if its system is drawn again.
   // Lines and ornaments: lower notes of arpeggios that run across two staves, per bar.
   const arpLinks: { note: StaveNote; pi: number }[][] = [];
   const built: BuiltLane[][][] = [];
   const formatters: Formatter[] = [];
   const natural: number[] = [];
-  for (let m = 0; m < barCount; m++) {
-    if (hidden.has(m)) {
-      built.push([]);
-      formatters.push(new Formatter());
-      natural.push(0);
-      ossiaBuilt.push([]);
-      continue;
-    }
+  const buildAt = (m: number): number => {
     const bars = parts.map((part, pi) => buildBar(score, part, m, partKey(part, m), lookFor(pi, m)));
     // Staves: the ossias shown in this bar, formatted with the staves so their notes line up.
     const ossiaLanes = ossias.map((o) => (o.part.measures[m]?.ossia ? buildBar(score, o.drawn, m, partKey(parts[o.hostIdx], m), { scale: () => OSSIA_SCALE }) : null));
-    ossiaBuilt.push(ossiaLanes);
+    ossiaBuilt[m] = ossiaLanes;
     // Lines and ornaments: arpeggio lines, joined across braced staves.
     arpLinks[m] = addArpeggios(score, parts, m, bars);
     const formatter = new Formatter();
@@ -877,15 +917,33 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
     for (const lanes of bars) formatter.joinVoices(lanes.map((l) => l.voice));
     for (const lanes of ossiaLanes) if (lanes) formatter.joinVoices(lanes.map((l) => l.voice));
     const minW = formatter.preCalculateMinTotalWidth([...bars.flat(), ...ossiaLanes.flatMap((l) => l ?? [])].map((l) => l.voice));
-    built.push(bars);
-    formatters.push(formatter);
+    built[m] = bars;
+    formatters[m] = formatter;
     // Grace notes squeeze the note before them; give each group a little air.
     const graced = Math.max(...bars.map((lanes) => lanes.reduce((n, l) => n + l.graces.filter((g) => g.length).length, 0)));
     // Bar structure: a pickup bar may be narrower than a full bar.
     const least = m === 0 && pickupTicks(score) ? PICKUP_MIN_BAR : MIN_BAR;
     // Layout quality: the house style's spacing (tight, normal, loose) scales the room notes get.
-    natural.push(restRuns.has(m) ? MULTI_REST_BAR : Math.max(least * Math.min(1, density), (minW * 1.3 + 34) * density + graced * GRACE_ROOM));
+    return restRuns.has(m) ? MULTI_REST_BAR : Math.max(least * Math.min(1, density), (minW * 1.3 + 34) * density + graced * GRACE_ROOM);
+  };
+  for (let m = 0; m < barCount; m++) {
+    if (hidden.has(m)) {
+      built[m] = [];
+      formatters[m] = new Formatter();
+      natural.push(0);
+      ossiaBuilt[m] = [];
+      continue;
+    }
+    const key = opts.incremental ? barKey(m) : '';
+    const known = m > 0 ? reusable?.naturals.get(key) : undefined;
+    const width = known ?? buildAt(m);
+    if (opts.incremental) naturals.set(key, width);
+    natural.push(width);
   }
+  /** Build the bars of a system that is drawn (some may have been left unbuilt above). */
+  const ensureBuilt = (first: number, last: number) => {
+    for (let m = first; m <= last; m++) if (!hidden.has(m) && !built[m]) buildAt(m);
+  };
 
   const multi = parts.length > 1;
   const widestName = Math.max(...parts.map((p) => p.name.length));
@@ -973,7 +1031,53 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
   const tabNotesDrawn = new Map<string, TabNote>();
   let pedalDown = parts.map(() => false);
 
+  // --- Performance: reusing systems drawn before. A system is drawn again unless its key (its bars,
+  // their surroundings and its place) is the one it was drawn with, and nothing (a tie, slur, hairpin,
+  // octave or trill line, pedal, guitar technique) runs into it from the system before or out of it
+  // into the next, now or when it was drawn.
+  const quiet = (o: object) => Object.values(o).every((v) => v == null);
+  const passesIdle = () =>
+    open.every(quiet) && ossiaOpen.every((list) => list.every(quiet)) && linePass.idle() && guitarPass.idle() && !pedalDown.some(Boolean);
+  const systemKey = (sys: Sys, systemIdx: number): string => {
+    const k: unknown[] = [systemIdx, systemIdx === systems.length - 1, sys.first, sys.last, sys.x, sys.avail, sys.number, !!sys.movementStart];
+    k.push(movementTitleAt(score, sys.first), timeSpec(timeAt(score, sys.first)), shown[systemIdx]?.join(), tempoShift, openingText, sys.last === barCount - 1);
+    for (let mm = sys.first - 1; mm <= sys.last + 1; mm++) {
+      k.push(contents.id(stored.bars[mm]));
+      for (const p of stored.parts) k.push(contents.id(p.measures[mm]));
+      if (mm < sys.first || mm > sys.last) continue;
+      k.push(natural[mm], mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
+    }
+    parts.forEach((p, pi) => {
+      k.push(clefAt(p, sys.first), partKey(p, sys.first), sys.first > 0 ? partKey(p, sys.first - 1) : '', clefAt(p, sys.last + 1));
+      k.push(JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= sys.last + 1 && o.toBar >= sys.first - 1)));
+    });
+    return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
+  };
+  /** Each system's holder in order (incremental drawing places them at the end). */
+  const holders: HTMLElement[] = [];
+  const keep = new Map<string, KeptSystem>();
+
   systems.forEach((sys, systemIdx) => {
+    const sysKey = opts.incremental ? systemKey(sys, systemIdx) : '';
+    const startIdle = !!opts.incremental && passesIdle();
+    const old = startIdle ? reusable?.systems.get(sysKey) : undefined;
+    if (old?.isolated) {
+      const gap = opts.layout?.systemGaps?.[sys.first] ?? 0;
+      if (!paged) {
+        const gapPx = gap ? Math.round(Math.max(systemIdx === 0 ? 0 : -40, gap) * zoom) : 0;
+        old.holder.style.marginTop = gap ? `${gapPx}px` : '';
+        offsetPx += gapPx;
+      }
+      const dy = offsetPx / zoom;
+      drawn.push({ holder: old.holder, svg: old.svg, dy, height: old.height, events: layout.events.length, measures: layout.measures.length, textLines: layout.textLines.length, freeTexts: layout.freeTexts.length });
+      putEntries(layout, old, dy - old.dy);
+      layout.systems.push({ ...old.system, top: old.system.top + dy - old.dy, bottom: old.system.bottom + dy - old.dy, gap });
+      offsetPx += old.pixelHeight;
+      holders.push(old.holder);
+      keep.set(sysKey, old);
+      return;
+    }
+    ensureBuilt(sys.first, sys.last);
     // Movements: the movement's title gets a line of its own above the system.
     const movementTitle = movementTitleAt(score, sys.first);
     const top = (systemIdx === 0 ? FIRST_SYSTEM_TOP : SYSTEM_TOP) + (movementTitle ? MOVEMENT_TITLE_ROOM : 0);
@@ -1056,7 +1160,7 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
     ctx.scale(zoom, zoom);
     // Where this system starts on the whole page, in unzoomed units.
     const dy = offsetPx / zoom;
-    const drawnSystem: DrawnSystem = { holder, dy, height: pixelHeight / zoom, events: layout.events.length, measures: layout.measures.length, textLines: layout.textLines.length, freeTexts: layout.freeTexts.length };
+    const drawnSystem: DrawnSystem = { holder, svg: holder.querySelector('svg'), dy, height: pixelHeight / zoom, events: layout.events.length, measures: layout.measures.length, textLines: layout.textLines.length, freeTexts: layout.freeTexts.length };
     drawn.push(drawnSystem);
     const fixed = (mm: number) => (mm === sys.first ? startExtra(mm) : inlineExtra(mm));
     let sumFixed = 0;
@@ -1607,11 +1711,28 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
       gap,
       ...(sp.length < parts.length ? { staves: sp.map((p) => p.id) } : {}),
     });
+    if (opts.incremental) {
+      holders.push(holder);
+      keep.set(sysKey, {
+        holder,
+        svg: drawnSystem.svg,
+        dy,
+        height: drawnSystem.height,
+        pixelHeight,
+        isolated: startIdle && passesIdle(),
+        ...takeEntries(layout, drawnSystem),
+        system: { ...(layout.systems.at(-1) as SystemBox) },
+      });
+    }
   });
 
+  drawnIds = null;
   linePass.finish();
   layout.height = offsetPx / zoom;
-  if (paged) layoutPages(container, layout, drawn, score, opts, paged);
+  const pages = paged ? layoutPages(container, layout, drawn, score, opts, paged, opts.incremental ? (reusable?.pages ?? []) : undefined) : [];
+  if (!paged && opts.incremental) placeChildren(container, holders);
+  contents.done();
+  if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: keep, pages, contents, naturals });
   container.setAttribute('role', 'img');
   container.setAttribute('aria-label', score.title ? `Score: ${score.title}` : 'Score');
   return layout;
@@ -2003,6 +2124,8 @@ function drawMultiRest(ctx: RenderContext, stave: Stave, score: Score, part: Par
 
 interface DrawnSystem {
   holder: HTMLElement;
+  /** The system's drawing. */
+  svg: SVGSVGElement | null;
   /** Where the system was drawn in the continuous layout, and its height. */
   dy: number;
   height: number;
@@ -2011,6 +2134,147 @@ interface DrawnSystem {
   measures: number;
   textLines: number;
   freeTexts: number;
+}
+
+// --- Performance: systems kept from one engraving to the next (EngraveOptions.incremental) ---------
+
+/** A system as drawn, with what it put in the layout (in the place it was drawn at, `dy`). */
+interface KeptSystem {
+  holder: HTMLElement;
+  svg: SVGSVGElement | null;
+  dy: number;
+  height: number;
+  pixelHeight: number;
+  /** Nothing ran into the system from the one before or out of it into the next: it can be reused. */
+  isolated: boolean;
+  events: EventBox[];
+  measures: MeasureBox[];
+  textLines: Layout['textLines'];
+  freeTexts: Layout['freeTexts'];
+  system: SystemBox;
+}
+
+/** A page as laid out: what is on it (`sig`) and the group each system's drawing sits in. */
+interface KeptPage {
+  svg: SVGSVGElement;
+  sig: string;
+  groups: (SVGGElement | null)[];
+}
+
+interface Drawn {
+  /** Everything that is not kept per system: options, score and part settings, sizes, fonts. */
+  key: string;
+  systems: Map<string, KeptSystem>;
+  pages: KeptPage[];
+  /** A short id for the content of each bar and measure (see `Contents`). */
+  contents: Contents;
+  /** The width each bar wanted, by what it is built from (see `barKey` in engrave). */
+  naturals: Map<string, number>;
+}
+
+const drawnBefore = new WeakMap<HTMLElement, Drawn>();
+
+let nextContentId = 1;
+
+/**
+ * Short ids for the content of bars and measures, for the systems' keys. Edits copy the whole score,
+ * so a measure is known by what it holds, not by the object: the same content keeps its id from one
+ * engraving to the next.
+ */
+class Contents {
+  readonly ids = new Map<string, number>();
+  private seen = new Map<object, string>();
+
+  constructor(private before?: Contents) {}
+
+  /** Done engraving: let go of the ids of the engraving before (which would otherwise chain back to the first). */
+  done(): void {
+    this.before = undefined;
+    this.seen = new Map();
+  }
+
+  id(o: unknown): string {
+    if (o === undefined) return 'u';
+    if (o === null || typeof o !== 'object') return JSON.stringify(o);
+    let id = this.seen.get(o);
+    if (id !== undefined) return id;
+    const json = JSON.stringify(o);
+    const n = this.ids.get(json) ?? this.before?.ids.get(json) ?? nextContentId++;
+    this.ids.set(json, n);
+    id = `#${n}`;
+    this.seen.set(o, id);
+    return id;
+  }
+}
+
+/** Score fields that are not drawn in systems: the title block is laid out with the pages, the rest is not drawn. */
+const NOT_IN_SYSTEMS = new Set(['parts', 'bars', 'title', 'composer', 'layouts', 'mix', 'chordPlay', 'film']);
+
+function scoreKey(score: Score, opts: EngraveOptions, sizes: unknown[]): string {
+  const fields = (o: object, skip: (k: string) => boolean) =>
+    Object.keys(o)
+      .filter((k) => !skip(k))
+      .sort()
+      .map((k) => `${k}:${JSON.stringify((o as Record<string, unknown>)[k])}`)
+      .join(',');
+  // Breaks only decide which bars go on which system, and dragged gaps where systems go: both are in the systems' own keys.
+  const layout = opts.layout ? { ...opts.layout, breaks: undefined, systemGaps: undefined } : undefined;
+  const fonts = typeof document === 'undefined' ? '' : (document.fonts?.status ?? '');
+  return [
+    JSON.stringify({ ...opts, layout, incremental: undefined }),
+    JSON.stringify(sizes),
+    fonts,
+    houseFontsReady(houseOf(score.engraving)),
+    fields(score, (k) => NOT_IN_SYSTEMS.has(k)),
+    ...score.parts.map((p) => fields(p, (k) => k === 'measures')),
+  ].join('\n');
+}
+
+/** Copies of what a system put in the layout. */
+function takeEntries(layout: Layout, d: DrawnSystem): Pick<KeptSystem, 'events' | 'measures' | 'textLines' | 'freeTexts'> {
+  return {
+    events: layout.events.slice(d.events).map((e) => ({ ...e })),
+    measures: layout.measures.slice(d.measures).map((m) => ({ ...m, ...(m.clefChanges ? { clefChanges: m.clefChanges.map((c) => ({ ...c })) } : {}) })),
+    textLines: layout.textLines.slice(d.textLines).map((t) => ({ ...t, verseY: [...t.verseY] })),
+    freeTexts: layout.freeTexts.slice(d.freeTexts).map((f) => ({ ...f })),
+  };
+}
+
+/** Put a kept system's entries back in the layout, moved down by `dy`. */
+function putEntries(layout: Layout, k: KeptSystem, dy: number): void {
+  for (const e of k.events) layout.events.push({ ...e, y: e.y + dy });
+  for (const m of k.measures) layout.measures.push({ ...m, topLineY: m.topLineY + dy, bottomLineY: m.bottomLineY + dy, ...(m.clefChanges ? { clefChanges: m.clefChanges.map((c) => ({ ...c })) } : {}) });
+  for (const t of k.textLines) {
+    layout.textLines.push({
+      ...t,
+      lyricY: t.lyricY + dy,
+      lyric2Y: t.lyric2Y + dy,
+      chordY: t.chordY + dy,
+      verse2Y: t.verse2Y + dy,
+      verseY: t.verseY.map((y) => y + dy),
+      exprY: t.exprY + dy,
+      tempoY: t.tempoY + dy,
+      figuredY: t.figuredY + dy,
+      romanY: t.romanY + dy,
+    });
+  }
+  for (const f of k.freeTexts) layout.freeTexts.push({ ...f, y: f.y + dy });
+}
+
+/** Make `parent`'s children exactly `wanted`, in order, moving as few of them as possible (a moved drawing is styled again). */
+function placeChildren(parent: Element, wanted: Node[]): void {
+  const want = new Set(wanted);
+  for (const child of Array.from(parent.childNodes)) if (!want.has(child)) child.remove();
+  let at = parent.firstChild;
+  for (const node of wanted) {
+    if (node === at) at = at.nextSibling;
+    else parent.insertBefore(node, at);
+  }
+}
+
+/** Set an attribute only when it changes (an unchanged drawing then needs no new style or layout). */
+function setAttr(el: Element, name: string, value: string): void {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
 export interface PageBox {
@@ -2054,8 +2318,10 @@ function svgText(parent: Element, text: string, x: number, y: number, size: numb
 /**
  * Move the drawn systems onto pages: one SVG per page with the systems nested in it, the title block
  * on page 1 and page numbers on the rest. Hit boxes move with their systems.
+ * Performance: given the pages laid out last time (`before`), a page that holds the same systems in
+ * the same places and the same title is kept, with only its systems drawn again swapped in.
  */
-function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[], score: Score, opts: EngraveOptions, g: PageGeometry): void {
+function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[], score: Score, opts: EngraveOptions, g: PageGeometry, before?: KeptPage[]): KeptPage[] {
   const mmU = (mm: number) => mm / g.mm;
   const left = g.margin;
   const right = g.width - g.margin;
@@ -2081,15 +2347,38 @@ function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[
   });
 
   const pages: SVGSVGElement[] = [];
+  const kept: KeptPage[] = [];
   layout.pages = [];
   plan.forEach((page, pi) => {
-    const svg = document.createElementNS(SVG_NS, 'svg');
+    const top = pi * (g.height + PAGE_GAP);
+    layout.pages?.push({ top, width: g.width, height: g.height });
+    const x = left - MARGIN;
+    const yIns = page.systems.map((_, k) => g.margin + (pi === 0 ? headerH : 0) + page.ys[k] - TRIM_TOP);
+    const sig = JSON.stringify([pi, g, headerH, score.title, score.composer, opts.partName, page.systems, yIns]);
+    const old = before?.[pi]?.sig === sig ? before[pi] : undefined;
+    const svg = old?.svg ?? document.createElementNS(SVG_NS, 'svg');
+    const groups: (SVGGElement | null)[] = old?.groups ?? [];
+    kept.push({ svg, sig, groups });
+    if (old) {
+      // The same page: only the drawings of systems drawn again are swapped in.
+      page.systems.forEach((s, k) => {
+        const d = drawn[s];
+        const inner = d.svg;
+        const group = groups[k];
+        if (!inner || !group) return;
+        placeSystem(inner, x, yIns[k]);
+        if (group.firstChild !== inner || group.childNodes.length !== 1) group.replaceChildren(inner);
+        shiftSystem(layout, s, d, drawn[s + 1], x, top + yIns[k] - d.dy);
+        layout.systems[s].page = pi;
+        layout.systems[s].spread = k > 0 ? (page.spread ?? 0) : 0;
+      });
+      pages.push(svg);
+      return;
+    }
     svg.setAttribute('class', 'page');
     svg.setAttribute('viewBox', `0 0 ${g.width} ${g.height}`);
     svg.setAttribute('role', 'img');
     svg.setAttribute('aria-label', `Page ${pi + 1}`);
-    const top = pi * (g.height + PAGE_GAP);
-    layout.pages?.push({ top, width: g.width, height: g.height });
     if (pi === 0) {
       if (score.title) svgText(svg, score.title, centre, titleY, titleSize, 'middle');
       if (score.composer) svgText(svg, score.composer, right, composerY, composerSize, 'end');
@@ -2103,29 +2392,37 @@ function layoutPages(container: HTMLElement, layout: Layout, drawn: DrawnSystem[
     }
     page.systems.forEach((s, k) => {
       const d = drawn[s];
-      const inner = d.holder.querySelector('svg');
+      const inner = d.svg;
+      groups[k] = null;
       if (!inner) return;
-      const x = left - MARGIN;
-      const yIn = g.margin + (pi === 0 ? headerH : 0) + page.ys[k] - TRIM_TOP;
-      inner.removeAttribute('style');
-      inner.setAttribute('overflow', 'visible');
-      inner.setAttribute('x', String(x));
-      inner.setAttribute('y', String(yIn));
+      const yIn = yIns[k];
+      placeSystem(inner, x, yIn);
       // Layout: each system in a group of its own, so a dragged system can be moved before it is let go.
       const group = document.createElementNS(SVG_NS, 'g');
       group.setAttribute('data-system', String(s));
       group.appendChild(inner);
       svg.appendChild(group);
+      groups[k] = group;
       shiftSystem(layout, s, d, drawn[s + 1], x, top + yIn - d.dy);
       layout.systems[s].page = pi;
       layout.systems[s].spread = k > 0 ? (page.spread ?? 0) : 0;
     });
     pages.push(svg);
   });
-  container.replaceChildren(...pages);
+  if (before) placeChildren(container, pages);
+  else container.replaceChildren(...pages);
   layout.width = g.width;
   layout.height = plan.length * (g.height + PAGE_GAP) - PAGE_GAP;
   setPageZoom(container, layout, opts.zoom);
+  return kept;
+}
+
+/** A system's drawing at its place on a page. */
+function placeSystem(inner: SVGSVGElement, x: number, y: number): void {
+  if (inner.hasAttribute('style')) inner.removeAttribute('style');
+  setAttr(inner, 'overflow', 'visible');
+  setAttr(inner, 'x', String(x));
+  setAttr(inner, 'y', String(y));
 }
 
 /** Move one system's hit boxes, text lines and outline by (dx, dy). */
@@ -2176,9 +2473,10 @@ function shiftSystem(layout: Layout, s: number, d: DrawnSystem, next: DrawnSyste
 export function setPageZoom(container: HTMLElement, layout: Layout, zoom: number): Layout {
   if (!layout.pages) return layout;
   for (const svg of Array.from(container.querySelectorAll<SVGSVGElement>(':scope > svg.page'))) {
-    svg.setAttribute('width', String(Math.round(layout.width * zoom)));
-    svg.setAttribute('height', String(Math.round((layout.pages[0]?.height ?? 0) * zoom)));
-    svg.style.marginBottom = `${PAGE_GAP * zoom}px`;
+    setAttr(svg, 'width', String(Math.round(layout.width * zoom)));
+    setAttr(svg, 'height', String(Math.round((layout.pages[0]?.height ?? 0) * zoom)));
+    const gap = `${PAGE_GAP * zoom}px`;
+    if (svg.style.marginBottom !== gap) svg.style.marginBottom = gap;
   }
   layout.zoom = zoom;
   return { ...layout, zoom };

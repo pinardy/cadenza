@@ -96,9 +96,81 @@ function union(a: Rect | null, b: Rect): Rect {
 /**
  * Every item drawn in `host`, measured on screen and turned into layout units (`zoom` CSS pixels
  * to a unit). A slur is picked by its arch, not its whole box, so notes under it stay easy to tap.
+ *
+ * Each system's drawing (its own `<svg>`) is measured once: the boxes are kept with the element,
+ * relative to it, and a system that was not drawn again only has its position read. Pass
+ * `fresh` to measure everything again (the fonts have just loaded).
  */
-export function measureItems(host: HTMLElement, zoom: number): ItemBox[] {
+export function measureItems(host: HTMLElement, zoom: number, fresh = false): ItemBox[] {
   const origin = host.getBoundingClientRect();
+  const roots = Array.from(host.querySelectorAll<SVGSVGElement>('svg')).filter((svg) => !svg.parentElement?.closest('svg'));
+  const found: Found[] = [];
+  const add = (list: Found[], at: DOMRect) => {
+    const dx = (at.left - origin.left) / zoom;
+    const dy = (at.top - origin.top) / zoom;
+    for (const f of list) found.push(moveFound(f, dx, dy));
+  };
+  for (const root of roots) {
+    // A page holds its systems as nested drawings: each is measured on its own.
+    const paged = root.classList.contains('page');
+    const systems = paged ? Array.from(root.querySelectorAll<SVGSVGElement>(':scope > g > svg')) : [root];
+    for (const svg of systems) {
+      const at = svg.getBoundingClientRect();
+      let kept = fresh ? undefined : measured.get(svg);
+      if (!kept || kept.zoom !== zoom || kept.w !== at.width || kept.h !== at.height) {
+        kept = { zoom, w: at.width, h: at.height, found: measureIn(svg, at, zoom) };
+        measured.set(svg, kept);
+      }
+      add(kept.found, at);
+    }
+    // Anything drawn on a page outside its systems.
+    if (paged) {
+      const at = root.getBoundingClientRect();
+      add(measureIn(root, at, zoom, new Set(systems)), at);
+    }
+  }
+  // An item drawn in pieces (a slur over a system break) is one box around all of them.
+  const byKey = new Map<string, Found>();
+  for (const f of found) {
+    const e = byKey.get(f.key);
+    if (!e) byKey.set(f.key, { key: f.key, body: f.body, handles: { ...f.handles } });
+    else {
+      if (f.body) e.body = union(e.body, f.body);
+      Object.assign(e.handles, f.handles);
+    }
+  }
+  const out: ItemBox[] = [];
+  for (const e of byKey.values()) {
+    const body = e.handles.slurCurve ?? e.body;
+    if (!body) continue;
+    out.push({ key: e.key, x: body.x, y: body.y, w: body.w, h: body.h, handles: e.handles });
+  }
+  return out;
+}
+
+/** One item's ink and handles as found in one drawing. */
+interface Found {
+  key: string;
+  body: Rect | null;
+  handles: Partial<Record<OffsetKind, Rect>>;
+}
+
+/** What was found in each system's drawing, relative to its top left corner. */
+const measured = new WeakMap<Element, { zoom: number; w: number; h: number; found: Found[] }>();
+
+function moveFound(f: Found, dx: number, dy: number): Found {
+  const handles: Found['handles'] = {};
+  for (const [k, r] of Object.entries(f.handles) as [OffsetKind, Rect][]) handles[k] = { ...r, x: r.x + dx, y: r.y + dy };
+  return { key: f.key, body: f.body ? { ...f.body, x: f.body.x + dx, y: f.body.y + dy } : null, handles };
+}
+
+/** The items drawn in `scope` (leaving out those inside the elements of `skip`), relative to `origin`. */
+function measureIn(scope: Element, origin: DOMRect, zoom: number, skip?: Set<Element>): Found[] {
+  const outside = (el: Element) => {
+    if (!skip?.size) return true;
+    for (let p = el.parentElement; p && p !== scope; p = p.parentElement) if (skip.has(p)) return false;
+    return true;
+  };
   const toRect = (el: Element): Rect | null => {
     const r = el.getBoundingClientRect();
     if (!r.width && !r.height) return null;
@@ -135,7 +207,8 @@ export function measureItems(host: HTMLElement, zoom: number): ItemBox[] {
     }
     return e;
   };
-  for (const g of Array.from(host.querySelectorAll('g.vf-cz-item[data-item]'))) {
+  for (const g of Array.from(scope.querySelectorAll('g.vf-cz-item[data-item]'))) {
+    if (!outside(g)) continue;
     const key = g.getAttribute('data-item') as string;
     // The ink only: the hidden handle boxes inside the group do not count.
     let box: Rect | null = null;
@@ -149,17 +222,12 @@ export function measureItems(host: HTMLElement, zoom: number): ItemBox[] {
       e.body = union(e.body, box);
     }
   }
-  for (const h of Array.from(host.querySelectorAll('rect.cz-handle[data-item]'))) {
+  for (const h of Array.from(scope.querySelectorAll('rect.cz-handle[data-item]'))) {
+    if (!outside(h)) continue;
     const r = toRect(h);
     if (!r) continue;
     const e = entry(h.getAttribute('data-item') as string);
     e.handles[h.getAttribute('data-kind') as OffsetKind] = r;
   }
-  const out: ItemBox[] = [];
-  for (const e of byKey.values()) {
-    const body = e.handles.slurCurve ?? e.body;
-    if (!body) continue;
-    out.push({ key: e.key, x: body.x, y: body.y, w: body.w, h: body.h, handles: e.handles });
-  }
-  return out;
+  return [...byKey.values()].map((e) => ({ key: e.key, body: e.body, handles: e.handles }));
 }

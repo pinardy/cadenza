@@ -214,6 +214,13 @@ export class GuitarPass {
     this.items.set(key, list);
   }
 
+  /** Nothing drawn so far can carry over to the next system (no guitar technique on a last note). */
+  idle(): boolean {
+    for (const list of this.items.values()) if (list.length) return false;
+    for (const at of this.carry.values()) if (at.ev.gtr) return false;
+    return true;
+  }
+
   /** Draw what the system's notes need; `ink` gets the boxes drawn (by staff index). */
   system(ink: (pi: number, box: Ink) => void): void {
     for (const [key, list] of this.items) {

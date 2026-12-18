@@ -355,6 +355,16 @@ export class LinePass {
     }
   }
 
+  /**
+   * No line is waiting to be carried on to the next system: every line begun so far has reached its
+   * last event (the engraver may then reuse a system drawn before instead of drawing it again).
+   */
+  idle(): boolean {
+    for (const lines of this.octaves) for (const line of lines) if (line.pieces.length && !line.closed) return false;
+    for (const list of this.trills.values()) for (const t of list) if (!t.done) return false;
+    return true;
+  }
+
   /** Draw every line, piece by piece. */
   finish(): void {
     this.octaves.forEach((lines, pi) => {
