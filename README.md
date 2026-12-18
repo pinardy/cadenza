@@ -17,12 +17,13 @@ Press `?` in the app for a guide and every keyboard shortcut.
 
 ## 🚀 Quick start
 
-You need Node.js and npm.
+You need Node.js 22 or later and npm.
 
 ```bash
 npm install       # install packages and Git hooks
 npm run dev       # start the app at http://localhost:5173
 npm test          # run the tests
+npm run lint      # run ESLint
 npm run build     # check types and build to dist/
 npm run preview   # try the built app, with offline support
 npm run e2e       # smoke-test the build in Chromium (once: npx playwright install chromium)
@@ -66,7 +67,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 
 ## 🤝 Contributing
 
-Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: add grace notes`), checked by commitlint. The pre-commit hook checks types and runs the tests; CI also builds and runs the browser smoke tests (`e2e/`) on every pull request.
+Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: add grace notes`), checked by commitlint. The pre-commit hook checks types and runs the tests; CI also lints, builds and runs the browser smoke tests (`e2e/`) on every pull request.
 
 ## 🚧 Known limits
 

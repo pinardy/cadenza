@@ -317,7 +317,7 @@ describe('pedalling', () => {
   });
 
   it('holds notes until the pedal comes up when playing', () => {
-    let score = piano();
+    const score = piano();
     score.tempo = 60;
     score.parts[1].measures[0].events[0].pedal = 'down';
     score.parts[1].measures[1].events[0].pedal = 'change';
