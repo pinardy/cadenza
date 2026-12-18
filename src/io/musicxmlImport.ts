@@ -1059,8 +1059,9 @@ function readTranspose(el: Element): Transposition | null {
 }
 
 /**
- * Read a MusicXML score. `parse` reads the XML: the browser's DOMParser by default; the PDF worker,
- * which has none, passes a small reader of its own (src/io/pdf/xml.ts).
+ * Read a MusicXML score. `parse` reads the XML: the browser's DOMParser by default; the workers that
+ * open MusicXML and PDF files (musicxmlWorker.ts, pdf/pdfWorker.ts), which have none, pass a small
+ * reader of their own (src/io/xml.ts).
  */
 export function fromMusicXml(source: string, parse: (xml: string) => Document = (xml) => new DOMParser().parseFromString(xml, 'application/xml')): ImportResult {
   const doc = parse(source);

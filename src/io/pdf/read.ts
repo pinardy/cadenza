@@ -1,12 +1,12 @@
 /**
  * Opening a PDF, the heavy part: read the pages with pdf.js, recognise the music on them as MusicXML,
- * and turn that into a score. No DOM here (the XML is read by xml.ts), so it all runs in the PDF
+ * and turn that into a score. No DOM here (the XML is read by src/io/xml.ts), so it all runs in the PDF
  * worker (see pdfWorker.ts) as well as in tests.
  */
 import { fromMusicXml, type ImportResult } from '../musicxmlImport';
 import { readPdf, type PdfJs, type ReadOptions } from './extract';
 import { recognise } from './recognise';
-import { parseXml } from './xml';
+import { parseXml } from '../xml';
 
 const OMR_HINT =
   'Scanned or photographed music needs an OMR program to read it first: try Audiveris (free), MuseScore\u2019s PDF import, PlayScore or SmartScore, save the result as MusicXML and open that here.';
