@@ -10,6 +10,7 @@ import { TextEntryBar } from './ui/TextEntry';
 import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
+import { BarDialogHost } from './ui/BarDialog';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
@@ -250,6 +251,7 @@ export function App() {
         {overlay === 'transpose' && <TransposeDialog onClose={close} />}
       </OverlayBoundary>
       <ArrangeHost />
+      <BarDialogHost />
       <FilterHost />
       <GoToBarShell />
       <OverlayBoundary resetKey={overlay} onError={close}>

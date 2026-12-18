@@ -29,6 +29,7 @@ import { MARKER_LABELS, type BarlineKind } from '../model/structure';
 import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../model/types';
 import { HOUSE_STYLES, houseOf } from '../render/house';
 import { openArrange } from './ArrangeDialog';
+import { openBarDialog } from './BarDialog';
 import { saveOpenAsTemplate } from './TemplatePicker';
 import { COMMAND_BY_ID, COMMANDS, type CommandLayer } from './keymap';
 import type { SearchEntry } from './commandSearch';
@@ -334,10 +335,11 @@ export const ACTION_LIST: MenuAction[] = [
       if (part) cmd.setClefAtSelection(part, clef);
     }, { disabled: needSel, terms: 'clef change' }),
   ),
-  a('notations.key', 'Key signature…', (c) => c.app.setup(), { terms: 'key change sharps flats', detail: 'In Score setup, under the selected bar' }),
-  a('notations.time', 'Time signature…', (c) => c.app.setup(), { terms: 'meter time change', detail: 'In Score setup, under the selected bar' }),
+  a('notations.clef', 'Clef…', () => openBarDialog('clef'), { terms: 'clef change', detail: 'From the selected bar on' }),
+  a('notations.key', 'Key signature…', () => openBarDialog('key'), { terms: 'key change sharps flats', detail: 'From the selected bar on' }),
+  a('notations.time', 'Time signature…', () => openBarDialog('time'), { terms: 'meter time change', detail: 'From the selected bar on' }),
   ...BARLINES.map(([kind, label]) => a(`barline.${kind}`, label, () => cmd.setBarlineAtSelection(kind), { disabled: needSel, terms: 'barline repeat' })),
-  a('notations.endings', 'Repeat endings…', (c) => c.app.setup(), { terms: 'volta first second time bracket', detail: 'In Score setup, under the selected bar' }),
+  a('notations.endings', 'Repeat ending…', () => openBarDialog('ending'), { terms: 'volta first second time bracket endings', detail: 'Over the selected bars' }),
   ...MARKERS.map((m) => a(`marker.${m}`, MARKER_LABELS[m], () => cmd.addMarkerAtSelection(m), { disabled: needSel, terms: 'repeat marker jump coda segno' })),
 
   // --- Text ---
@@ -520,7 +522,7 @@ export const MENUS: TopMenu[] = [
       { sub: 'strings', label: 'Strings and tremolo', items: ['artic.upbow', 'artic.downbow', 'strings.pizz', 'strings.harmonic', 'strings.number', SEP, 'strings.tremolo', 'twoNoteTremolo'] },
       { sub: 'guitar', label: 'Guitar', items: ['gtrBend', 'gtrRelease', 'gtrHopo', 'gtrSlide', 'gtrSlideInOut', 'gtrVibrato', 'gtrPalmMute', 'gtrLetRing'] },
       SEP,
-      { sub: 'clefs', label: 'Clef', items: ids('clef.', CLEFS.map(([c]) => c)) },
+      { sub: 'clefs', label: 'Clef', items: ['notations.clef', SEP, ...ids('clef.', CLEFS.map(([c]) => c))] },
       'notations.key',
       'notations.time',
       SEP,

@@ -174,7 +174,7 @@ const BARLINES: { id: BarlineKind; label: string }[] = [
   { id: 'both', label: 'Start and end repeat' },
 ];
 
-const ENDINGS = ['', '1', '2', '3', '4', '1,2', '1,2,3', '2,3'];
+export const ENDINGS = ['', '1', '2', '3', '4', '1,2', '1,2,3', '2,3'];
 
 const MARKERS: BarMarker[] = ['segno', 'coda', 'fine', 'tocoda', 'dc', 'dcalfine', 'dcalcoda', 'ds', 'dsalfine', 'dsalcoda'];
 
