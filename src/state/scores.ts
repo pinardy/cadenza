@@ -5,7 +5,8 @@
 import { download, fileStem, parseNative } from '../io/files';
 import { firstSelection, locate, newScore } from '../model/score';
 import type { Score } from '../model/types';
-import { setMeta, stopPlayback } from './commands';
+import { stopPlayback } from './commands/shared';
+import { setMeta } from './commands/structure';
 import {
   copyTitle,
   indexedDbBackend,

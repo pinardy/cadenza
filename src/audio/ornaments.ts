@@ -7,7 +7,7 @@
 import { midi } from '../model/pitch';
 import { neighbour, ornamentGroup } from '../model/lines';
 import type { Articulation, Pitch } from '../model/types';
-import type { PlayNote } from './player';
+import type { PlayNote } from './timeline';
 
 /** What one note or chord asks for: `notes` are its sounding notes (top one last after sorting). */
 export interface Decoration {

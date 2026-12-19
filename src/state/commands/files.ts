@@ -8,7 +8,8 @@ import { newScore, type NewScoreOptions } from '../../model/score';
 import { store, type EditorState } from '../store';
 import { isOssia } from '../../model/staves';
 import { scoreFromTemplate, type ScoreTemplate, type TemplateChoices } from '../../model/templates';
-import { notify, openScore } from './shared';
+import { notify } from './shared';
+import { openScore } from './open';
 
 // --- Files -------------------------------------------------------------------------------------
 

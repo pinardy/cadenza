@@ -17,7 +17,7 @@
  * AudioContext for playback and an OfflineAudioContext for audio export.
  */
 import type { Timbre } from '../model/instruments';
-import type { PlayNote } from './player';
+import type { PlayNote } from './timeline';
 import type { Sampler, SampleVoice } from './sounds';
 
 export function freq(note: number): number {

@@ -19,7 +19,8 @@ import { partsZipFiles, toMxl, zipFiles, zipInstruments, type PartsZipOptions } 
 import { pdfPlan, type PdfView, type PdfWhat } from '../io/exportPdfPlan';
 import { toMidi } from '../io/midi';
 import { toMusicXml } from '../io/musicxmlExport';
-import { instrumentPartIds, layoutForView, visiblePartIds } from './commands';
+import { visiblePartIds } from './commands/shared';
+import { instrumentPartIds, layoutForView } from './commands/view';
 import { store, type EditorState } from './store';
 import { getPencil } from './pencilMarks';
 // Pencil marks: already loaded for the screen (this module itself loads only when exporting).
