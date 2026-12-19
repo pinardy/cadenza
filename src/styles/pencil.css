@@ -155,3 +155,29 @@
     display: none !important;
   }
 }
+
+/* --- Write notes: handwriting ink, and a glyph that could not be read ----------------------------- */
+.pencil-layer.is-drawing.tool-write {
+  cursor: crosshair;
+}
+
+.handwriting-ink.is-failed {
+  stroke: #c8372d;
+  animation: handwriting-fade 1.6s ease-in forwards;
+}
+
+@keyframes handwriting-fade {
+  0%,
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handwriting-ink.is-failed {
+    animation: none;
+  }
+}

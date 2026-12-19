@@ -329,7 +329,9 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       <p className="setup-note">
         Pencil marks: turn on Pencil (top bar or menu) and draw on the score with a finger, stylus or mouse. Choose pencil, highlighter or eraser, a colour, a
         thickness or a stamp; two fingers still scroll and zoom, and once a stylus has drawn, fingers scroll. Marks stay with their bar, show in the score or
-        part they were drawn in, undo like any edit and print unless turned off in the menu.
+        part they were drawn in, undo like any edit and print unless turned off in the menu. Write notes (the note tool in the palette) turns what you draw on
+        a staff into notes: a filled head and stem is a quarter (add flags for eighths and 16ths), a loop with a stem a half, a loop alone a whole; a zigzag
+        is a quarter rest and a dot beside a note dots it.
       </p>
       <p className="setup-note">
         Not sure what a key does? Press it: its name shows at the top of the keypad. Undo is at the top. Your scores are kept in this browser as you work (open

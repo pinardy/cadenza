@@ -10,7 +10,8 @@ import { addMark, clearMarks, hasMarks, removeMarkIds, type PencilColour, type P
 import { applyScore } from './commands/history';
 import { store } from './store';
 
-export type PencilTool = 'pencil' | 'highlighter' | 'eraser' | 'stamp';
+/** `write`: handwriting, strokes read as notes and rests (state/handwriting.ts), not kept as marks. */
+export type PencilTool = 'pencil' | 'highlighter' | 'eraser' | 'stamp' | 'write';
 /** Line thickness: fine, medium, bold. */
 export type PencilSize = 0 | 1 | 2;
 
@@ -41,7 +42,7 @@ function loadPrefs(): Prefs {
 }
 
 const prefs = loadPrefs();
-const TOOLS: PencilTool[] = ['pencil', 'highlighter', 'eraser', 'stamp'];
+const TOOLS: PencilTool[] = ['pencil', 'highlighter', 'eraser', 'stamp', 'write'];
 const COLOURS: PencilColour[] = ['graphite', 'red', 'blue'];
 let state: PencilState = {
   on: false,
