@@ -11,7 +11,7 @@ import type { Clef, TimeSig } from '../model/types';
 import { displayShift } from '../model/written';
 import { store, useEditor } from '../state/store';
 import { CLEFS, ENDINGS, KEY_CHOICES, TimeField } from './BarSettings';
-import { applyBarChange, endingStart, MAX_INSERT, type BarChange, type BarDialogKind, type BarTarget, type InsertWhere } from './BarDialog';
+import { applyBarChange, endingStart, MAX_INSERT, type BarChange, type BarDialogKind, type BarTarget, type InsertWhere } from './barChange';
 import { Modal } from './Modal';
 
 interface Props {
