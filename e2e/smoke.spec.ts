@@ -414,6 +414,7 @@ test('Share… hands a PDF to the share sheet, and downloads a MIDI file the bro
   await dialog.getByText('MIDI', { exact: true }).click();
   const download = page.waitForEvent('download');
   await dialog.getByRole('button', { name: 'Download' }).click();
-  expect((await download).suggestedFilename()).toBe('Ode to Joy.mid');
+  // WebKit turns spaces in a download's name into underscores.
+  expect((await download).suggestedFilename()).toMatch(/^Ode[ _]to[ _]Joy\.mid$/);
   await expect(page.getByRole('status')).toContainText('cannot share MIDI files');
 });
