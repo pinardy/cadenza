@@ -246,6 +246,41 @@ test('desktop: the keypad is docked beside the score page, under a status bar', 
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
 });
 
+test('desktop status bar: zooms with the slider, goes to a page and switches the view', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the status bar is desktop only');
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const bar = page.locator('.status-bar');
+
+  await bar.getByRole('slider', { name: 'Zoom' }).fill('150');
+  const value = bar.getByRole('button', { name: /zoom: back to 100%/ });
+  await expect(value).toHaveText('150%');
+  await value.click();
+  await expect(value).toHaveText('100%');
+
+  // A page break after the first bar makes two pages. Go to page 2: the item follows the page in view.
+  await menu(page, 'Page break', 'Layout');
+  await bar.getByRole('button', { name: 'Page 1 of 2' }).click();
+  const field = bar.getByRole('spinbutton', { name: 'Go to page' });
+  await expect(field).toBeFocused();
+  await field.fill('2');
+  await field.press('Enter');
+  await expect(bar.getByRole('button', { name: 'Page 2 of 2' })).toBeVisible();
+  await expect(page.locator('svg.page').last()).toBeInViewport();
+
+  // The view menu, by keyboard and by mouse: continuous view has no pages, a part names itself.
+  const view = bar.getByRole('button', { name: /^View: Full score/ });
+  await view.press('ArrowDown');
+  await expect(bar.getByRole('menuitemradio', { name: 'Page view' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(bar.getByRole('button', { name: /^Page \d+ of/ })).toBeHidden();
+  await expect(view).toBeFocused();
+  await view.click();
+  await bar.getByRole('menuitemradio', { name: / part$/ }).first().click();
+  await expect(bar.getByRole('button', { name: /^View: (?!Full score).+, continuous view$/ })).toBeVisible();
+});
+
 test('phone: the keypad is docked at the bottom, writes a note from the piano keys, and the File drawer opens', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'the phone layout');
   const keypad = page.getByRole('region', { name: 'Keypad' });
