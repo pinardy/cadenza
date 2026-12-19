@@ -15,6 +15,15 @@ test('docks the keypad in a touch-sized side panel on a landscape iPad', async (
   await expect(page.getByRole('menubar')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'File menu' })).toBeVisible();
 
+  // The tab at its edge hides it and brings it back. (Before the drag below: Chromium drops the click
+  // of a tap that comes straight after a synthetic touch drag.)
+  const hide = page.getByRole('button', { name: 'Hide the keypad panel' });
+  expect((await hide.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await hide.tap();
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show the keypad panel' }).tap();
+  await expect(panel.getByRole('button', { name: 'Quarter note' })).toBeVisible();
+
   // The resize strip is a touch target, and a finger drag widens the panel.
   const handle = page.getByRole('separator', { name: 'Keypad panel width' });
   const box = (await handle.boundingBox())!;
@@ -29,12 +38,4 @@ test('docks the keypad in a touch-sized side panel on a landscape iPad', async (
   await touch('touchMove', x - 60);
   await touch('touchEnd', x - 60);
   await expect.poll(async () => (await panel.boundingBox())!.width).toBeGreaterThan(width + 40);
-
-  // The tab at its edge hides it and brings it back.
-  const hide = page.getByRole('button', { name: 'Hide the keypad panel' });
-  expect((await hide.boundingBox())!.width).toBeGreaterThanOrEqual(44);
-  await hide.tap();
-  await expect(panel).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show the keypad panel' }).tap();
-  await expect(panel.getByRole('button', { name: 'Quarter note' })).toBeVisible();
 });
