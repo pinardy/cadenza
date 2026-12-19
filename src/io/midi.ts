@@ -75,6 +75,38 @@ export const GM_PROGRAMS: Record<string, number> = {
   glockenspiel: 9,
   // --- Percussion (drum staves play on channel 10 whatever the program) ---
   timpani: 47,
+  // --- More instruments (where two share a program, the first listed is the one read back) ---
+  harp: 46,
+  'string-section': 48,
+  recorder: 74,
+  harmonica: 22,
+  'soprano-sax': 64,
+  'alto-flute': 73,
+  contrabassoon: 70,
+  tuba: 58,
+  euphonium: 58,
+  'bass-trombone': 57,
+  cornet: 56,
+  flugelhorn: 56,
+  organ: 19,
+  harpsichord: 6,
+  'electric-piano': 4,
+  celesta: 8,
+  accordion: 21,
+  'steel-guitar': 25,
+  'jazz-guitar': 26,
+  'electric-guitar': 27,
+  'distortion-guitar': 30,
+  ukulele: 24,
+  'upright-bass': 32,
+  'mezzo-soprano': 52,
+  'baritone-voice': 52,
+  choir: 52,
+  vibraphone: 11,
+  marimba: 12,
+  xylophone: 13,
+  'synth-lead': 81,
+  'synth-pad': 89,
 };
 
 /** Channel 10, counted from 0: General MIDI's drum channel. */
@@ -537,6 +569,11 @@ function instrumentForProgram(program: number, clef: Clef): string | null {
   if (program === 52 || program === 53 || program === 54) return clef === 'bass' ? 'bass-voice' : 'soprano';
   if (exact) return exact[0];
   if (program < 8) return 'piano';
+  if (program >= 8 && program < 16) return 'vibraphone';
+  if (program >= 16 && program < 24) return 'organ';
+  if (program >= 48 && program < 52) return 'string-section';
+  if (program >= 80 && program < 88) return 'synth-lead';
+  if (program >= 88 && program < 96) return 'synth-pad';
   if (program >= 24 && program < 32) return 'guitar';
   if (program >= 32 && program < 40) return 'bass-guitar';
   if (program >= 44 && program < 52) return clef === 'bass' ? 'cello' : 'violin';
@@ -830,8 +867,8 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
     const partName = name || inst.name;
     const low = Math.min(...g.notes.map((n) => n.note));
     const high = Math.max(...g.notes.map((n) => n.note));
-    if (instrument === 'piano' && low < 60 && high >= 60) {
-      // Piano: the hands are found from where each is playing (see splitHands).
+    if (inst.staves.length > 1 && low < 60 && high >= 60) {
+      // Piano (and other braced instruments): the hands are found from where each is playing (see splitHands).
       const { upper, lower } = splitHands(g.notes);
       handsSplit ||= upper.some((n) => n.note < 60) || lower.some((n) => n.note >= 60);
       const group = uid();

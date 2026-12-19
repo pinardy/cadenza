@@ -36,7 +36,7 @@ export const PACKS = [
   { id: 'oboe', label: 'Oboe', from: FLUID, name: 'oboe', lo: 58, hi: 91, step: 3, kind: 'sustained' },
   { id: 'cor-anglais', label: 'Cor anglais', from: FLUID, name: 'english_horn', lo: 52, hi: 84, step: 3, kind: 'sustained' },
   { id: 'clarinet', label: 'Clarinet', from: FLUID, name: 'clarinet', lo: 34, hi: 94, step: 3, kind: 'sustained' },
-  { id: 'bassoon', label: 'Bassoon', from: FLUID, name: 'bassoon', lo: 34, hi: 76, step: 3, kind: 'sustained' },
+  { id: 'bassoon', label: 'Bassoon', from: FLUID, name: 'bassoon', lo: 22, hi: 76, step: 3, kind: 'sustained' },
   { id: 'alto-sax', label: 'Alto saxophone', from: FLUID, name: 'alto_sax', lo: 49, hi: 82, step: 3, kind: 'sustained' },
   { id: 'tenor-sax', label: 'Tenor saxophone', from: FLUID, name: 'tenor_sax', lo: 43, hi: 76, step: 3, kind: 'sustained' },
   { id: 'baritone-sax', label: 'Baritone sax', from: FLUID, name: 'baritone_sax', lo: 36, hi: 70, step: 3, kind: 'sustained' },
@@ -46,6 +46,29 @@ export const PACKS = [
   { id: 'guitar', label: 'Guitar', from: FLUID, name: 'acoustic_guitar_nylon', lo: 40, hi: 88, step: 3, kind: 'struck' },
   // Only every fifth semitone is published for the choir; keep them all.
   { id: 'choir', label: 'Voices (aah)', from: PEPPER, name: 'choir_aahs', lo: 36, hi: 96, step: 5, kind: 'sustained' },
+  // --- More instruments ---
+  { id: 'strings', label: 'String section', from: FLUID, name: 'string_ensemble_1', lo: 28, hi: 100, step: 3, kind: 'sustained' },
+  { id: 'harp', label: 'Harp', from: FLUID, name: 'orchestral_harp', lo: 24, hi: 102, step: 3, kind: 'struck' },
+  { id: 'soprano-sax', label: 'Soprano saxophone', from: FLUID, name: 'soprano_sax', lo: 55, hi: 88, step: 3, kind: 'sustained' },
+  { id: 'harmonica', label: 'Harmonica', from: FLUID, name: 'harmonica', lo: 60, hi: 96, step: 3, kind: 'sustained' },
+  { id: 'tuba', label: 'Tuba', from: FLUID, name: 'tuba', lo: 25, hi: 70, step: 3, kind: 'sustained' },
+  { id: 'organ', label: 'Organ', from: FLUID, name: 'drawbar_organ', lo: 24, hi: 96, step: 3, kind: 'sustained' },
+  { id: 'harpsichord', label: 'Harpsichord', from: FLUID, name: 'harpsichord', lo: 29, hi: 89, step: 3, kind: 'struck' },
+  // Electric piano also plays the celesta and vibraphone (bell-like, and they die away).
+  { id: 'electric-piano', label: 'Electric piano', from: FLUID, name: 'electric_piano_1', lo: 28, hi: 106, step: 3, kind: 'struck' },
+  { id: 'accordion', label: 'Accordion', from: FLUID, name: 'accordion', lo: 41, hi: 92, step: 3, kind: 'sustained' },
+  // Marimba also plays the xylophone, an octave up.
+  { id: 'marimba', label: 'Marimba', from: FLUID, name: 'marimba', lo: 36, hi: 105, step: 3, kind: 'struck' },
+  { id: 'timpani', label: 'Timpani', from: FLUID, name: 'timpani', lo: 36, hi: 60, step: 3, kind: 'struck' },
+  { id: 'steel-guitar', label: 'Steel-string guitar', from: FLUID, name: 'acoustic_guitar_steel', lo: 40, hi: 88, step: 3, kind: 'struck' },
+  { id: 'electric-guitar', label: 'Electric guitar', from: FLUID, name: 'electric_guitar_clean', lo: 40, hi: 88, step: 3, kind: 'struck' },
+  { id: 'jazz-guitar', label: 'Jazz guitar', from: PEPPER, name: 'electric_guitar_jazz', lo: 36, hi: 91, step: 5, kind: 'struck' },
+  { id: 'distortion-guitar', label: 'Distortion guitar', from: FLUID, name: 'distortion_guitar', lo: 40, hi: 88, step: 3, kind: 'struck' },
+  { id: 'bass-guitar', label: 'Bass guitar', from: FLUID, name: 'electric_bass_finger', lo: 28, hi: 67, step: 3, kind: 'struck' },
+  { id: 'upright-bass', label: 'Upright bass', from: FLUID, name: 'acoustic_bass', lo: 28, hi: 67, step: 3, kind: 'struck' },
+  { id: 'voices-ooh', label: 'Choir (ooh)', from: PEPPER, name: 'voice_oohs', lo: 36, hi: 96, step: 5, kind: 'sustained' },
+  { id: 'synth-pad', label: 'Synth pad', from: FLUID, name: 'pad_2_warm', lo: 36, hi: 96, step: 4, kind: 'sustained' },
+  { id: 'synth-lead', label: 'Synth lead', from: FLUID, name: 'lead_2_sawtooth', lo: 45, hi: 93, step: 4, kind: 'sustained' },
 ];
 
 const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
