@@ -29,8 +29,11 @@ test.afterEach(() => expect(errors).toEqual([]));
 /** Open a menu: on desktop (1280 × 720 with a mouse) the menu bar's, else (phone) the File drawer. */
 async function openMenu(page: Page, name = 'File') {
   const bar = page.getByRole('menubar');
+  const drawer = page.getByRole('button', { name: 'File menu' });
+  // Wait for whichever this layout has: right after a reload the app may not have rendered yet.
+  await expect(bar.or(drawer)).toBeVisible();
   if (await bar.isVisible()) await bar.getByRole('menuitem', { name, exact: true }).click();
-  else await page.getByRole('button', { name: 'File menu' }).click();
+  else await drawer.click();
 }
 
 async function menu(page: Page, item: string, from = 'File') {
