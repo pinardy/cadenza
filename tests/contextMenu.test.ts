@@ -3,7 +3,7 @@ import { exampleScore } from '../src/model/example';
 import { firstSelection } from '../src/model/score';
 import { store } from '../src/state/store';
 import type { CommandLayer } from '../src/ui/keymap';
-import { contextAction, contextNodes, selectionKind, type ContextKind } from '../src/ui/contextMenuModel';
+import { closeContextMenu, contextAction, contextMenuAt, contextNodes, selectionKind, type ContextKind } from '../src/ui/contextMenuModel';
 import { shownItems, type MenuCtx, type ShownNode } from '../src/ui/menuModel';
 
 const noop = () => undefined;
@@ -44,5 +44,13 @@ describe('right-click menu', () => {
     expect(selectionKind({ ...s, item: 'dyn:e1' })).toBe('mark');
     expect(selectionKind({ ...s, selection: null })).toBeNull();
     expect(['note', 'chord', 'rest']).toContain(selectionKind(s));
+  });
+
+  it('opens for the selection on Shift + F10 without the menu mounted (Firefox and Safari send no contextmenu)', () => {
+    const score = exampleScore();
+    store.set({ score, selection: firstSelection(score), range: null, item: null, freeText: null });
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true }));
+    expect(contextMenuAt()).toMatchObject({ kind: 'note', keyboard: true });
+    closeContextMenu();
   });
 });

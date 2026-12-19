@@ -67,3 +67,24 @@ export function openForSelection(): boolean {
   openContextMenu({ x: r ? r.left + Math.min(r.width, 24) : 40, y: r ? r.bottom + 2 : 80, kind, keyboard: true });
   return true;
 }
+
+const isTyping = (el: Element | null) => !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
+
+/**
+ * Shift + F10 or the menu key, with focus on the score. Listened for here, not in the menu: the menu
+ * is only mounted (and its chunk only fetched) once open. Chromium also fires contextmenu for these
+ * keys; Firefox and Safari don't.
+ */
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      const key = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey);
+      if (!key || openAt || document.querySelector('dialog[open]')) return;
+      const active = document.activeElement;
+      if (isTyping(active) || (active && active !== document.body && !active.closest('.sheet-inner'))) return;
+      if (openForSelection()) e.preventDefault();
+    },
+    true,
+  );
+}

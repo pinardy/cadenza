@@ -11,27 +11,12 @@ import { useBindings } from './keymapStore';
 import { Items, scoreFocus, useMenuCtx } from './MenuBar';
 import { itemsOf, moveInMenu, typeAhead } from './menuKeys';
 import { runAction, shownItems, type AppActions, type MenuAction } from './menuModel';
-import { closeContextMenu, contextAction, contextMenuAt, contextNodes, onContextMenuChange, openForSelection, type ContextKind, type ContextMenuAt } from './contextMenuModel';
+import { closeContextMenu, contextAction, contextMenuAt, contextNodes, onContextMenuChange, type ContextKind, type ContextMenuAt } from './contextMenuModel';
 
 const LABELS: Record<ContextKind, string> = { note: 'Note', chord: 'Chord', rest: 'Rest', bar: 'Bar', mark: 'Mark', text: 'Text', range: 'Passage' };
 
-const isTyping = (el: Element | null) => !!el && (el.matches('input, textarea, select') || (el as HTMLElement).isContentEditable);
-
 export function ScoreContextMenu({ app }: { app: AppActions }) {
   const at = useSyncExternalStore(onContextMenuChange, contextMenuAt, () => null);
-
-  // Shift + F10 or the menu key, with focus on the score.
-  useEffect(() => {
-    const down = (e: globalThis.KeyboardEvent) => {
-      const key = e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey);
-      if (!key || document.querySelector('dialog[open]')) return;
-      const active = document.activeElement;
-      if (isTyping(active) || (active && active !== document.body && !active.closest('.sheet-inner'))) return;
-      if (openForSelection()) e.preventDefault();
-    };
-    window.addEventListener('keydown', down, true);
-    return () => window.removeEventListener('keydown', down, true);
-  }, []);
 
   if (!at) return null;
   return createPortal(<OpenContextMenu key={`${at.x},${at.y},${at.kind}`} at={at} app={app} />, document.body);
