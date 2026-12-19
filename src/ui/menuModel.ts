@@ -103,6 +103,11 @@ export type MenuNode = string | SubMenu;
 export interface TopMenu {
   id: string;
   label: string;
+  /**
+   * The access letter: underlined in the label while the menu bar has keyboard focus, when typing it
+   * opens the menu. One of the label's letters, different for every menu.
+   */
+  access: string;
   items: MenuNode[];
 }
 
@@ -230,6 +235,7 @@ export const ACTION_LIST: MenuAction[] = [
   a('arrange.stepDown', 'Down a step in the key', () => void cmd.diatonicPassage(-1), { disabled: needRange, hint: 'stepDown', terms: 'diatonic transpose transform' }),
   k('addBar', 'Add a bar at the end', { terms: 'measure append' }),
   a('edit.insertBar', 'Insert a bar before this one', () => cmd.insertBarBefore(), { disabled: needSel, terms: 'measure add' }),
+  a('edit.insertBars', 'Insert bars…', () => openBarDialog('insert'), { terms: 'measure add several many multiple empty', detail: 'Several bars at once: before or after this bar, or at the end' }),
   a('edit.deleteBar', 'Delete this bar', () => cmd.deleteSelectedBar(), { disabled: needSel, terms: 'measure remove' }),
   k('resetPosition', 'Reset position', { disabled: (c) => (c.s.selection || c.s.range || c.s.item ? null : 'Select a mark or notes first.'), terms: 'dragged moved mark' }),
 
@@ -335,7 +341,7 @@ export const ACTION_LIST: MenuAction[] = [
       if (part) cmd.setClefAtSelection(part, clef);
     }, { disabled: needSel, terms: 'clef change' }),
   ),
-  a('notations.clef', 'Clef…', () => openBarDialog('clef'), { terms: 'clef change', detail: 'From the selected bar on' }),
+  a('notations.clef', 'Clef…', () => openBarDialog('clef'), { terms: 'clef change', detail: 'From the selected bar or note on' }),
   a('notations.key', 'Key signature…', () => openBarDialog('key'), { terms: 'key change sharps flats', detail: 'From the selected bar on' }),
   a('notations.time', 'Time signature…', () => openBarDialog('time'), { terms: 'meter time change', detail: 'From the selected bar on' }),
   ...BARLINES.map(([kind, label]) => a(`barline.${kind}`, label, () => cmd.setBarlineAtSelection(kind), { disabled: needSel, terms: 'barline repeat' })),
@@ -418,11 +424,13 @@ export const MENUS: TopMenu[] = [
   {
     id: 'file',
     label: 'File',
+    access: 'F',
     items: ['file.library', 'file.new', 'open', 'file.example', 'file.saveTemplate', SEP, 'save', 'saveAs', SEP, 'file.export', 'exportPdf', 'file.print', 'file.printParts'],
   },
   {
     id: 'edit',
     label: 'Edit',
+    access: 'E',
     items: [
       'undo',
       'redo',
@@ -445,6 +453,7 @@ export const MENUS: TopMenu[] = [
       SEP,
       'addBar',
       'edit.insertBar',
+      'edit.insertBars',
       'edit.deleteBar',
       'resetPosition',
     ],
@@ -452,6 +461,7 @@ export const MENUS: TopMenu[] = [
   {
     id: 'view',
     label: 'View',
+    access: 'V',
     items: [
       'zoomIn',
       'zoomOut',
@@ -483,6 +493,7 @@ export const MENUS: TopMenu[] = [
   {
     id: 'notes',
     label: 'Notes',
+    access: 'N',
     items: [
       'pencil',
       'notes.chord',
@@ -507,6 +518,7 @@ export const MENUS: TopMenu[] = [
   {
     id: 'notations',
     label: 'Notations',
+    access: 'o',
     items: [
       'tie',
       'slur',
@@ -534,16 +546,19 @@ export const MENUS: TopMenu[] = [
   {
     id: 'text',
     label: 'Text',
+    access: 'T',
     items: ['lyrics', 'lyricsVerse2', 'chordSymbol', SEP, 'tempoText', 'expressionText', 'staffText', 'systemText', 'rehearsalMark', SEP, 'fingering', 'figuredBass', 'romanNumeral', SEP, 'text.noteNames'],
   },
   {
     id: 'play',
     label: 'Play',
+    access: 'P',
     items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.metronome', 'play.mixer', 'play.film'],
   },
   {
     id: 'layout',
     label: 'Layout',
+    access: 'L',
     items: [
       'layout.systemBreak',
       'layout.pageBreak',
@@ -564,6 +579,7 @@ export const MENUS: TopMenu[] = [
   {
     id: 'review',
     label: 'Review',
+    access: 'R',
     items: [
       'saveVersion',
       'review.versions',
@@ -580,6 +596,7 @@ export const MENUS: TopMenu[] = [
   {
     id: 'help',
     label: 'Help',
+    access: 'H',
     items: ['help', 'commandSearch', 'help.keys'],
   },
 ];
