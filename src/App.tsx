@@ -48,7 +48,7 @@ const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.Mi
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
 // Go to bar
 const GoToBarDialog = lazy(() => import('./ui/GoToBarDialog').then((m) => ({ default: m.GoToBarDialog })));
-// Properties panel (desktop): a chunk of its own, since phones and tablets never show it.
+// Properties panel (desktop, and wide tablets): a chunk of its own, since phones never show it.
 const PropertiesPanel = lazy(() => import('./ui/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
 // Review: versions, comments, timeline
 const CompareBar = lazy(() => import('./ui/VersionsSheet').then((m) => ({ default: m.CompareBar })));
@@ -167,7 +167,7 @@ export function App() {
   // --- Desktop layout: the score column with the piano under it, the docked side panel and the status bar ---
   const layout = useLayout();
   const desktop = layout === 'desktop';
-  // Wide touch screens (an iPad held sideways): the docked side panel too, but no Properties and no status bar.
+  // Wide touch screens (an iPad held sideways): the docked side panel too, with Properties at touch size, but no status bar.
   const docked = layout !== 'phone';
   const sidePanel = useEditor((s) => s.sidePanel);
 
@@ -207,7 +207,7 @@ export function App() {
         onFilm={film}
         onMixer={mixer}
         sidePanel={docked ? sidePanelMenu : undefined}
-        properties={desktop ? propertiesMenu : undefined}
+        properties={docked ? propertiesMenu : undefined}
       />
       <Timeline />
       <PrintComments />
@@ -220,11 +220,9 @@ export function App() {
             </div>
             {sidePanel ? (
               <SidePanel onHelp={help} onTranspose={transpose} typingText={typingText} typingFree={typingFree}>
-                {desktop && (
-                  <Suspense fallback={null}>
-                    <PropertiesPanel onTranspose={transpose} />
-                  </Suspense>
-                )}
+                <Suspense fallback={null}>
+                  <PropertiesPanel onTranspose={transpose} touchLayout={!desktop} />
+                </Suspense>
               </SidePanel>
             ) : (
               <SidePanelToggle open={false} />

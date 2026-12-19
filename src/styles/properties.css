@@ -270,3 +270,128 @@
     color: var(--on-brass);
   }
 }
+
+/* --- tablet-props --- */
+/* Wide touch screens (an iPad held sideways, src/ui/useLayout.ts): Properties sits under the keypad in
+ * the docked side panel, as on desktop, with every control a 44 px touch target. Desktop keeps the
+ * compact sizes above. */
+
+/* The heading stays at the top of the panel while Properties scrolls under it, so fold and close stay in reach. */
+.workspace.is-wide .props-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  gap: 6px;
+  padding: 4px 8px;
+  background: var(--surface);
+}
+
+.workspace.is-wide .props-toggle {
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 16px;
+}
+
+.workspace.is-wide .props-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  font-size: 26px;
+}
+
+.workspace.is-wide .props {
+  font-size: 15px;
+}
+
+.workspace.is-wide .props-section {
+  gap: 10px;
+  padding: 12px 14px 18px;
+}
+
+.workspace.is-wide .props-where,
+.workspace.is-wide .props-hint,
+.workspace.is-wide .props-empty {
+  font-size: 14px;
+}
+
+.workspace.is-wide .props-row {
+  grid-template-columns: 88px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 44px;
+}
+
+.workspace.is-wide .props-row-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+/* 16 px text: iOS zooms the page into a focused field with smaller text. */
+.workspace.is-wide .props .field,
+.workspace.is-wide .props-field {
+  min-height: 44px;
+  padding: 8px 10px;
+  font-size: 16px;
+}
+
+.workspace.is-wide .props .btn,
+.workspace.is-wide .props-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 15px;
+}
+
+.workspace.is-wide .props-actions,
+.workspace.is-wide .props-bar .row {
+  gap: 8px;
+}
+
+.workspace.is-wide .props-checks {
+  gap: 4px 20px;
+}
+
+.workspace.is-wide .props-check {
+  gap: 10px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.workspace.is-wide .props-check input {
+  width: 24px;
+  height: 24px;
+}
+
+/* As many 44 px buttons as the panel's width takes (six at the usual width, the rest wrap). */
+.workspace.is-wide .props-toggles {
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+}
+
+.workspace.is-wide .props-toggle-btn {
+  height: 44px;
+}
+
+.workspace.is-wide .props-offset {
+  gap: 8px;
+}
+
+.workspace.is-wide .props-bar,
+.workspace.is-wide .props-bar .form-grid,
+.workspace.is-wide .props-bar .bar-structure {
+  gap: 10px;
+}
+
+.workspace.is-wide .props-bar .labelled {
+  gap: 4px;
+  font-size: 14px;
+}
+
+.workspace.is-wide .props-bar .labelled .field {
+  font-size: 16px;
+}
+
+/* The bar's markers (chips that remove one) and its small text buttons. */
+.workspace.is-wide .props-bar .chip,
+.workspace.is-wide .props-bar .link-button {
+  min-width: 44px;
+  min-height: 44px;
+}

@@ -7,7 +7,7 @@
  * Every control goes through the command layer (src/state/commands.ts), one undo step per change,
  * so the score redraws as it is changed.
  */
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { BASE_TICKS, tupletStack } from '../model/durations';
 import { FREE_TEXT_PLACES, FREE_TEXT_STYLES, findFreeText, type FreeTextPlace, type FreeTextStyle } from '../model/freetext';
 import { findOwner, GROUP_KINDS, ITEM_LABELS, parseItemKey, verticalOnly, type ItemGroup } from '../model/offsets';
@@ -62,13 +62,20 @@ function loadCollapsed(): boolean {
   }
 }
 
-/** The Properties panel. `onTranspose` opens the Transpose dialog (the passage section offers it). */
-export function PropertiesPanel({ onTranspose }: { onTranspose?: () => void }) {
+/**
+ * The Properties panel. `onTranspose` opens the Transpose dialog (the passage section offers it).
+ * `touchLayout`: a wide tablet (no menu bar), where the File menu shows the panel again and unfolding
+ * it scrolls it into view under the keypad.
+ */
+export function PropertiesPanel({ onTranspose, touchLayout }: { onTranspose?: () => void; touchLayout?: boolean }) {
   const shown = useEditor((s) => s.properties);
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const bodyId = useId();
   if (!shown) return null;
-  const collapse = () => {
+  const collapse = (e: MouseEvent<HTMLElement>) => {
+    // Tablets: the keypad fills most of the panel, so an unfolded Properties comes up to the top.
+    const section = e.currentTarget.closest('section');
+    if (touchLayout && collapsed) requestAnimationFrame(() => section?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
     setCollapsed(!collapsed);
     try {
       localStorage.setItem(COLLAPSED_KEY, collapsed ? '0' : '1');
@@ -84,7 +91,7 @@ export function PropertiesPanel({ onTranspose }: { onTranspose?: () => void }) {
             Properties
           </button>
         </h2>
-        <button type="button" className="props-close" aria-label="Hide Properties" title="Hide Properties (View → Properties shows it again)" onClick={() => toggleProperties(false)}>
+        <button type="button" className="props-close" aria-label="Hide Properties" title={`Hide Properties (${touchLayout ? 'the File menu' : 'View → Properties'} shows it again)`} onClick={() => toggleProperties(false)}>
           ×
         </button>
       </header>
