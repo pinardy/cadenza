@@ -124,13 +124,18 @@ describe.each(views)('incremental engraving (%s)', (_, view) => {
   }
 
   it('draws again only the system an edit changed', () => {
-    const score = music(2, 120);
+    // Short systems (a break every three bars) make many systems, and a second page, of few notes.
+    const score = music(2, 24);
+    score.bars.forEach((b, m) => {
+      if (m % 3 === 2) b.breakAfter = 'system';
+    });
     const el = host();
     const first = engrave(el, score, { ...optsFor(score), incremental: true });
     expect(first.systems.length).toBeGreaterThan(6);
     const before = drawings(el);
     const pagesBefore = Array.from(el.querySelectorAll('svg.page'));
-    const bar = 80;
+    // The middle bar of its system: an edit in a system's first or last bar draws the system next to it again too.
+    const bar = 19;
     const edited = raise(score, 1, bar);
     const layout = engrave(el, edited, { ...optsFor(edited), incremental: true });
     const after = drawings(el);
