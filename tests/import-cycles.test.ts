@@ -14,10 +14,7 @@ const SOURCES = new Map(
 );
 
 /** Known cycles (each a sorted group of files that import each other). Do not add to this list: break the cycle instead. */
-const KNOWN = [
-  // The lazy dialogs import their host's helpers (applyBarChange, endingStart); moving those to their own module breaks it.
-  ['ui/BarDialog.tsx', 'ui/BarDialogs.tsx'],
-];
+const KNOWN: string[][] = [];
 
 const STATIC = /^[ \t]*(import|export)\s+(type\s+)?([^'";]*?)\s*from\s*['"]([^'"]+)['"]/gm;
 const BARE = /^[ \t]*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]\s*\)/gm;
