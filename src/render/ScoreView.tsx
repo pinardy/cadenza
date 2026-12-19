@@ -16,6 +16,7 @@ import { touch } from '../ui/guide';
 import { CheckMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
 import { engravePrint, setPageZoom, startEngrave, type DrawTarget, type EngraveJob, type EngraveOptions, type Layout } from './engrave';
+import { drawInSlices, type SliceDriver } from './slices';
 import { houseFontsReady, houseOf, loadHouseFonts } from './house';
 import { FilmLayer } from './FilmLayer';
 import { ReviewLayer } from '../ui/ReviewLayer';
@@ -90,6 +91,9 @@ export function ScoreView() {
   const drawnRef = useRef<Layout | null>(null);
   // Performance: a big score is drawn in steps, the first view first and the rest while the browser is idle.
   const jobRef = useRef<EngraveJob | null>(null);
+  const slicesRef = useRef<SliceDriver | null>(null);
+  /** A far place (gone to, scrolled to, played) is being drawn to in slices: said on screen while it lasts. */
+  const [reaching, setReaching] = useState(false);
   // Drawing later runs outside React (idle callbacks, scroll, taps): an error there is thrown again while rendering,
   // so an error boundary around the view still catches it.
   const [, setFailed] = useState(0);
@@ -105,15 +109,29 @@ export function ScoreView() {
     drawnRef.current = next;
     layoutRef.current = next;
     setLayout(next);
+    // The slices show the layout when they arrive (or are done); until then they show nothing while hurrying.
+    setReaching(false);
   }, []);
-  /** Draw on (now) down to `target`; nothing to do once it is drawn. */
+  /**
+   * Draw on down to `target`: now when it is near, else in slices that follow one another (the layout
+   * shows once it is reached). Nothing to do once it is drawn and shown.
+   */
   const drawTo = useCallback(
     (target: DrawTarget) => {
       const job = jobRef.current;
-      if (!job || job.done) return;
+      if (!job) return;
       try {
-        const next = job.drawTo(target);
-        if (next !== layoutRef.current) show(next);
+        if (!job.reached(target)) {
+          drawnRef.current = job.drawTo({ ...target, limit: DRAW_NOW_MS });
+          if (!job.reached(target) && slicesRef.current) {
+            slicesRef.current.hurry(target);
+            setReaching(true);
+            return;
+          }
+        }
+        // What the slices drew since the layout was last shown is looked at now: show it.
+        const drawn = drawnRef.current;
+        if (drawn && drawn !== layoutRef.current && !covers(layoutRef.current, target)) show(drawn);
       } catch (err) {
         job.cancel();
         fail(err);
@@ -189,18 +207,28 @@ export function ScoreView() {
     const { width, scale, wantedBar } = engraveWith.current;
     // Performance: only the systems an edit changed are drawn again.
     const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true };
-    // Performance: draw what shows (and a screen more) and the selected bar now, the rest while the browser is idle.
+    // Performance: draw what shows (and a little more) and the selected bar now, the rest in slices (see drawInSlices).
     const host = hostRef.current;
     const desk = host.closest('.desk')?.getBoundingClientRect();
-    const below = (desk ? desk.bottom + desk.height : 2 * window.innerHeight) - host.getBoundingClientRect().top;
+    const below = (desk ? desk.bottom + desk.height / 4 : 1.25 * window.innerHeight) - host.getBoundingClientRect().top;
     const job = startEngrave(host, score, opts, { y: Math.max(0, below / scale), bar: wantedBar >= 0 ? wantedBar : undefined, budget: 30 });
     jobRef.current = job;
     show(job.layout);
     restorePinch();
     if (job.done) return;
-    const stop = drawWhenIdle(job, show, fail);
+    // The rest in slices. What a slice draws is kept, and shown (which costs: the layers over the score follow) when it is needed.
+    const slices = drawInSlices(job, {
+      drawn: (next) => (drawnRef.current = next),
+      show,
+      fail: (err) => {
+        setReaching(false);
+        fail(err);
+      },
+    });
+    slicesRef.current = slices;
     return () => {
-      stop();
+      slices.stop();
+      slicesRef.current = null;
       job.cancel();
     };
   }, [score, visible, pageOpts, multiRests, partName, engraveKey, sized, concertPitch, viewed, noteNames, fontsLoaded, show, fail]);
@@ -243,7 +271,7 @@ export function ScoreView() {
     if (!host || !desk) return;
     let frame = 0;
     const onScroll = () => {
-      if (frame || !jobRef.current || jobRef.current.done) return;
+      if (frame || !jobRef.current || (jobRef.current.done && drawnRef.current === layoutRef.current)) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         const bottom = desk.getBoundingClientRect().bottom - host.getBoundingClientRect().top;
@@ -260,7 +288,7 @@ export function ScoreView() {
   /** A tap below what is drawn so far draws down to it first. */
   function drawDownTo(clientY: number) {
     const host = hostRef.current;
-    if (host && jobRef.current && !jobRef.current.done) drawTo({ y: (clientY - host.getBoundingClientRect().top) / (layoutRef.current?.zoom ?? 1) + 40 });
+    if (host && jobRef.current) drawTo({ y: (clientY - host.getBoundingClientRect().top) / (layoutRef.current?.zoom ?? 1) + 40 });
   }
 
   const selectedBox = useMemo(
@@ -617,6 +645,11 @@ export function ScoreView() {
 
   return (
     <div className="desk">
+      {reaching && (
+        <div className="drawing-note" role="status">
+          <span>Drawing the score…</span>
+        </div>
+      )}
       <PencilPalette />
       <div className={`paper${pageOpts ? ' is-pages' : ''}`}>
         {pageOpts ? null : (
@@ -775,29 +808,12 @@ function rangeBands(layout: Layout, range: Range, capacity: (measureIdx: number)
 
 // --- Performance: drawing the rest of a big score in steps ---------------------------------------
 
-/** Draw the rest of `job` while the browser is idle, showing it now and then; returns a stop function. */
-function drawWhenIdle(job: EngraveJob, show: (layout: Layout) => void, fail: (err: unknown) => void): () => void {
-  const idle = window.requestIdleCallback ?? ((cb: IdleRequestCallback) => window.setTimeout(() => cb({ didTimeout: false, timeRemaining: () => 12 }), 1));
-  const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-  let shown = performance.now();
-  let task = 0;
-  const step = (deadline: IdleDeadline) => {
-    const end = performance.now() + Math.max(12, deadline.timeRemaining());
-    let layout: Layout;
-    try {
-      layout = job.run(() => performance.now() < end);
-    } catch (err) {
-      job.cancel();
-      fail(err);
-      return;
-    }
-    // Showing a layout makes the layers over the score work again: not after every step.
-    if (job.done || performance.now() - shown > 500) {
-      show(layout);
-      shown = performance.now();
-    }
-    if (!job.done) task = idle(step, { timeout: 1000 });
-  };
-  task = idle(step, { timeout: 1000 });
-  return () => cancel(task);
+/** How long drawing down to a place wanted now (scrolled to, gone to, played) may hold the page up; past that it goes on in slices. */
+const DRAW_NOW_MS = 40;
+
+/** Whether the layout shown reaches `target`. */
+function covers(layout: Layout | null, target: DrawTarget): boolean {
+  const last = layout?.systems.at(-1);
+  if (!last) return false;
+  return (target.bar === undefined || last.lastMeasure >= target.bar) && (target.y === undefined || last.bottom >= target.y);
 }

@@ -64,7 +64,7 @@ export function selectionStatus({ score, selection, range, item }: Pick<StatusSt
 }
 
 /** Every item's text, for the bar and for tests. `page` is null outside page view (or before the pages are drawn). */
-export function statusText(s: StatusState, page: { at: number; of: number } | null = null, file: FileStatus | null = null) {
+export function statusText(s: StatusState, page: PagePosition | null = null, file: FileStatus | null = null) {
   return {
     selection: selectionStatus(s),
     playing: s.playing && s.playhead ? `Playing · ${placeLabel(s.score, s.playhead.measureIdx, s.playhead.tick)}` : null,
@@ -75,15 +75,22 @@ export function statusText(s: StatusState, page: { at: number; of: number } | nu
         ? 'Concert pitch'
         : 'Transposed score'
       : null,
-    page: page && page.of > 0 ? `Page ${page.at} of ${page.of}` : null,
+    page: page && page.of > 0 ? `Page ${page.at} of ${page.about ? 'about ' : ''}${page.of}` : null,
     zoom: `${Math.round(s.zoom * 100)}%`,
     file: file ? (file.edited ? 'Unsaved changes' : 'Saved') : null,
   };
 }
 
+/** `about`: a long score is still being drawn, so the count of pages is a guess for now. */
+interface PagePosition {
+  at: number;
+  of: number;
+  about?: boolean;
+}
+
 /** Page view: which page is in view, from the pages drawn on the desk (svg.page), as the score scrolls or is drawn again. */
-function usePagePosition(on: boolean): { at: number; of: number } | null {
-  const [pos, setPos] = useState<{ at: number; of: number } | null>(null);
+function usePagePosition(on: boolean): PagePosition | null {
+  const [pos, setPos] = useState<PagePosition | null>(null);
   useEffect(() => {
     if (!on) {
       setPos(null);
@@ -103,12 +110,18 @@ function usePagePosition(on: boolean): { at: number; of: number } | null {
       // The page in view: the last one whose top is above a point 40% down the desk.
       const box = desk.getBoundingClientRect();
       const line = box.top + box.height * 0.4;
-      let at = 1;
-      pages.forEach((page, i) => {
-        if (page.getBoundingClientRect().top <= line) at = i + 1;
-      });
+      // Pages follow one another down the desk: halve the search (a long score has hundreds).
+      let lo = 0;
+      let hi = pages.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (pages[mid].getBoundingClientRect().top <= line) lo = mid;
+        else hi = mid - 1;
+      }
+      const at = lo + 1;
       const of = pages.length;
-      setPos((p) => (p?.at === at && p.of === of ? p : { at, of }));
+      const about = !!desk.querySelector('[data-drawing]');
+      setPos((p) => (p?.at === at && p.of === of && !!p.about === about ? p : { at, of, about }));
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(measure);
@@ -118,7 +131,7 @@ function usePagePosition(on: boolean): { at: number; of: number } | null {
     stage.addEventListener('scroll', later, { capture: true, passive: true });
     window.addEventListener('resize', later);
     const observer = new MutationObserver(later);
-    observer.observe(stage, { childList: true, subtree: true });
+    observer.observe(stage, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-drawing'] });
     return () => {
       stage.removeEventListener('scroll', later, { capture: true });
       window.removeEventListener('resize', later);

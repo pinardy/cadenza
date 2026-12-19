@@ -308,7 +308,8 @@ class Store {
       if (this.saveTimer !== null) this.saveNow(prev);
       this.state = { ...prev, ...patch };
       this.persisted = this.state.score;
-      this.saveNow();
+      // Performance: writing a long score out takes a while: after it shows (leaving the page saves at once).
+      this.scheduleSave();
     } else {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();

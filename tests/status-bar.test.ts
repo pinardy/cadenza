@@ -31,6 +31,8 @@ describe('desktop status bar', () => {
     const s = state({ zoom: 1.25 });
     const t = statusText(s, { at: 1, of: 2 }, { name: 'Etude.cadenza.json', edited: true });
     expect(t).toMatchObject({ view: 'Full score', pitch: 'Transposed score', page: 'Page 1 of 2', zoom: '125%', file: 'Unsaved changes', playing: null });
+    // A long score still being drawn: the count of pages is a guess for now.
+    expect(statusText(s, { at: 3, of: 95, about: true }).page).toBe('Page 3 of about 95');
     const playing = statusText({ ...s, concertPitch: true, view: s.score.parts[1].id, playing: true, playhead: { time: 0, measureIdx: 4, tick: 2 * TICKS_PER_QUARTER } });
     expect(playing).toMatchObject({ view: 'Clarinet in B♭', pitch: 'Concert pitch', page: null, file: null });
     expect(playing.playing).toBe('Playing · Bar 5, beat 3');

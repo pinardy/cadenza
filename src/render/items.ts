@@ -100,10 +100,18 @@ function union(a: Rect | null, b: Rect): Rect {
  * Each system's drawing (its own `<svg>`) is measured once: the boxes are kept with the element,
  * relative to it, and a system that was not drawn again only has its position read. Pass
  * `fresh` to measure everything again (the fonts have just loaded).
+ *
+ * Performance: with `until` (a time, as performance.now gives it), drawings not measured yet are
+ * left for a later call once that time has passed (the first is always measured); `rest` then tells
+ * how many were left. A long score just drawn is so measured in slices.
  */
-export function measureItems(host: HTMLElement, zoom: number, fresh = false): ItemBox[] {
+export function measureItems(host: HTMLElement, zoom: number, fresh = false, until = Infinity, progress?: { rest: number }): ItemBox[] {
+  if (fresh) generation += 1;
+  let rest = 0;
+  let any = false;
+  const late = () => any && performance.now() >= until;
   const origin = host.getBoundingClientRect();
-  const roots = Array.from(host.querySelectorAll<SVGSVGElement>('svg')).filter((svg) => !svg.parentElement?.closest('svg'));
+  const roots = outerDrawings(host);
   const found: Found[] = [];
   const add = (list: Found[], at: DOMRect) => {
     const dx = (at.left - origin.left) / zoom;
@@ -113,22 +121,40 @@ export function measureItems(host: HTMLElement, zoom: number, fresh = false): It
   for (const root of roots) {
     // A page holds its systems as nested drawings: each is measured on its own.
     const paged = root.classList.contains('page');
-    const systems = paged ? Array.from(root.querySelectorAll<SVGSVGElement>(':scope > g > svg')) : [root];
+    const systems = paged ? Array.from(root.children).flatMap((g) => (g.localName === 'g' ? Array.from(g.children).filter(isSvg) : [])) : [root];
     for (const svg of systems) {
       const at = svg.getBoundingClientRect();
-      let kept = fresh ? undefined : measured.get(svg);
-      if (!kept || kept.zoom !== zoom || kept.w !== at.width || kept.h !== at.height) {
-        kept = { zoom, w: at.width, h: at.height, found: measureIn(svg, at, zoom) };
+      let kept = measured.get(svg);
+      if (!kept || kept.generation !== generation || kept.zoom !== zoom || kept.w !== at.width || kept.h !== at.height) {
+        if (late()) {
+          rest += 1;
+          continue;
+        }
+        kept = { generation, zoom, w: at.width, h: at.height, found: measureIn(svg, at, zoom) };
         measured.set(svg, kept);
+        any = true;
       }
       add(kept.found, at);
     }
     // Anything drawn on a page outside its systems.
+    // Performance: measured once per page too, while it holds the same drawings at the same size (a page laid out again is a new element).
     if (paged) {
       const at = root.getBoundingClientRect();
-      add(measureIn(root, at, zoom, new Set(systems)), at);
+      let kept = measuredPages.get(root);
+      if (kept?.generation !== generation) kept = undefined;
+      if (!kept || kept.zoom !== zoom || kept.w !== at.width || kept.h !== at.height || kept.systems.length !== systems.length || kept.systems.some((svg, i) => svg !== systems[i])) {
+        if (late()) {
+          rest += 1;
+          continue;
+        }
+        kept = { generation, zoom, w: at.width, h: at.height, systems, found: measureIn(root, at, zoom, new Set(systems)) };
+        measuredPages.set(root, kept);
+        any = true;
+      }
+      add(kept.found, at);
     }
   }
+  if (progress) progress.rest = rest;
   // An item drawn in pieces (a slur over a system break) is one box around all of them.
   const byKey = new Map<string, Found>();
   for (const f of found) {
@@ -148,6 +174,21 @@ export function measureItems(host: HTMLElement, zoom: number, fresh = false): It
   return out;
 }
 
+const isSvg = (el: Element): el is SVGSVGElement => el.localName === 'svg';
+
+/** The drawings in `host` that are not inside another (performance: found without looking through what they hold, which in a long score is a great deal). */
+function outerDrawings(host: Element): SVGSVGElement[] {
+  const out: SVGSVGElement[] = [];
+  const walk = (el: Element) => {
+    for (const child of Array.from(el.children)) {
+      if (isSvg(child)) out.push(child);
+      else walk(child);
+    }
+  };
+  walk(host);
+  return out;
+}
+
 /** One item's ink and handles as found in one drawing. */
 interface Found {
   key: string;
@@ -156,7 +197,12 @@ interface Found {
 }
 
 /** What was found in each system's drawing, relative to its top left corner. */
-const measured = new WeakMap<Element, { zoom: number; w: number; h: number; found: Found[] }>();
+/** Raised to measure everything again: what was measured before no longer counts. */
+let generation = 0;
+const measured = new WeakMap<Element, { generation: number; zoom: number; w: number; h: number; found: Found[] }>();
+
+/** What was found on each page outside its systems' drawings, relative to its top left corner. */
+const measuredPages = new WeakMap<Element, { generation: number; zoom: number; w: number; h: number; systems: SVGSVGElement[]; found: Found[] }>();
 
 function moveFound(f: Found, dx: number, dy: number): Found {
   const handles: Found['handles'] = {};
