@@ -10,6 +10,7 @@ import { FreeTextBar } from './FreeTextEntry';
 import { Icon } from './icons';
 import { Keypad } from './Keypad';
 import { TextEntryBar } from './lazyParts';
+import { usePanelKeyboard } from './usePanelKeyboard';
 
 /** The tab at the panel's edge that hides it, or (with the panel hidden) brings it back. */
 export function SidePanelToggle({ open }: { open: boolean }) {
@@ -81,11 +82,13 @@ export function SidePanel({
   children?: ReactNode;
 }) {
   const width = useEditor((s) => s.sidePanelWidth);
+  const scroll = useRef<HTMLDivElement>(null);
+  usePanelKeyboard(scroll);
   return (
     <aside id="side-panel" className="side-panel" aria-label="Tools" style={{ width }}>
       <Resizer />
       <SidePanelToggle open />
-      <div className="side-panel-scroll">
+      <div className="side-panel-scroll" ref={scroll}>
         {typingText && <TextEntryBar />}
         {typingFree && <FreeTextBar />}
         <div className="side-panel-keys" hidden={typingText || typingFree}>

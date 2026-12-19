@@ -89,7 +89,7 @@ interface TopBarProps {
 /** The menu group left open last time. */
 let lastGroup: string | null = null;
 
-function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm'> & { onExport: () => void }) {
+function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport, properties }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm' | 'properties'> & { onExport: () => void }) {
   const [open, setOpen] = useState(false);
   // Menu hints follow the keymap (src/ui/keymap.ts), so a rebinding shows here too.
   const bindings = useBindings();
@@ -215,6 +215,8 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           {item('Go to bar…', openGoToBar, hint('goToBar'))}
           {/* Performance mode */}
           {item('Perform (full screen)', startPerformance, hint('perform'))}
+          {/* Wide tablets: the Properties panel under the keypad (there is no View menu to hold it). */}
+          {properties && item(properties.shown ? 'Hide Properties' : 'Show Properties', properties.toggle)}
           <hr />
           {embedded ? (
             note('Your scores are kept in this browser as you work. To save or export files, or print, open the app in its own tab.')
@@ -540,7 +542,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
 
   return (
     <header className="topbar">
-      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} />
+      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} properties={properties} />
       {/* Score library: a Scores button (wider screens) and the title, which opens it too. */}
       <button type="button" className="tool tool-labelled lib-open" aria-label="Scores" title="Your scores" onClick={onLibrary}>
         <Icon name="library" />
