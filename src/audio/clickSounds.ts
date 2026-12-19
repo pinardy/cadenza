@@ -36,11 +36,11 @@ export interface ClickVoice {
 
 const VOICES: Record<ClickSound, { accent: ClickVoice; beat: ClickVoice }> = {
   click: { accent: { freq: 1760, peak: 0.5, decay: 0.05 }, beat: { freq: 1320, peak: 0.3, decay: 0.05 } },
-  woodblock: { accent: { freq: 1250, peak: 0.6, decay: 0.07 }, beat: { freq: 900, peak: 0.4, decay: 0.06 } },
+  woodblock: { accent: { freq: 1250, peak: 0.42, decay: 0.07 }, beat: { freq: 900, peak: 0.28, decay: 0.06 } },
   beep: { accent: { freq: 1568, peak: 0.35, decay: 0.09 }, beat: { freq: 1047, peak: 0.22, decay: 0.08 } },
   cowbell: { accent: { freq: 680, peak: 0.28, decay: 0.22 }, beat: { freq: 540, peak: 0.17, decay: 0.16 } },
   // The downbeat is a half-open hat: a little lower, louder and longer than the closed beat.
-  hihat: { accent: { freq: 6500, peak: 0.7, decay: 0.14 }, beat: { freq: 8000, peak: 0.4, decay: 0.045 } },
+  hihat: { accent: { freq: 6500, peak: 0.36, decay: 0.14 }, beat: { freq: 8000, peak: 0.32, decay: 0.045 } },
 };
 
 export function clickVoice(sound: ClickSound, accent: boolean): ClickVoice {
