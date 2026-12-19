@@ -214,6 +214,131 @@
   .status-item.is-edited {
     color: var(--brass);
   }
+
+  /* --- Status bar controls: the view menu, Go to page and the zoom (StatusBar.tsx) --- */
+  /* The popups open above the bar, so it cannot clip: the selection text shrinks instead. */
+  .status-bar {
+    overflow: visible;
+  }
+
+  .status-slot {
+    position: relative;
+    flex: none;
+    display: flex;
+  }
+
+  .status-item:focus-visible {
+    outline-offset: -2px;
+  }
+
+  button.status-item.is-open {
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .status-menu-button::after {
+    content: '';
+    margin-left: 6px;
+    border: 4px solid transparent;
+    border-top-width: 0;
+    border-bottom: 5px solid currentColor;
+    opacity: 0.7;
+  }
+
+  .status-bar .status-popup {
+    position: absolute;
+    top: auto;
+    bottom: calc(100% + 5px);
+    left: auto;
+    right: 0;
+    z-index: 60;
+    white-space: nowrap;
+  }
+
+  .status-bar .menubar-menu {
+    min-width: 190px;
+    max-height: calc(100dvh - 60px);
+  }
+
+  .status-bar .menubar-item:hover:not(:focus) {
+    background: var(--surface-hover);
+  }
+
+  .status-bar .menubar-menu :focus-visible {
+    outline: none;
+  }
+
+  .status-page-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 13.5px;
+    box-shadow: var(--shadow-float), 0 0 0 1px var(--line-soft);
+  }
+
+  .status-page-form :focus-visible {
+    outline-color: var(--cobalt);
+  }
+
+  .status-page-form .field {
+    width: 64px;
+    min-height: 30px;
+    padding: 2px 6px;
+  }
+
+  .status-page-form .btn {
+    min-height: 30px;
+    padding: 2px 12px;
+  }
+
+  .status-zoom {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding-left: 4px;
+    box-shadow: inset 1px 0 0 var(--ink-high);
+  }
+
+  .status-zoom .status-item {
+    box-shadow: none;
+  }
+
+  .status-item.status-zoom-step {
+    justify-content: center;
+    width: 22px;
+    padding: 0;
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .status-zoom-step:disabled {
+    opacity: 0.4;
+  }
+
+  .status-zoom-slider {
+    width: 96px;
+    height: 16px;
+    margin: 0 2px;
+    accent-color: var(--brass);
+  }
+
+  .status-item.status-zoom-value {
+    justify-content: flex-end;
+    min-width: 46px;
+    padding: 0 6px;
+  }
+
+  /* The dividers between the items, now that some sit in a slot. */
+  .status-gap ~ .status-slot + .status-item,
+  .status-gap ~ .status-slot + .status-slot > .status-item,
+  .status-gap ~ .status-item + .status-slot > .status-item,
+  .status-gap ~ .status-zoom + .status-item {
+    box-shadow: inset 1px 0 0 var(--ink-high);
+  }
 }
 
 /* --- tablet-dock --- */

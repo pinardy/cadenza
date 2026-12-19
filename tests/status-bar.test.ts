@@ -1,8 +1,13 @@
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { describe, expect, it } from 'vitest';
 import { TICKS_PER_QUARTER } from '../src/model/durations';
 import { newScore } from '../src/model/score';
 import type { NoteEvent } from '../src/model/types';
-import { statusText, type StatusState } from '../src/ui/StatusBar';
+import { store } from '../src/state/store';
+import { fitZoom, StatusBar, statusText, type StatusState } from '../src/ui/StatusBar';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function state(patch: Partial<StatusState> = {}): StatusState {
   const score = newScore({ title: 'Test', instruments: ['violin', 'clarinet'], bars: 8 });
@@ -29,5 +34,41 @@ describe('desktop status bar', () => {
     const playing = statusText({ ...s, concertPitch: true, view: s.score.parts[1].id, playing: true, playhead: { time: 0, measureIdx: 4, tick: 2 * TICKS_PER_QUARTER } });
     expect(playing).toMatchObject({ view: 'Clarinet in B♭', pitch: 'Concert pitch', page: null, file: null });
     expect(playing.playing).toBe('Playing · Bar 5, beat 3');
+  });
+
+  it('fits a page to the desk in 5% steps, within the zoom range', () => {
+    const page = { width: 800, height: 1130 };
+    expect(fitZoom('width', 1, page, { width: 1024, height: 700 })).toBe(1.25);
+    expect(fitZoom('page', 1, page, { width: 1024, height: 700 })).toBe(0.55);
+    expect(fitZoom('width', 1, page, { width: 4000, height: 700 })).toBe(2);
+  });
+
+  it('switches the view from its menu and zooms with the slider', () => {
+    const s = state();
+    store.set({ score: s.score, view: 'all', zoom: 1, page: { ...store.get().page, pageView: true } });
+    const host = document.body.appendChild(document.createElement('div'));
+    const root = createRoot(host);
+    act(() => root.render(createElement(StatusBar)));
+    const click = (el: Element | null | undefined) => act(() => el?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    const choose = (name: string) => {
+      click(host.querySelector('[aria-haspopup="menu"]'));
+      click([...host.querySelectorAll('[role="menuitemradio"]')].find((el) => el.textContent === name));
+    };
+
+    choose('Clarinet in B♭ part');
+    expect(store.get().view).toBe(s.score.parts[1].id);
+    expect(host.querySelector('[role="menu"]')).toBeNull();
+    choose('Continuous view');
+    expect(store.get().page.pageView).toBe(false);
+
+    const slider = host.querySelector<HTMLInputElement>('input[type="range"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(slider, '150');
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(store.get().zoom).toBe(1.5);
+    expect(slider.getAttribute('aria-valuetext')).toBe('150%');
+    act(() => root.unmount());
+    host.remove();
   });
 });
