@@ -40,7 +40,15 @@ test('Write notes: a filled head and a stem drawn on an empty bar becomes a quar
   await stroke(page, head);
   await stroke(page, [[x + 0.6 * sp, y], [x + 0.6 * sp, y - 3.5 * sp]]);
 
-  await expect.poll(() => heads.count()).toBeGreaterThan(before);
+  await expect
+    .poll(() => heads.count())
+    .toBeGreaterThan(before)
+    .catch(async (e: Error) => {
+      // Say what the app made of the strokes, for a failure on CI.
+      const notices = await page.locator('.notice').allTextContents();
+      const ink = await page.locator('.pencil-layer path').count();
+      throw new Error(`${e.message}\nnotices: ${JSON.stringify(notices)}; ink paths: ${ink}; staff ${JSON.stringify(staff)}`);
+    });
   await expect(page.locator('.notice')).toHaveCount(0);
   // One undo step takes it away again.
   await page.keyboard.press('Control+z');
