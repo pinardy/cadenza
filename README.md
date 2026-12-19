@@ -7,7 +7,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 ## ✨ Features
 
 - 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
-- 🎺 **Instruments:** full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar tablature and techniques, cues and ossias.
+- 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar, bass and ukulele tablature and techniques, cues and ossias.
 - ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, and drag any mark into place. Undo survives reloads.
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
 - 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.

@@ -4,7 +4,7 @@
 import { barCapacity, barTicks, durTicks, eventTicks, type BarTime, GRID, MAX_TUPLET_DEPTH, scaleByTuplets, snap, TICKS_PER_QUARTER, TUPLET_RATIOS, valueForTicks } from '../model/durations';
 import { kindText, stepText } from '../model/chords';
 import { buildMeasure, type NoteMarks, type RawNote, type RawTuplet } from '../model/edit';
-import { guessInstrument, type Transposition } from '../model/instruments';
+import { guessInstrument, instrumentFromName, type Transposition } from '../model/instruments';
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
 import { concertKeyOf, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
 import { clampKey } from '../model/pitch';
@@ -44,7 +44,7 @@ import { rehearsalLetter } from '../model/textmarks';
 import type { NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
 // Drag items
 import type { ItemOffsets, Offset, OffsetKind } from '../model/types';
-import { dropDefaultStrings, isFretted, tuningOf, tuningsFor } from '../model/guitar';
+import { dropDefaultStrings, isFretted, isFrettedBass, tuningOf, tuningsFor } from '../model/guitar';
 // Guitar techniques
 import { readGuitarTech, readTabString, settleGuitarTech } from './guitarXml';
 // Theory tools: figured bass and Roman numerals.
@@ -976,9 +976,12 @@ function readPart(
   const rawName = name || `Part ${partNo + 1}`;
   const parts: Part[] = [];
   const group = staves > 1 ? uid() : undefined;
+  const named = staves > 1 ? instrumentFromName(rawName) : null;
+  const braced = named && named.staves.length > 1 ? named : null;
   for (let s = 0; s < staves; s++) {
     const clef = clefs[s] ?? (s === 0 ? 'treble' : 'bass');
-    const instrument = staves > 1 ? 'piano' : clef === 'percussion' ? guessPercussion(rawName, lines[s] ?? 5) : guessInstrument(rawName, clef, transposition).id;
+    // A braced instrument: a piano unless the name says another (harp, organ, marimba...).
+    const instrument = staves > 1 ? (braced?.id ?? 'piano') : clef === 'percussion' ? guessPercussion(rawName, lines[s] ?? 5) : guessInstrument(rawName, clef, transposition).id;
     parts.push({
       id: uid(),
       name: rawName,
@@ -1246,9 +1249,15 @@ function applyTabRead(parts: Part[], read: TabRead, staves: number, guess: (clef
     const strings = read.tunings.get(s);
     if (!isFretted(part.instrument)) {
       const guessed = guess(read.tabClef.has(s) ? 'treble' : part.clef);
-      part.instrument = isFretted(guessed) ? guessed : strings && strings.length <= 5 && strings[0] < 36 ? 'bass-guitar' : 'guitar';
+      part.instrument = isFretted(guessed)
+        ? guessed
+        : strings && strings.length <= 5 && strings[0] < 36
+          ? 'bass-guitar'
+          : strings && strings.length === 4 && Math.min(...strings) >= 55
+            ? 'ukulele'
+            : 'guitar';
     }
-    if (read.tabClef.has(s)) part.clef = part.instrument === 'bass-guitar' ? 'bass' : 'treble';
+    if (read.tabClef.has(s)) part.clef = isFrettedBass(part.instrument) ? 'bass' : 'treble';
     part.tab = mode;
     const match = strings && tuningsFor(part.instrument).find((t) => t.strings.join() === strings.join());
     if (match && match.id !== tuningOf({ instrument: part.instrument }).id) part.tuning = match.id;

@@ -15,7 +15,7 @@ import type { Measure, NoteEvent, Part, Pitch, Score, SlashKind, TabMode } from 
 export interface Tuning {
   id: string;
   label: string;
-  /** Open strings as MIDI numbers, lowest (string 6 on a guitar) first. */
+  /** Open strings as MIDI numbers, from the string furthest from the top (string 6 on a guitar) first; a ukulele's G is re-entrant. */
   strings: number[];
 }
 
@@ -29,10 +29,24 @@ export const TUNINGS: Tuning[] = [
   { id: 'bass-standard', label: 'Bass: standard (E A D G)', strings: [28, 33, 38, 43] },
   { id: 'bass-drop-d', label: 'Bass: drop D (D A D G)', strings: [26, 33, 38, 43] },
   { id: 'bass-five', label: 'Bass: five strings (B E A D G)', strings: [23, 28, 33, 38, 43] },
+  { id: 'uke-standard', label: 'Ukulele: standard (G C E A, high G)', strings: [67, 60, 64, 69] },
+  { id: 'uke-low-g', label: 'Ukulele: low G (G C E A)', strings: [55, 60, 64, 69] },
+  { id: 'uke-d', label: 'Ukulele: D tuning (A D F♯ B)', strings: [69, 62, 66, 71] },
 ];
 
 /** Instruments that can show tablature, and the tuning each starts in. */
-const FRETTED: Record<string, string> = { guitar: 'standard', 'bass-guitar': 'bass-standard' };
+const FRETTED: Record<string, string> = {
+  guitar: 'standard',
+  'steel-guitar': 'standard',
+  'electric-guitar': 'standard',
+  'jazz-guitar': 'standard',
+  'distortion-guitar': 'standard',
+  ukulele: 'uke-standard',
+  'bass-guitar': 'bass-standard',
+};
+
+/** The set of tunings a tuning belongs to: guitar, bass or ukulele (from its id's prefix). */
+const tuningSet = (id: string): string => /^(bass|uke)-/.exec(id)?.[1] ?? '';
 
 /** The highest fret tablature will use. */
 export const MAX_FRET = 24;
@@ -43,10 +57,15 @@ export function isFretted(instrument: string): boolean {
   return instrument in FRETTED;
 }
 
-/** Tunings offered for an instrument: guitar tunings for a guitar, bass tunings for a bass. */
+/** Tunings offered for an instrument: guitar tunings for a guitar, bass tunings for a bass, ukulele tunings for a ukulele. */
 export function tuningsFor(instrument: string): Tuning[] {
-  const bass = instrument === 'bass-guitar';
-  return TUNINGS.filter((t) => t.id.startsWith('bass-') === bass);
+  const set = tuningSet(FRETTED[instrument] ?? 'standard');
+  return TUNINGS.filter((t) => tuningSet(t.id) === set);
+}
+
+/** Whether a fretted instrument is a bass (its tablature goes under a bass clef). */
+export function isFrettedBass(instrument: string): boolean {
+  return tuningSet(FRETTED[instrument] ?? '') === 'bass';
 }
 
 export function tuningOf(part: Pick<Part, 'instrument' | 'tuning'>): Tuning {
@@ -330,6 +349,24 @@ export function chordShape(text: string, tuning?: Tuning): ChordShape | null {
   const quality = shapeQuality(chord.quality);
   if (quality === null) return null;
   const root = (((PITCH_CLASS[chord.root] + chord.alter) % 12) + 12) % 12;
+  if (tuning && tuningSet(tuning.id) === 'uke') return ukuleleShape(root, quality, tuning);
+  return guitarShape(root, quality, tuning);
+}
+
+/**
+ * A ukulele's four strings are a guitar's top four tuned up a fourth (G C E A against D G B E), so
+ * its shape for a chord is the top of the guitar shape for the chord a fourth lower.
+ */
+function ukuleleShape(root: number, quality: string, tuning: Tuning): ChordShape | null {
+  const up = tuning.strings[tuning.strings.length - 1] - STANDARD[5];
+  const guitar = guitarShape((((root - up) % 12) + 12) % 12, quality);
+  if (!guitar) return null;
+  const frets = guitar.frets.slice(2);
+  const barre = guitar.barre !== undefined && frets[0] === guitar.barre && frets[3] === guitar.barre ? guitar.barre : undefined;
+  return { frets, ...(barre !== undefined ? { barre } : {}) };
+}
+
+function guitarShape(root: number, quality: string, tuning?: Tuning): ChordShape | null {
   let shape: ChordShape | null = OPEN[`${root}:${quality}`] ? { frets: OPEN[`${root}:${quality}`] } : null;
   if (!shape) {
     const eFret = (root - 4 + 12) % 12;
