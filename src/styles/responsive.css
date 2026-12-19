@@ -87,7 +87,7 @@
     box-shadow:
       0 0 0 1px rgba(255, 255, 255, 0.04) inset,
       var(--shadow-float);
-    --key: 46px;
+    --key: max(var(--key-min), calc(46px * var(--key-scale)));
   }
 
   /*

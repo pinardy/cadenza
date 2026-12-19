@@ -104,10 +104,8 @@ button.chip.is-on {
   color: #fff;
 }
 
-@media (prefers-color-scheme: dark) {
-  button.chip.is-on {
-    color: var(--on-brass);
-  }
+:where(:root[data-theme='dark']) button.chip.is-on {
+  color: var(--on-brass);
 }
 
 /* --- Sampled sounds (Practice sheet) --------------------------------------------------------- */

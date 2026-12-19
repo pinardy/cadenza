@@ -33,6 +33,7 @@ import { openBarDialog } from './BarDialog';
 import { openShare } from './ShareDialog';
 import { canShareFiles } from '../io/share';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
+import { appearance, setAppearance, KEYPAD_SIZE_LABELS, THEME_LABELS, type KeypadSize, type ThemeChoice } from '../state/appearance';
 import { COMMAND_BY_ID, COMMANDS, type CommandLayer } from './keymap';
 import type { SearchEntry } from './commandSearch';
 import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND } from '../audio/clickSounds';
@@ -260,6 +261,12 @@ export const ACTION_LIST: MenuAction[] = [
   a('view.noteNamesBeside', 'Beside the notes', () => cmd.setNoteNames('beside'), { checked: (c) => c.s.noteNames === 'beside', radio: true, terms: 'note names letters teaching' }),
   k('timeline', 'Timeline', { checked: (c) => c.timeline, terms: 'overview navigator bars strip' }),
   a('view.colourVoices', 'Colour voices', () => cmd.toggleColourVoices(), { checked: (c) => c.s.colourVoices, terms: 'voice colors colours v2 green' }),
+  ...(Object.keys(THEME_LABELS) as ThemeChoice[]).map((t) =>
+    a(`view.theme.${t}`, THEME_LABELS[t], () => setAppearance({ theme: t }), { radio: true, checked: () => appearance().theme === t, terms: 'theme appearance dark mode light mode night colours colors' }),
+  ),
+  ...(Object.keys(KEYPAD_SIZE_LABELS) as KeypadSize[]).map((k) =>
+    a(`view.keypad.${k}`, KEYPAD_SIZE_LABELS[k], () => setAppearance({ keypad: k }), { radio: true, checked: () => appearance().keypad === k, terms: 'keypad size keys bigger smaller touch' }),
+  ),
   a('view.piano', 'Piano keyboard', () => cmd.togglePiano(), { checked: (c) => c.s.showPiano, terms: 'keys on-screen' }),
   a('view.keypadPanel', 'Keypad panel', (c) => c.app.sidePanel?.toggle(), { checked: (c) => !!c.app.sidePanel?.shown, hidden: (c) => !c.app.sidePanel, terms: 'side panel palette keypad' }),
   a('view.properties', 'Properties', (c) => c.app.properties?.toggle(), { checked: (c) => !!c.app.properties?.shown, hidden: (c) => !c.app.properties, terms: 'inspector panel' }),
@@ -496,6 +503,9 @@ export const MENUS: TopMenu[] = [
       'view.properties',
       'timeline',
       'view.piano',
+      SEP,
+      { sub: 'theme', label: 'Theme', items: ids('view.theme.', Object.keys(THEME_LABELS)) },
+      { sub: 'keypadSize', label: 'Keypad size', items: ids('view.keypad.', Object.keys(KEYPAD_SIZE_LABELS)) },
       SEP,
       'perform',
     ],

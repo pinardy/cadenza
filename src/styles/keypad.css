@@ -14,7 +14,38 @@
 .keypad {
   padding: 4px max(6px, env(safe-area-inset-right)) 5px max(6px, env(safe-area-inset-left));
   color: var(--on-ink);
-  --key: 44px;
+  --key: max(var(--key-min), calc(44px * var(--key-scale)));
+}
+
+/*
+ * Keypad size (View menu, Setup → View; src/state/appearance.ts): --key-scale sets the height of the
+ * keys, --key-face the size of what is drawn on them. On touch screens keys stay at least 44px high,
+ * so Small there draws smaller faces on keys of the usual height.
+ */
+:root {
+  --key-scale: 1;
+  --key-min: 0px;
+}
+
+:root[data-keypad='small'] {
+  --key-scale: 0.86;
+  --key-face: 0.86;
+}
+
+:root[data-keypad='large'] {
+  --key-scale: 1.18;
+  --key-face: 1.15;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --key-min: 44px;
+  }
+}
+
+/* Keys with a word keep their faces at size: the word fills the key already. */
+.key:not(:has(.key-text)) > * {
+  scale: var(--key-face, none);
 }
 
 /*

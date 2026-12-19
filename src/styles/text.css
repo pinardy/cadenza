@@ -35,7 +35,7 @@
       'cats head'
       'keys piano';
     column-gap: 8px;
-    --key: 32px;
+    --key: max(32px, calc(32px * var(--key-scale)));
     padding: 3px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
   }
 

@@ -263,12 +263,10 @@
   gap: 6px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .props-toggle-btn.is-on {
-    border-color: var(--brass);
-    background: var(--brass);
-    color: var(--on-brass);
-  }
+:where(:root[data-theme='dark']) .props-toggle-btn.is-on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
 }
 
 /* --- tablet-props --- */

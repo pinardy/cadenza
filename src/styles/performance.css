@@ -19,10 +19,8 @@
   -webkit-touch-callout: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  .perf {
-    background: #0b1222;
-  }
+:where(:root[data-theme='dark']) .perf {
+  background: #0b1222;
 }
 
 /* The editor under the stand takes no part (and is not read out). */
