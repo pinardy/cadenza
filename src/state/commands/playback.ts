@@ -2,6 +2,7 @@
 import { chordPlayOn, chordPlaySettings, withChordPlay, type ChordPlay } from '../../model/chordplay';
 import { player } from '../../audio/player';
 import { clampSpeed, loopRange, type PracticeSettings } from '../../audio/practice';
+import { clampClickVolume, type ClickSound } from '../../audio/clickSounds';
 import { eventAtTick, firstSelection, locate } from '../../model/score';
 import type { Selection } from '../../model/types';
 import { store } from '../store';
@@ -78,6 +79,9 @@ export function setPractice(patch: Partial<PracticeSettings>): void {
   if (patch.speed !== undefined) next.speed = clampSpeed(patch.speed);
   store.set({ practice: next });
   if (!s.playing) return;
+  // The click's sound and volume change live, from the next click.
+  player.setClick(next.clickSound, next.clickVolume);
+  if (Object.keys(patch).every((k) => k === 'clickSound' || k === 'clickVolume')) return;
   // Wait for a slider to settle before restarting, so dragging does not stutter.
   if (practiceRestart !== null) window.clearTimeout(practiceRestart);
   practiceRestart = window.setTimeout(() => {
@@ -88,6 +92,17 @@ export function setPractice(patch: Partial<PracticeSettings>): void {
     player.stop();
     startPlaybackAt(bar);
   }, 250);
+}
+
+/** Pick the metronome's sound, and hear it once (a downbeat and a beat). */
+export function setClickSound(sound: ClickSound): void {
+  setPractice({ clickSound: sound });
+  player.previewClick(sound, store.get().practice.clickVolume);
+}
+
+/** The metronome's volume, 0 to 1.5. */
+export function setClickVolume(volume: number): void {
+  setPractice({ clickVolume: clampClickVolume(volume) });
 }
 
 /** Loop bars `from` to `to` (0-based), and turn the loop on. */

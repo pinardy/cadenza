@@ -8,6 +8,7 @@ import type { Score, TimeSig } from '../model/types';
 import { applyFeel, buildTimeline, type PlayNote, type PlayPosition, type Timeline } from './timeline';
 import { playFeel } from '../model/mix';
 import { hasMovements, movementAt } from '../model/movements';
+import type { ClickSound } from './clickSounds';
 
 export interface PracticeSettings {
   /** Playback speed as a fraction of the written tempo: 0.5 to 1.5. */
@@ -21,6 +22,10 @@ export interface PracticeSettings {
   countIn: number;
   /** Part ids to hear alone. Empty means everyone plays. */
   solo: string[];
+  /** The metronome's sound (clickSounds.ts); the plain click when unset. */
+  clickSound?: ClickSound;
+  /** The metronome's volume, 0 to 1.5; 1 when unset. */
+  clickVolume?: number;
   /** Movements: play on through every movement instead of stopping at the end of the one playback starts in. */
   wholeScore?: boolean;
 }

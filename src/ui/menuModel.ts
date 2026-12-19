@@ -33,6 +33,7 @@ import { openBarDialog } from './BarDialog';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { COMMAND_BY_ID, COMMANDS, type CommandLayer } from './keymap';
 import type { SearchEntry } from './commandSearch';
+import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND } from '../audio/clickSounds';
 
 /** What the menus open that lives in the app shell (dialogs and panels). */
 export interface AppActions {
@@ -372,6 +373,9 @@ export const ACTION_LIST: MenuAction[] = [
   a('play.micSettings', 'Microphone…', () => openMicPanel(), { terms: 'mic settings tuner' }),
   a('play.practice', 'Practice…', (c) => c.app.practice(), { terms: 'speed loop count-in solo slow down' }),
   a('play.metronome', 'Metronome click', (c) => cmd.setPractice({ metronome: !c.s.practice.metronome }), { checked: (c) => c.s.practice.metronome, terms: 'click beat' }),
+  ...CLICK_SOUNDS.map((o) =>
+    a(`play.click.${o.id}`, o.label, () => cmd.setClickSound(o.id), { radio: true, checked: (c) => (c.s.practice.clickSound ?? DEFAULT_CLICK_SOUND) === o.id, terms: 'metronome click sound beat' }),
+  ),
   a('play.mixer', 'Mixer…', (c) => c.app.mixer(), { terms: 'volume pan sounds instruments mute' }),
   a('play.film', 'Video and hit points…', (c) => c.app.film(), { terms: 'film movie sync' }),
 
@@ -555,7 +559,7 @@ export const MENUS: TopMenu[] = [
     id: 'play',
     label: 'Play',
     access: 'P',
-    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.metronome', 'play.mixer', 'play.film'],
+    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.metronome', { sub: 'clickSound', label: 'Metronome sound', items: ids('play.click.', CLICK_SOUNDS.map((o) => o.id)) }, 'play.mixer', 'play.film'],
   },
   {
     id: 'layout',
