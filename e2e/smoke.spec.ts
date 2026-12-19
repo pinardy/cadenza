@@ -330,3 +330,13 @@ async function firstBytes(download: Download): Promise<string> {
   for await (const chunk of await download.createReadStream()) return new TextDecoder().decode((chunk as Uint8Array).subarray(0, 4));
   return '';
 }
+
+test('a picture dropped on the window is not opened: the notice says how to turn a scan into a score', async ({ page }) => {
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'scan.png', { type: 'image/png' }));
+    window.dispatchEvent(new DragEvent('drop', { dataTransfer: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByRole('alert')).toContainText('scan.png: a picture cannot be opened as a score.');
+  await expect(page.getByRole('alert')).toContainText('Audiveris is free');
+});

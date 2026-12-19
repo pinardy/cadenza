@@ -48,8 +48,7 @@ export async function openDropped(files: readonly File[], act: DropActions): Pro
       out.opened++;
     } else out.skipped.push(file.name);
   }
-  if (out.skipped.length) {
-    act.notify(`${out.skipped.join(', ')}: not a score file. Drop MusicXML (.musicxml, .mxl), MIDI (.mid), ABC (.abc), PDF (.pdf) or Cadenza (.json) files.`, 'error');
-  }
+  // What was skipped and why (for a picture of music, the way to turn it into a score): the wording is loaded only now.
+  if (out.skipped.length) act.notify((await import('./omrHint')).skippedMessage(out.skipped), 'error');
   return out;
 }
