@@ -14,7 +14,9 @@ import type { Score } from '../model/types';
 import type { Layout, MeasureBox } from '../render/engrave';
 import { drawMarks, HIGHLIGHTER_COLOUR, PENCIL_COLOURS, smoothPath, stampDrawing, type DrawnMark } from '../render/pencil';
 import { choosePencilStamp, choosePencilTool, commitMark, eraseMarks, getPencil, setPencil, togglePencilHidden, togglePencilMarks, usePencil, type PencilSize, type PencilTool } from '../state/pencilMarks';
-import { useEditor } from '../state/store';
+import { GLYPH_PAUSE, joinsGlyph, readGlyph } from '../model/handwriting';
+import { writeReading } from '../state/handwriting';
+import { store, useEditor } from '../state/store';
 
 // --- The picture -----------------------------------------------------------------------------------
 
@@ -66,6 +68,19 @@ interface Stroke {
   erase?: string;
 }
 
+/** Write notes: the strokes of the glyph being drawn, kept until it is read. */
+interface Glyph {
+  strokes: Pt[][];
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  spacing: number;
+}
+
+/** How long a glyph that could not be read stays on the score, in red, before it fades (ms). */
+const FAILED_INK_MS = 1600;
+
 /** Pencil marks on the score, with the drawing surface in pencil mode. */
 export function PencilLayer({ layout }: { layout: Layout }) {
   const score = useEditor((s) => s.score);
@@ -87,6 +102,12 @@ export function PencilLayer({ layout }: { layout: Layout }) {
   const pans = useRef(new Map<number, { x: number; y: number }>());
   const penSeen = useRef(false);
   const [live, setLive] = useState<{ colour: string; width: number; opacity: number } | null>(null);
+  // Write notes: the glyph being drawn, the ink on screen, and the pause that ends the glyph.
+  const glyph = useRef<Glyph | null>(null);
+  const pause = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [ink, setInk] = useState<{ strokes: Pt[][]; width: number; failed: boolean } | null>(null);
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
 
   const placed = useMemo(() => marksForView(score, view, partsInScore), [score, view, partsInScore]);
   const marks = useMemo(() => (hidden ? [] : drawMarks(layout, placed)), [layout, placed, hidden]);
@@ -95,6 +116,32 @@ export function PencilLayer({ layout }: { layout: Layout }) {
     for (const m of layout.measures) map.set(`${m.partId}:${m.measureIdx}`, m);
     return map;
   }, [layout]);
+
+  /** Read the glyph drawn so far and write it into the score; one that cannot be read shows in red, then fades. */
+  function finishGlyph() {
+    clearTimeout(pause.current);
+    const g = glyph.current;
+    glyph.current = null;
+    if (!g) return;
+    const lay = layoutRef.current;
+    const box = anchorAt(lay.measures, (g.minX + g.maxX) / 2, (g.minY + g.maxY) / 2);
+    const problem = box ? writeReading(readGlyph(g.strokes, box), box, lay.events) : 'Draw notes on a staff.';
+    if (!problem) {
+      setInk(null);
+      return;
+    }
+    store.set({ notice: { text: problem, kind: 'error' } });
+    setInk({ strokes: g.strokes, width: g.spacing * 0.2, failed: true });
+    pause.current = setTimeout(() => setInk(null), FAILED_INK_MS);
+  }
+  const finishRef = useRef(finishGlyph);
+  finishRef.current = finishGlyph;
+
+  // Leaving the tool or pencil mode reads what was drawn; unmounting drops it.
+  useEffect(() => {
+    if (!on || tool !== 'write') finishRef.current();
+  }, [on, tool]);
+  useEffect(() => () => clearTimeout(pause.current), []);
 
   // Write mode (note entry) and pencil mode take turns.
   useEffect(() => {
@@ -163,6 +210,18 @@ export function PencilLayer({ layout }: { layout: Layout }) {
     }
     const p = toLayout(e.clientX, e.clientY);
     const s = getPencil();
+    if (s.tool === 'write') {
+      clearTimeout(pause.current);
+      const g = glyph.current;
+      // A stroke far from the glyph so far starts the next one.
+      if (g && !joinsGlyph(g, p, g.spacing)) finishGlyph();
+      else if (!g) setInk(null);
+      const spacing = glyph.current?.spacing ?? anchorAt(layout.measures, p.x, p.y)?.spacing ?? 10;
+      stroke.current = { id: e.pointerId, pen: isPen, points: [p], pressures: [], client: { x: e.clientX, y: e.clientY } };
+      setLive({ colour: PENCIL_COLOURS[s.colour], width: spacing * 0.2, opacity: 0.9 });
+      glyph.current ??= { strokes: [], minX: p.x, maxX: p.x, minY: p.y, maxY: p.y, spacing };
+      return;
+    }
     if (s.tool === 'eraser') {
       const key = `pencil-erase-${Date.now()}`;
       stroke.current = { id: e.pointerId, pen: isPen, points: [p], pressures: [], client: { x: e.clientX, y: e.clientY }, erase: key };
@@ -211,6 +270,20 @@ export function PencilLayer({ layout }: { layout: Layout }) {
     setLive(null);
     if (st.erase) return;
     const s = getPencil();
+    if (s.tool === 'write') {
+      const g = glyph.current;
+      if (!g) return;
+      g.strokes.push(st.points);
+      for (const q of st.points) {
+        g.minX = Math.min(g.minX, q.x);
+        g.maxX = Math.max(g.maxX, q.x);
+        g.minY = Math.min(g.minY, q.y);
+        g.maxY = Math.max(g.maxY, q.y);
+      }
+      setInk({ strokes: [...g.strokes], width: g.spacing * 0.2, failed: false });
+      pause.current = setTimeout(() => finishRef.current(), GLYPH_PAUSE);
+      return;
+    }
     const first = st.points[0];
     const box = anchorAt(layout.measures, first.x, first.y);
     if (!box) return;
@@ -226,9 +299,11 @@ export function PencilLayer({ layout }: { layout: Layout }) {
   function onPointerCancel(e: ReactPointerEvent<SVGSVGElement>) {
     pans.current.delete(e.pointerId);
     if (stroke.current?.id === e.pointerId) cancelStroke();
+    // A glyph cut short by a scroll or a palm is read with what it has (if anything).
+    if (glyph.current && !stroke.current) pause.current = setTimeout(() => finishRef.current(), GLYPH_PAUSE);
   }
 
-  if (!on && !marks.length) return null;
+  if (!on && !marks.length && !ink) return null;
   return (
     <svg
       ref={svgRef}
@@ -249,6 +324,13 @@ export function PencilLayer({ layout }: { layout: Layout }) {
     >
       {on && <rect className="pencil-surface" x={0} y={0} width={layout.width} height={layout.height} fill="transparent" />}
       <MarkShapes marks={marks} />
+      {ink && (
+        <g className={`handwriting-ink${ink.failed ? ' is-failed' : ''}`} fill="none" strokeWidth={ink.width} strokeLinecap="round" strokeLinejoin="round">
+          {ink.strokes.map((pts, i) => (
+            <path key={i} d={smoothPath(pts)} stroke={ink.failed ? undefined : PENCIL_COLOURS[colour]} />
+          ))}
+        </g>
+      )}
       {live && <path ref={liveRef} fill="none" stroke={live.colour} strokeWidth={live.width} strokeLinecap="round" strokeLinejoin="round" opacity={live.opacity} />}
     </svg>
   );
@@ -256,7 +338,7 @@ export function PencilLayer({ layout }: { layout: Layout }) {
 
 // --- The palette ---------------------------------------------------------------------------------
 
-const TOOL_LABELS: Record<Exclude<PencilTool, 'stamp'>, string> = { pencil: 'Pencil', highlighter: 'Highlighter', eraser: 'Eraser' };
+const TOOL_LABELS: Record<Exclude<PencilTool, 'stamp'>, string> = { pencil: 'Pencil', highlighter: 'Highlighter', eraser: 'Eraser', write: 'Write notes: draw notes and rests on a staff' };
 const SIZE_LABELS = ['Fine', 'Medium', 'Bold'];
 
 function ToolIcon({ tool }: { tool: Exclude<PencilTool, 'stamp'> }) {
@@ -267,6 +349,13 @@ function ToolIcon({ tool }: { tool: Exclude<PencilTool, 'stamp'> }) {
       <svg {...common}>
         <path d="M9 15l-3 5h6l1-2M9 15l7.5-11 3.5 2.5L13 17.5z" />
         <path d="M3 21h18" stroke="#e8c200" strokeWidth={3} opacity={0.7} />
+      </svg>
+    );
+  if (tool === 'write')
+    return (
+      <svg {...common}>
+        <ellipse cx="8" cy="17.5" rx="3.2" ry="2.4" transform="rotate(-20 8 17.5)" fill="currentColor" stroke="none" />
+        <path d="M11 17V4c1.5 2.5 5 3.5 6 7" />
       </svg>
     );
   return <svg {...common}><path d="M8 20h12M5 15l8.5-8.5a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L12 18H8z" /><path d="M9.5 10.5l5 5" /></svg>;
@@ -296,7 +385,7 @@ export function PencilPalette() {
   return (
     <div className="pencil-palette" role="toolbar" aria-label="Pencil marks" onPointerDown={(e) => e.stopPropagation()}>
       <div className="pencil-group">
-        {(['pencil', 'highlighter', 'eraser'] as const).map((t) => btn(tool === t, TOOL_LABELS[t], () => choosePencilTool(t), <ToolIcon tool={t} />))}
+        {(['pencil', 'highlighter', 'eraser', 'write'] as const).map((t) => btn(tool === t, TOOL_LABELS[t], () => choosePencilTool(t), <ToolIcon tool={t} />))}
       </div>
       <div className="pencil-group" aria-label="Colour">
         {(['graphite', 'red', 'blue'] as const).map((c) =>

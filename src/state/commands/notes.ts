@@ -250,6 +250,18 @@ export interface ScoreTap {
   grace?: string;
 }
 
+/** The beat `across` (0 to 1) of the way through a bar, where a note of `value` still fits. */
+export function beatAt(score: Score, measureIdx: number, across: number, value: NoteValue): number {
+  const time = timeAt(score, measureIdx);
+  const beat = barTicks(time) / time.beats;
+  // A pickup bar is shorter: its beats are counted from where it ends.
+  const cap = capacityAt(score, measureIdx);
+  const shift = (barTicks(time) - cap) % beat;
+  const latest = Math.max(0, cap - durTicks(value.base, value.dots));
+  const onBeat = (t: number) => Math.max(0, Math.floor((t + shift) / beat) * beat - shift);
+  return Math.min(onBeat(across * cap), onBeat(latest));
+}
+
 /** A tap on the score selects; in Write mode a tap on a rest places a note there and keeps it selected. */
 export function tapScore(tap: ScoreTap): void {
   const s = store.get();
@@ -265,18 +277,8 @@ export function tapScore(tap: ScoreTap): void {
   const tapKit = kitOf(s.score, tap.partId);
   const pitch = tapKit ? drumEntry(tapKit, fromDiatonic(tap.diatonic, 0)) : fromDiatonic(tap.diatonic, key);
   if (pitch.octave < 0 || pitch.octave > 8) return;
-  let tick = loc.tick;
-  if (loc.event.measureRest) {
-    // An empty bar has one target, so use where the tap fell to choose the beat.
-    const time = timeAt(s.score, tap.measureIdx);
-    const beat = barTicks(time) / time.beats;
-    // A pickup bar is shorter: its beats are counted from where it ends.
-    const cap = capacityAt(s.score, tap.measureIdx);
-    const shift = (barTicks(time) - cap) % beat;
-    const latest = Math.max(0, cap - durTicks(s.value.base, s.value.dots));
-    const onBeat = (t: number) => Math.max(0, Math.floor((t + shift) / beat) * beat - shift);
-    tick = Math.min(onBeat(tap.across * cap), onBeat(latest));
-  }
+  // An empty bar has one target, so use where the tap fell to choose the beat.
+  const tick = loc.event.measureRest ? beatAt(s.score, tap.measureIdx, tap.across, s.value) : loc.tick;
   const result = editShown(s.score, tap.partId, s.concertPitch, (score) =>
     edit.enterNoteAt(score, tap.partId, tap.measureIdx, tick, [pitch], s.value, false, loc.voice),
   );
