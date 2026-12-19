@@ -192,3 +192,11 @@
     transform: none;
   }
 }
+
+/* Between 900px and 1280px the touch top bar's buttons are icons only (each keeps its name for
+ * screen readers and its tooltip): with their words, the title has no room on an 1194px iPad. */
+@media (min-width: 900px) and (max-width: 1279.98px) {
+  .topbar .tool-labelled > span {
+    display: none;
+  }
+}
