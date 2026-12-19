@@ -7,7 +7,8 @@ import { clearPassage, copyRange, pasteClip, rangeEnds, rangeLabel, rangeSemiton
 import { transposeScore, type Interval } from '../../model/transpose';
 import * as filters from '../../model/filters';
 import { copyFilteredLine, deleteFilteredSelection, nudgeFiltered } from './filters';
-import { apply, applyRange, auditionSelected, currentRange, dismissNotice, editRange, notify, openScore, visiblePartIds } from './shared';
+import { apply, applyRange, auditionSelected, currentRange, dismissNotice, editRange, notify, visiblePartIds } from './shared';
+import { openScore } from './open';
 import { clipboardWriteFailed, READING_CLIPBOARD, readForeign, readSystemText, writeSystemClipboard } from './systemClipboard';
 
 /** Ctrl + V with the text given (tests, and the browser checks): see paste(). */

@@ -5,7 +5,7 @@
 import { TICKS_PER_QUARTER, barTicks } from '../model/durations';
 import { capacityAt, timeAt } from '../model/score';
 import type { Score, TimeSig } from '../model/types';
-import { applyFeel, buildTimeline, type PlayNote, type PlayPosition, type Timeline } from './player';
+import { applyFeel, buildTimeline, type PlayNote, type PlayPosition, type Timeline } from './timeline';
 import { playFeel } from '../model/mix';
 import { hasMovements, movementAt } from '../model/movements';
 

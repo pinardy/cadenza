@@ -1,6 +1,6 @@
 /** Render the whole score to audio offline, with the same instruments as playback. */
 import type { Score } from '../model/types';
-import { applyFeel, buildTimeline } from './player';
+import { applyFeel, buildTimeline } from './timeline';
 import { Synth, impulseResponse } from './synth';
 import { MixGraph } from './mixer';
 import { dbToGain, masterDb, playFeel } from '../model/mix';

@@ -5,7 +5,6 @@
  */
 import { player } from '../../audio/player';
 import { loopRange } from '../../audio/practice';
-import { forgetUnlistedFile } from '../saveFile';
 import { markTarget } from '../../model/cursor';
 import type { EditResult } from '../../model/edit';
 import { firstSelection, instrumentParts, keyAt, locate, pruneVoices } from '../../model/score';
@@ -17,7 +16,6 @@ import { findFreeText, moveFreeText } from '../../model/freetext';
 import { GROUP_KINDS, moveItem, parseItemKey, pruneOffsets, removeItem, verticalOnly } from '../../model/offsets';
 import type { HairpinKind, Pitch, Score, Selection } from '../../model/types';
 import { store, type EditorState } from '../store';
-import { openInLibrary } from '../scores';
 import { noteRange, normalizeRange, rangeEnds, rangeSpan, type Range } from '../../model/range';
 import { editShown, partShift, toConcert, writtenKey } from '../../model/written';
 import { normalizeLines } from '../../model/lines';
@@ -195,25 +193,6 @@ export function startPlaybackAt(bar: number, tick?: number): void {
     s.practice,
     resume ? tick : undefined,
   );
-}
-
-// --- Files: opening a score (the open commands and pasting a whole ABC tune) ---
-/** Add a score to the library and open it. With the library off, replace the open score (it stays one undo away). */
-export function openScore(score: Score, message?: string): void {
-  if (openInLibrary(score, message)) return;
-  forgetUnlistedFile();
-  const s = store.get();
-  if (s.playing) stopPlayback();
-  store.set({
-    score,
-    selection: firstSelection(score),
-    past: [...s.past, { score: s.score, selection: s.selection }].slice(-HISTORY_LIMIT),
-    future: [],
-    coalesce: null,
-    view: 'all',
-    notice: message ? { text: message, kind: 'info' } : null,
-    ...NO_RANGE,
-  });
 }
 
 // --- Text: lyrics, chord symbols and text marks (text entry and the Properties panel) ---

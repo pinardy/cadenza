@@ -5,7 +5,7 @@
  */
 import rawManifest from 'virtual:cadenza-sounds';
 import type { Score } from '../model/types';
-import type { PlayNote } from './player';
+import type { PlayNote } from './timeline';
 import { BASS_INSTRUMENT, chordPlayInstruments } from '../model/chordplay';
 import { PIZZ_PACK, SampleBank, packFor, packsForInstrument, packsForInstruments, parseManifest, type BankIO, type PackKind, type Recording } from './samples';
 

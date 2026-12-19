@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { layoutKeyOf } from '../model/layouts';
 import { addMark, clearMarks, hasMarks, removeMarkIds, type PencilColour, type PencilMark, type PencilStamp } from '../model/pencil';
-import { applyScore } from './commands';
+import { applyScore } from './commands/history';
 import { store } from './store';
 
 export type PencilTool = 'pencil' | 'highlighter' | 'eraser' | 'stamp';

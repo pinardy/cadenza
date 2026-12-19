@@ -9,7 +9,7 @@
 import { fretEvent, type Tuning } from '../model/guitar';
 import { bendCurve, harmonicMidi, slideCurve, VIBRATO_CENTS } from '../model/guitarTech';
 import type { NoteEvent, Pitch } from '../model/types';
-import type { PlayNote } from './player';
+import type { PlayNote } from './timeline';
 
 /** How much of its written length a palm-muted note sounds, and at most how long. */
 const MUTE_LENGTH = 0.45;
