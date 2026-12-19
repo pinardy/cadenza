@@ -6,7 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
 async function stroke(page: Page, pts: [number, number][]) {
   await page.mouse.move(...pts[0]);
   await page.mouse.down();
-  for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 3 });
+  // A frame after each move, as a hand would take: a browser that merges the moves of one frame
+  // (WebKit, when busy) would otherwise drop the corners of the scribble.
+  for (const p of pts.slice(1)) {
+    await page.mouse.move(...p, { steps: 3 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+  }
   await page.mouse.up();
 }
 
@@ -27,7 +32,15 @@ test('Write notes: a filled head and a stem drawn on an empty bar becomes a quar
   await stroke(page, head);
   await stroke(page, [[x + 0.6 * sp, y], [x + 0.6 * sp, y - 3.5 * sp]]);
 
-  await expect.poll(() => heads.count()).toBeGreaterThan(before);
+  await expect
+    .poll(() => heads.count())
+    .toBeGreaterThan(before)
+    .catch(async (e: Error) => {
+      // Say what the app made of the strokes, for a failure on CI.
+      const notices = await page.locator('.notice').allTextContents();
+      const ink = await page.locator('.pencil-layer path').count();
+      throw new Error(`${e.message}\nnotices: ${JSON.stringify(notices)}; ink paths: ${ink}; staff ${JSON.stringify(staff)}`);
+    });
   await expect(page.locator('.notice')).toHaveCount(0);
   // One undo step takes it away again.
   await page.keyboard.press('Control+z');
