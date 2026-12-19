@@ -78,8 +78,8 @@ export function contextNodes(kind: ContextKind): MenuNode[] {
   const body: Record<ContextKind, MenuNode[]> = {
     note: NOTE,
     chord: NOTE,
-    rest: [...CLIPBOARD, SEP, sub('letters'), sub('values'), SEP, 'edit.insertBar', 'edit.deleteBar'],
-    bar: ['edit.insertBar', 'addBar', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
+    rest: [...CLIPBOARD, SEP, sub('letters'), sub('values'), SEP, 'edit.insertBar', 'edit.insertBars', 'edit.deleteBar'],
+    bar: ['edit.insertBar', 'addBar', 'edit.insertBars', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
     mark: ['ctx.editText', 'resetPosition', 'delete'],
     text: ['ctx.editText', 'resetPosition', 'delete'],
     range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), SEP, 'edit.transpose', sub('arrange'), 'resetPosition'],

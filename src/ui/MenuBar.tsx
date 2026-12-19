@@ -7,6 +7,11 @@
  * other key; not on a Mac, not while typing) or F10 puts focus on the menu bar, and again takes it
  * back to the score. Once a menu is open, pointing at another title opens that one instead.
  *
+ * Access letters: while the menu bar has keyboard focus and no menu is open, each title underlines
+ * one letter, and typing it opens that menu at its first item. They are plain letters, not Alt
+ * chords (Alt + letter belongs to the score's shortcuts). With a menu open a letter always means the
+ * items of that menu, also when focus is still on its title (a menu opened with the mouse).
+ *
  * Keys pressed in the menu bar don't reach the score's shortcuts, apart from Ctrl / ⌘ combinations
  * (Ctrl + S still saves), which close the menu first.
  */
@@ -53,9 +58,36 @@ const isTyping = (el: EventTarget | null) => {
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
 };
 
+/** True when the browser would draw a focus ring on the element (keyboard focus). */
+function focusVisible(el: Element): boolean {
+  try {
+    return el.matches(':focus-visible');
+  } catch {
+    return false;
+  }
+}
+
+/** The menu a typed letter opens (its access letter), or -1. */
+export const accessIndex = (key: string): number => MENUS.findIndex((m) => m.access.toLowerCase() === key.toLowerCase());
+
+/** A menu's title with its access letter underlined (the name read out stays the same). */
+function AccessLabel({ menu }: { menu: TopMenu }) {
+  const at = menu.label.toLowerCase().indexOf(menu.access.toLowerCase());
+  if (at < 0) return <>{menu.label}</>;
+  return (
+    <>
+      {menu.label.slice(0, at)}
+      <span className="menubar-access">{menu.label[at]}</span>
+      {menu.label.slice(at + 1)}
+    </>
+  );
+}
+
 export function MenuBar({ app }: { app: AppActions }) {
   const [open, setOpen] = useState<{ id: string; start: MenuStart } | null>(null);
   const [current, setCurrent] = useState(0);
+  /** The menu bar has keyboard focus: the access letters show. */
+  const [keyboard, setKeyboard] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   /** Where focus was before it came to the menu bar: it goes back there afterwards. */
   const before = useRef<HTMLElement | null>(null);
@@ -99,7 +131,10 @@ export function MenuBar({ app }: { app: AppActions }) {
     const toggle = () => {
       if (document.querySelector('dialog[open]')) return false;
       if (bar.current?.contains(document.activeElement)) leaveRef.current();
-      else bar.current?.querySelector<HTMLElement>('.menubar-top[tabindex="0"]')?.focus();
+      else {
+        bar.current?.querySelector<HTMLElement>('.menubar-top[tabindex="0"]')?.focus();
+        setKeyboard(true);
+      }
       return true;
     };
     const down = (e: globalThis.KeyboardEvent) => {
@@ -140,15 +175,33 @@ export function MenuBar({ app }: { app: AppActions }) {
       aria-label="Menu bar"
       ref={bar}
       onFocus={(e) => {
-        if (!bar.current?.contains(e.relatedTarget as Node | null)) before.current = e.relatedTarget as HTMLElement | null;
+        if (bar.current?.contains(e.relatedTarget as Node | null)) return;
+        before.current = e.relatedTarget as HTMLElement | null;
+        // Reached with Tab (Alt and F10 set it themselves); a click shows no letters.
+        setKeyboard(focusVisible(e.target));
       }}
       onBlur={(e) => {
-        if (!bar.current?.contains(e.relatedTarget as Node | null)) setOpen(null);
+        if (bar.current?.contains(e.relatedTarget as Node | null)) return;
+        setOpen(null);
+        setKeyboard(false);
       }}
       onKeyDown={(e) => {
         // Ctrl / ⌘ shortcuts still work (Save, Undo); every other key stays in the menus.
-        if (e.ctrlKey || e.metaKey) setOpen(null);
-        else e.stopPropagation();
+        if (e.ctrlKey || e.metaKey) return setOpen(null);
+        e.stopPropagation();
+        // A letter on a title: an item of the open menu, else the menu with that access letter.
+        if (e.altKey || e.key.length !== 1 || !(e.target as HTMLElement).classList.contains('menubar-top')) return;
+        if (open) {
+          const menu = document.getElementById(`menubar-${open.id}`);
+          if (menu && typeAhead(menu, e.key)) e.preventDefault();
+          return;
+        }
+        const j = accessIndex(e.key);
+        if (j < 0) return;
+        e.preventDefault();
+        focusTop(j);
+        setKeyboard(true);
+        openMenu(MENUS[j].id, 'first');
       }}
     >
       {MENUS.map((menu, i) => (
@@ -157,6 +210,7 @@ export function MenuBar({ app }: { app: AppActions }) {
           menu={menu}
           app={app}
           tabbable={i === current}
+          access={keyboard && !open}
           open={open?.id === menu.id}
           start={open?.id === menu.id ? open.start : undefined}
           anyOpen={!!open}
@@ -177,6 +231,8 @@ interface SlotProps {
   menu: TopMenu;
   app: AppActions;
   tabbable: boolean;
+  /** Underline the access letter. */
+  access: boolean;
   open: boolean;
   start?: MenuStart;
   anyOpen: boolean;
@@ -187,7 +243,7 @@ interface SlotProps {
   onLeave: () => void;
 }
 
-function MenuSlot({ menu, app, tabbable, open, start, anyOpen, onOpen, onMove, onEnds, onLeave }: SlotProps) {
+function MenuSlot({ menu, app, tabbable, access, open, start, anyOpen, onOpen, onMove, onEnds, onLeave }: SlotProps) {
   const keys = useMenuKeys(open, (o) => onOpen(o ? menu.id : null), start);
 
   const onButtonKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
@@ -230,7 +286,7 @@ function MenuSlot({ menu, app, tabbable, open, start, anyOpen, onOpen, onMove, o
         }}
         onKeyDown={onButtonKeyDown}
       >
-        {menu.label}
+        {access ? <AccessLabel menu={menu} /> : menu.label}
       </button>
       {open && (
         <OpenMenu

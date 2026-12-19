@@ -35,6 +35,12 @@
   background: var(--ink-high);
 }
 
+/* The access letter of a menu, while the menu bar has keyboard focus. */
+.menubar-access {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .menubar-top:focus-visible {
   outline: 2px solid var(--brass);
   outline-offset: -2px;

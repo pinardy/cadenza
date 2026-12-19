@@ -161,6 +161,34 @@ test('sets the time signature from the menu bar in a small dialog (desktop), and
   await expect.poll(() => heads.count()).toBe(before);
 });
 
+test('opens a menu with its access letter after F10, and Insert bars… adds several bars as one undo step (desktop)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the menu bar is desktop only');
+  const bar = page.getByRole('menubar');
+  const status = page.locator('.status-bar');
+  await expect(status).toContainText('Bar 1 ·');
+  await page.keyboard.press('F10');
+  await expect(bar.getByRole('menuitem', { name: 'File', exact: true })).toBeFocused();
+  await expect(bar.locator('.menubar-access')).toHaveCount(10);
+  await page.keyboard.press('o');
+  await expect(page.getByRole('menu', { name: 'Notations' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Notations' })).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(bar.locator('.menubar-access')).toHaveCount(0);
+
+  await menu(page, 'Insert bars…', 'Edit');
+  const dialog = page.getByRole('dialog', { name: 'Insert bars' });
+  await expect(dialog.getByLabel('Number of bars')).toBeFocused();
+  await dialog.getByLabel('Number of bars').fill('3');
+  await expect(dialog).toContainText('3 empty bars before bar 1');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+  // The selected note is now three bars further on.
+  await expect(status).toContainText('Bar 4 ·');
+  await page.keyboard.press('Control+z');
+  await expect(status).toContainText('Bar 1 ·');
+});
+
 test('right-click on a note shows its menu, and an item runs (desktop); Shift + F10 and Esc', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a right-click needs a mouse');
   await menu(page, 'Open the example score');

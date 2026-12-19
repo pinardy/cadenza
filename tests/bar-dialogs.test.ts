@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstSelection, keyAt, newScore, timeAt } from '../src/model/score';
+import { clefAt, firstSelection, keyAt, newScore, timeAt } from '../src/model/score';
 import { undo } from '../src/state/commands';
 import { store } from '../src/state/store';
 import { applyBarChange, barTarget, endingStart } from '../src/ui/BarDialog';
@@ -42,5 +42,31 @@ describe('bar dialogs', () => {
     expect(endingStart(score, { bar: 3, bars: 1, partId: '' })).toEqual({ bar: 2, numbers: [1], length: 2 });
     applyBarChange(2, { kind: 'ending', numbers: [], length: 1 });
     expect(store.get().score.bars.some((b) => b.ending)).toBe(false);
+  });
+
+  it('Insert bars… adds the bars before or after the bar, or at the end, as one undo step', () => {
+    const score = start(4);
+    const first = score.parts[0].measures.map((m) => m.events[0].id);
+    const placed = () => store.get().score.parts[0].measures.map((m) => first.indexOf(m.events[0].id));
+    expect(applyBarChange(1, { kind: 'insert', count: 3, where: 'before' })).toBe(true);
+    expect(placed()).toEqual([0, -1, -1, -1, 1, 2, 3]);
+    expect(store.get().past).toHaveLength(1);
+    undo();
+    expect(placed()).toEqual([0, 1, 2, 3]);
+    applyBarChange(1, { kind: 'insert', count: 2, where: 'after' });
+    expect(placed()).toEqual([0, 1, -1, -1, 2, 3]);
+    applyBarChange(0, { kind: 'insert', count: 2, where: 'end' });
+    expect(placed()).toEqual([0, 1, -1, -1, 2, 3, -1, -1]);
+    expect(applyBarChange(0, { kind: 'insert', count: 0, where: 'end' })).toBe(false);
+  });
+
+  it('Clef… changes the clef from the selected note, mid-bar, or from the start of the bar', () => {
+    const score = start(2);
+    const partId = score.parts[0].id;
+    expect(barTarget({ score, selection: firstSelection(score, 0, 1), range: null }).tick).toBe(0);
+    applyBarChange(1, { kind: 'clef', partId, clef: 'bass', tick: 960 });
+    const part = store.get().score.parts[0];
+    expect(part.measures[1].clefChanges).toEqual([{ tick: 960, clef: 'bass' }]);
+    expect([clefAt(part, 1, 0), clefAt(part, 1, 960)]).toEqual(['treble', 'bass']);
   });
 });

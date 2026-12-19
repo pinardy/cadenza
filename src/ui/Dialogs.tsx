@@ -252,7 +252,8 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       {/* Desktop layout */}
       {desktop && (
         <p className="setup-note">
-          On a computer, every command is in the menu bar at the top: press Alt or F10 to reach it from the keyboard. Search commands
+          On a computer, every command is in the menu bar at the top: press Alt or F10 to reach it from the keyboard, then the underlined letter of a menu
+          to open it (F for File, O for Notations), and a letter inside a menu to go to the next item that starts with it. Search commands
           {keyOf('commandSearch') ? ` (${keyOf('commandSearch')})` : ''} finds any command by name. Right-click a note, rest, bar or mark for its commands, or press
           Shift + F10 for the selection. The View menu shows or hides the keypad panel and the Properties panel beside the score; the status bar at the foot of the window
           shows what is selected, the page, the zoom and whether the file is saved (click the selection to go to a bar).

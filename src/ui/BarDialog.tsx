@@ -1,12 +1,12 @@
 /**
- * Small bar dialogs (desktop menu bar, command search): Key signature…, Time signature…, Clef… and
- * Repeat ending…. Each sets one thing from the selected bar onwards (or over the selected bars, for
- * an ending) and applies it as one undo step. The open dialog is kept here (not in App), so any menu
+ * Small bar dialogs (desktop menu bar, command search): Key signature…, Time signature…, Clef…,
+ * Repeat ending… and Insert bars…. Each sets one thing from the selected bar onwards (or over the
+ * selected bars, for an ending; Insert bars… adds empty bars) and applies it as one undo step. The open dialog is kept here (not in App), so any menu
  * can open one with openBarDialog(); BarDialogHost shows it and loads the dialogs on first use.
  */
 import { lazy, Suspense, useSyncExternalStore } from 'react';
 import type { EditResult } from '../model/edit';
-import { setKey, setTime } from '../model/edit';
+import { appendBars, insertBar, setKey, setTime } from '../model/edit';
 import { locate } from '../model/score';
 import { endingRun, setClefFrom, setEnding } from '../model/structure';
 import type { Clef, Score, TimeSig } from '../model/types';
@@ -16,7 +16,13 @@ import { store, type EditorState } from '../state/store';
 // The dialogs themselves: src/ui/BarDialogs.tsx.
 const BarDialogs = lazy(() => import('./BarDialogs'));
 
-export type BarDialogKind = 'key' | 'time' | 'clef' | 'ending';
+export type BarDialogKind = 'key' | 'time' | 'clef' | 'ending' | 'insert';
+
+/** Where Insert bars… puts the new bars: before or after the bar, or after the last bar. */
+export type InsertWhere = 'before' | 'after' | 'end';
+
+/** The most bars one Insert bars… adds. */
+export const MAX_INSERT = 200;
 
 /** What a dialog works on: the bar it starts at, how many bars are selected, and the staff. */
 export interface BarTarget {
@@ -24,13 +30,16 @@ export interface BarTarget {
   /** Bars selected from `bar` on (1 without a passage). */
   bars: number;
   partId: string;
+  /** A single note or rest is selected (not a passage): where it starts in its bar, in ticks. */
+  tick?: number;
 }
 
 export type BarChange =
   | { kind: 'time'; time: TimeSig }
   | { kind: 'key'; key: number }
-  | { kind: 'clef'; partId: string; clef: Clef }
-  | { kind: 'ending'; numbers: number[]; length: number };
+  | { kind: 'clef'; partId: string; clef: Clef; tick?: number }
+  | { kind: 'ending'; numbers: number[]; length: number }
+  | { kind: 'insert'; count: number; where: InsertWhere };
 
 /** The selected bars (a passage), else the bar at the cursor, else bar 1. */
 export function barTarget(s: Pick<EditorState, 'score' | 'selection' | 'range'>): BarTarget {
@@ -43,7 +52,7 @@ export function barTarget(s: Pick<EditorState, 'score' | 'selection' | 'range'>)
     const to = Math.min(last, s.range.toTick > 0 || s.range.toBar === s.range.fromBar ? s.range.toBar : s.range.toBar - 1);
     return { bar, bars: Math.max(1, to - bar + 1), partId };
   }
-  return { bar: Math.max(0, Math.min(last, loc?.measureIdx ?? 0)), bars: 1, partId };
+  return { bar: Math.max(0, Math.min(last, loc?.measureIdx ?? 0)), bars: 1, partId, tick: loc?.tick };
 }
 
 /** The edit a dialog's OK makes, or null when it changes nothing. */
@@ -54,9 +63,18 @@ export function barChange(score: Score, bar: number, change: BarChange): EditRes
     case 'key':
       return setKey(score, bar, change.key);
     case 'clef':
-      return setClefFrom(score, change.partId, bar, change.clef, 0);
+      return setClefFrom(score, change.partId, bar, change.clef, change.tick ?? 0);
     case 'ending':
       return setEnding(score, bar, change.numbers, change.length);
+    case 'insert': {
+      const count = Math.max(0, Math.min(MAX_INSERT, Math.round(change.count) || 0));
+      if (!count) return null;
+      if (change.where === 'end') return appendBars(score, count);
+      // Each new bar goes in at the same place, so they end up together.
+      let next = score;
+      for (let i = 0; i < count; i++) next = insertBar(next, change.where === 'after' ? bar + 1 : bar).score;
+      return { score: next, selection: null };
+    }
   }
 }
 

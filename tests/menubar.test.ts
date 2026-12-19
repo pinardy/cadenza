@@ -36,6 +36,12 @@ describe('menu bar table', () => {
     expect(MENUS.map((m) => m.label)).toEqual(['File', 'Edit', 'View', 'Notes', 'Notations', 'Text', 'Play', 'Layout', 'Review', 'Help']);
   });
 
+  it('gives every menu its own access letter, one from its name', () => {
+    const letters = MENUS.map((m) => m.access.toLowerCase());
+    expect(new Set(letters).size).toBe(MENUS.length);
+    for (const m of MENUS) expect(m.access.length === 1 && m.label.toLowerCase().includes(m.access.toLowerCase()), m.label).toBe(true);
+  });
+
   it('the command search lists every keymap command', () => {
     const entries = paletteEntries(ctx(), () => undefined);
     const reached = new Set(entries.map((e) => e.action.cmd));
