@@ -14,6 +14,7 @@ import { toggleProperties } from '../state/commands';
 import { useDesktop } from './useDesktop';
 import { setPageSettings } from '../state/commands';
 import { setPedalLines } from '../state/commands';
+import { AppearanceControls } from './AppearanceControls';
 import { clearViewBreaks, resetViewLayout, setViewStaffSize } from '../state/commands';
 import { instrumentPartIds, setEngraving, setHideEmptyStaves, setStaffShownAtSelection } from '../state/commands';
 import { HOUSE_STYLES, houseOf, SPACINGS, spacingOf } from '../render/house';
@@ -216,6 +217,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
             <option value="beside">Beside the notes</option>
           </select>
         </label>
+        <AppearanceControls />
         {/* Page layout */}
         <label className="labelled">
           <span>Layout</span>

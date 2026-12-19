@@ -85,21 +85,20 @@
   --ease: 120ms ease-out;
 }
 
-/* Dark scheme: the chrome is already dark; the desk and light surfaces follow it. Paper stays white. */
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --desk: #0e1628;
-    --surface: #1a2847;
-    --surface-hover: #253760;
-    --text: #e9edf5;
-    --muted: #a3b1cc;
-    --link: #8fb0ff;
-    --line: #344a78;
-    --line-soft: #2a3d66;
-    --focus: var(--brass);
-    --danger: #ff8a80;
-  }
+/* Dark scheme: the chrome is already dark; the desk and light surfaces follow it. Paper stays white.
+ * data-theme on <html> is set by src/state/appearance.ts: Light, Dark, or as the system. */
+:root:where([data-theme='dark']) {
+  color-scheme: dark;
+  --desk: #0e1628;
+  --surface: #1a2847;
+  --surface-hover: #253760;
+  --text: #e9edf5;
+  --muted: #a3b1cc;
+  --link: #8fb0ff;
+  --line: #344a78;
+  --line-soft: #2a3d66;
+  --focus: var(--brass);
+  --danger: #ff8a80;
 }
 
 * {

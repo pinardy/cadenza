@@ -14,12 +14,16 @@ import { watchLaunches } from './state/launch';
 import { isRecording } from './state/recorder';
 import { micRunning } from './state/micInput';
 import { store } from './state/store';
+import { startAppearance } from './state/appearance';
 import { watchUpdates } from './state/update';
 import { preloadDesktop } from './ui/desktopParts';
 import { preloadOnIdle } from './ui/lazyParts';
 import { DESKTOP_QUERY } from './ui/useDesktop';
 import { WIDE_QUERY } from './ui/useLayout';
 import './styles/index.css';
+
+// The theme (light or dark) and keypad size, before anything is drawn.
+startAppearance();
 
 // The service worker caches the app so it opens with no connection. A new version waits for Reload.
 if (!embedded) watchUpdates(registerSW, { busy: () => store.get().playing || isRecording() || micRunning() });
