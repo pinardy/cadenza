@@ -6,7 +6,12 @@ import { expect, test, type Page } from '@playwright/test';
 async function stroke(page: Page, pts: [number, number][]) {
   await page.mouse.move(...pts[0]);
   await page.mouse.down();
-  for (const p of pts.slice(1)) await page.mouse.move(...p, { steps: 3 });
+  // A frame after each move, as a hand would take: a browser that merges the moves of one frame
+  // (WebKit, when busy) would otherwise drop the corners of the scribble.
+  for (const p of pts.slice(1)) {
+    await page.mouse.move(...p, { steps: 3 });
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done(null))));
+  }
   await page.mouse.up();
 }
 
@@ -16,20 +21,7 @@ test('Write notes: a filled head and a stem drawn on an empty bar becomes a quar
   await page.getByRole('button', { name: 'Pencil marks' }).click();
   await page.getByRole('button', { name: /^Write notes/ }).click();
 
-  // Measure the staff once the score has settled: a font that loads late draws the score again, and
-  // strokes aimed at the old place would miss the staff (seen in WebKit).
-  await page.evaluate(() => document.fonts.ready);
-  const stave = page.locator('.engraving .vf-stave').nth(1);
-  let last = '';
-  await expect
-    .poll(async () => {
-      const now = JSON.stringify(await stave.boundingBox());
-      const settled = now === last;
-      last = now;
-      return settled;
-    })
-    .toBe(true);
-  const staff = (await stave.boundingBox())!;
+  const staff = (await page.locator('.engraving .vf-stave').nth(1).boundingBox())!;
   const sp = staff.height / 4;
   // A head scribbled on the middle line, a little into the bar, then a stem up from its right side.
   const x = staff.x + staff.width * 0.25;
