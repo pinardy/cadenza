@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import { MAX_SPEED, MIN_SPEED } from '../audio/practice';
+import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, MAX_CLICK_VOLUME } from '../audio/clickSounds';
 import { barNumber, isGroupEnd, locate } from '../model/score';
 import { hasMovements, movementAt, movementLabel, movementList } from '../model/movements';
-import { setLoopBars, setPractice, togglePlayback, toggleSolo } from '../state/commands';
+import { setClickSound, setClickVolume, setLoopBars, setPractice, togglePlayback, toggleSolo } from '../state/commands';
 import { store, useEditor } from '../state/store';
 import { Icon } from './icons';
 import { Modal } from './Modal';
@@ -37,6 +38,9 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
   const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
   const soloed = practice.solo.filter((id) => instruments.some((p) => p.id === id));
   const pct = Math.round(practice.speed * 100);
+  const clickSound = practice.clickSound ?? DEFAULT_CLICK_SOUND;
+  const clickVolume = practice.clickVolume ?? DEFAULT_CLICK_VOLUME;
+  const clickPct = Math.round(clickVolume * 100);
 
   // Movements: the loop's bars are numbered within the movement it starts in, as printed.
   const split = hasMovements(score);
@@ -134,6 +138,28 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
             Count in one bar
           </label>
         </div>
+        <div className="chips" role="group" aria-label="Metronome sound">
+          <span className="practice-sub-label">Sound</span>
+          {CLICK_SOUNDS.map((o) => (
+            <button key={o.id} type="button" className={`chip${clickSound === o.id ? ' is-on' : ''}`} aria-pressed={clickSound === o.id} onClick={() => setClickSound(o.id)}>
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <label className="practice-click-volume">
+          <span className="practice-sub-label">Click volume {clickPct}%</span>
+          <input
+            type="range"
+            min={0}
+            max={MAX_CLICK_VOLUME}
+            step={0.05}
+            value={clickVolume}
+            aria-label="Click volume"
+            aria-valuetext={`${clickPct}%`}
+            onChange={(e) => setClickVolume(Number(e.target.value))}
+            onDoubleClick={() => setClickVolume(DEFAULT_CLICK_VOLUME)}
+          />
+        </label>
         <p className="setup-note">The first beat of each bar is accented. In 6/8, 9/8 and 12/8 it clicks dotted quarters.</p>
       </section>
 

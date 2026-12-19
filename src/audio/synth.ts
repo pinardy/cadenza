@@ -19,6 +19,7 @@
 import type { Timbre } from '../model/instruments';
 import type { PlayNote } from './timeline';
 import type { Sampler, SampleVoice } from './sounds';
+import { scheduleClick, type ClickSound } from './clickSounds';
 
 export function freq(note: number): number {
   return 440 * 2 ** ((note - 69) / 12);
@@ -846,18 +847,8 @@ export class Synth {
     this.live.push({ amp, stopAt, sources: [src] });
   }
 
-  /** A metronome click: a short woody tick, higher on the downbeat. */
-  click(at: number, accent: boolean, dest: AudioNode = this.input): void {
-    const ctx = this.ctx;
-    const o = ctx.createOscillator();
-    o.type = 'triangle';
-    o.frequency.value = accent ? 1760 : 1320;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, at);
-    g.gain.linearRampToValueAtTime(accent ? 0.5 : 0.3, at + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05);
-    o.connect(g).connect(dest);
-    o.start(at);
-    o.stop(at + 0.07);
+  /** A metronome click, higher and louder on the downbeat (the sounds are in clickSounds.ts). */
+  click(at: number, accent: boolean, dest: AudioNode = this.input, sound?: ClickSound, volume?: number): void {
+    scheduleClick(this.ctx, dest, at, accent, sound, volume);
   }
 }

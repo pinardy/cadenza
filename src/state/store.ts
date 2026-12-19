@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { PlayPosition } from '../audio/player';
 import { DEFAULT_PRACTICE, clampSpeed, type PracticeSettings } from '../audio/practice';
+import { clampClickVolume, isClickSound } from '../audio/clickSounds';
 import type { NoteValue } from '../model/durations';
 import { parseNative } from '../io/files';
 import { CURRENT_KEY, LEGACY_KEY, readTabCopy, TAB_KEY, type QuickOrigin } from './library';
@@ -158,6 +159,8 @@ function loadPractice(): PracticeSettings {
       metronome: !!p.metronome,
       countIn: p.countIn ? 1 : 0,
       solo: Array.isArray(p.solo) ? p.solo.filter((id) => typeof id === 'string') : [],
+      ...(isClickSound(p.clickSound) ? { clickSound: p.clickSound } : {}),
+      ...(p.clickVolume !== undefined ? { clickVolume: clampClickVolume(Number(p.clickVolume)) } : {}),
     };
   } catch {
     return { ...DEFAULT_PRACTICE };

@@ -81,6 +81,20 @@
   min-height: 32px;
 }
 
+/* Metronome sound and click volume (Practice sheet) */
+.practice-sub-label {
+  flex: 0 0 100%;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.practice-click-volume {
+  display: grid;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 button.chip {
   font: inherit;
   color: inherit;

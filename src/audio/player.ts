@@ -9,6 +9,7 @@ import { DEFAULT_PRACTICE, practicePlan, type PlayPlan, type PracticeSettings } 
 import { Synth, impulseResponse } from './synth';
 import { liveSampler, prepareInstrument, prepareScore } from './sounds';
 import { MixGraph } from './mixer';
+import { DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, type ClickSound } from './clickSounds';
 import { soundingKey, type PlayPosition } from './timeline';
 
 // The timeline the player plays is built in timeline.ts; its names stay importable from here.
@@ -31,6 +32,9 @@ class Player {
   private mix: MixGraph | null = null;
   private impulse: AudioBuffer | null = null;
   private timer: number | null = null;
+  /** The metronome's sound and volume (changed live, without restarting playback). */
+  private clickSound: ClickSound = DEFAULT_CLICK_SOUND;
+  private clickVolume = DEFAULT_CLICK_VOLUME;
   private raf: number | null = null;
   playing = false;
 
@@ -76,6 +80,7 @@ class Player {
     // Sampled sounds: start fetching this score's packs; the synth covers until each one is ready.
     prepareScore(score);
     const plan: PlayPlan = practicePlan(score, fromMeasure, settings ?? DEFAULT_PRACTICE);
+    this.setClick(settings?.clickSound, settings?.clickVolume);
     const bus = ctx.createGain();
     bus.connect(this.master as GainNode);
     this.bus = bus;
@@ -97,7 +102,7 @@ class Player {
     const looping = plan.loop && length > 0.05;
     const clickLate = (at: number) => at >= ctx.currentTime - 0.01;
 
-    for (const c of plan.countIn) synth.click(start - plan.preroll + c.time, c.accent, bus);
+    for (const c of plan.countIn) synth.click(start - plan.preroll + c.time, c.accent, bus, this.clickSound, this.clickVolume);
 
     // One cursor per stream; a pass is one run through the music (one loop).
     let pass = 0;
@@ -114,7 +119,7 @@ class Player {
         }
         while (nextClick < plan.clicks.length && base + plan.clicks[nextClick].time < horizon) {
           const c = plan.clicks[nextClick++];
-          if (clickLate(base + c.time)) synth.click(Math.max(ctx.currentTime, base + c.time), c.accent, bus);
+          if (clickLate(base + c.time)) synth.click(Math.max(ctx.currentTime, base + c.time), c.accent, bus, this.clickSound, this.clickVolume);
         }
         // Move on to the next pass only once this one is fully scheduled and the next starts in view.
         if (looping && nextNote >= plan.notes.length && nextClick >= plan.clicks.length && base + length < horizon) {
@@ -178,6 +183,27 @@ class Player {
       const { ctx, synth } = this.ensure();
       const timbre = instrumentById(instrumentId).timbre;
       synth.play({ time: 0, dur, midi: note, timbre, gain: 1, instrument: instrumentId }, ctx.currentTime + 0.005);
+    } catch {
+      // Feedback only.
+    }
+  }
+
+  /** The metronome's sound and volume, for clicks from now on. */
+  setClick(sound: ClickSound = DEFAULT_CLICK_SOUND, volume = DEFAULT_CLICK_VOLUME): void {
+    this.clickSound = sound;
+    this.clickVolume = volume;
+  }
+
+  /** Hear a metronome sound once: a downbeat, then a beat. Not while playing (the click is heard there). */
+  previewClick(sound: ClickSound, volume = DEFAULT_CLICK_VOLUME): void {
+    if (this.playing) return;
+    try {
+      const { ctx, synth } = this.ensure();
+      const at = ctx.currentTime + 0.02;
+      // Dry, as in playback.
+      const dest = this.master as GainNode;
+      synth.click(at, true, dest, sound, volume);
+      synth.click(at + 0.4, false, dest, sound, volume);
     } catch {
       // Feedback only.
     }
