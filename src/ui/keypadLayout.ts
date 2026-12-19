@@ -226,7 +226,7 @@ const notes: KeyCategory = {
       keys: [
         {
           id: 'voice',
-          label: (c) => `V${c.voice}: writing in voice ${c.voice}; press for voice ${nextVoice(c.voice)} on this staff`,
+          label: (c) => `V${c.voice}, voice ${c.voice}: writing in voice ${c.voice}; press for voice ${nextVoice(c.voice)} on this staff`,
           caption: (c) => `V${c.voice}`,
           cmd: 'setVoice',
           args: (c) => [nextVoice(c.voice)],

@@ -336,7 +336,7 @@ test('phone: the keypad is docked at the bottom, writes a note from the piano ke
   await expect(page.getByRole('menu', { name: 'File' })).toBeHidden();
 });
 
-test('has no serious accessibility problems (axe) on the start page, light and dark, and with the File menu open', async ({ page }) => {
+test('has no serious accessibility problems (axe) on the start page, light and dark, with the File menu open and in voice 2', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.getByText('to write your first note')).toBeVisible();
   await page.addScriptTag({ path: 'node_modules/axe-core/axe.min.js' });
@@ -347,6 +347,13 @@ test('has no serious accessibility problems (axe) on the start page, light and d
   await menu(page, 'Open the example score');
   await drawsNotes(page);
   await openMenu(page);
+  expect(await axeProblems(page)).toEqual([]);
+  // Voice colours: the voice key in voice 2's colour, light and dark.
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /^V1, voice 1:/ }).click();
+  await expect(page.getByRole('button', { name: /^V2, voice 2:/ })).toBeVisible();
+  expect(await axeProblems(page)).toEqual([]);
+  await page.emulateMedia({ colorScheme: 'dark' });
   expect(await axeProblems(page)).toEqual([]);
 });
 

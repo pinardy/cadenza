@@ -663,3 +663,83 @@ kbd {
 .paper.is-pages > .paper-hint .link {
   color: var(--link);
 }
+
+/* --- Voice colours (View > Colour voices): voices 2-4 in their colours while editing -------------
+ * The editor's engraving marks the notes, beams and tuplets of voices 2-4 with cz-voiceN (see
+ * engrave.ts, voiceClasses); print, export and the performance view are drawn without it. */
+.colour-voices .engraving .cz-voice2 :is(path, text) {
+  fill: var(--voice2);
+}
+
+.colour-voices .engraving .cz-voice2 path {
+  stroke: var(--voice2);
+}
+
+.colour-voices .engraving .cz-voice3 :is(path, text) {
+  fill: var(--voice3);
+}
+
+.colour-voices .engraving .cz-voice3 path {
+  stroke: var(--voice3);
+}
+
+.colour-voices .engraving .cz-voice4 :is(path, text) {
+  fill: var(--voice4);
+}
+
+.colour-voices .engraving .cz-voice4 path {
+  stroke: var(--voice4);
+}
+
+/* A selected note stands out from the rest of its voice in the selection blue (its cursor keeps the voice's tint). */
+.colour-voices .engraving .is-selected:is(.cz-voice2, .cz-voice3, .cz-voice4) :is(path, text) {
+  fill: var(--cobalt);
+}
+
+.colour-voices .engraving .is-selected:is(.cz-voice2, .cz-voice3, .cz-voice4) path {
+  stroke: var(--cobalt);
+}
+
+/* The cursor of voices 2-4 carries its voice's name, so colour is not the only cue: under the box for
+ * the lower voices (2 and 4, stems down), over it for voice 3, clear of the other voices' notes. */
+.cursor:is(.in-voice2, .in-voice3, .in-voice4)::after {
+  position: absolute;
+  top: 100%;
+  left: -1px;
+  margin-top: 2px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  font: 700 10px/1.2 var(--ui);
+  color: #fff;
+  background: var(--voice2-chip);
+  content: 'V2';
+}
+
+.cursor.in-voice3::after {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 2px;
+  background: var(--voice3-chip);
+  content: 'V3';
+}
+
+.cursor.in-voice4::after {
+  background: var(--voice4-chip);
+  content: 'V4';
+}
+
+.cursor:is(.in-voice2, .in-voice3, .in-voice4) {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.cursor.in-voice2 {
+  color: rgba(10, 138, 92, 0.7);
+}
+
+.cursor.in-voice3 {
+  color: rgba(194, 94, 0, 0.7);
+}
+
+.cursor.in-voice4 {
+  color: rgba(194, 24, 122, 0.7);
+}

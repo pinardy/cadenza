@@ -77,6 +77,8 @@ export interface EditorState {
   // --- Theory tools ---
   /** Letter names on the notes, for teaching: off, inside the noteheads, or beside them. Kept in this browser. */
   noteNames: NoteNamesMode;
+  /** Draw the notes of voices 2 to 4 in their voice colours while editing (never in print or export). Kept in this browser. */
+  colourVoices: boolean;
   /** The part-writing check last run: what it found, which checks, and the one gone to. Null when the panel is closed. */
   check: CheckState | null;
   // --- Filters (Edit > Filter) ---
@@ -202,9 +204,9 @@ function loadStart(): { score: Score | null; origin: QuickOrigin } {
   }
 }
 
-function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> } {
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> } {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> };
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> };
   } catch {
     return {};
   }
@@ -252,6 +254,7 @@ function initialState(): EditorState {
     item: null,
     // Theory tools
     noteNames: prefs.noteNames === 'inside' || prefs.noteNames === 'beside' ? prefs.noteNames : 'off',
+    colourVoices: prefs.colourVoices !== false,
     check: null,
     filtered: null,
     filterDialog: false,
@@ -314,7 +317,7 @@ class Store {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();
     }
-    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.properties !== prev.properties) this.savePrefs();
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.properties !== prev.properties) this.savePrefs();
     if (this.state.practice !== prev.practice) this.savePractice();
     for (const l of this.listeners) l();
   };
@@ -355,7 +358,7 @@ class Store {
 
   private savePrefs(): void {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, properties: this.state.properties }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, properties: this.state.properties }));
     } catch {
       // Preferences are a convenience only.
     }

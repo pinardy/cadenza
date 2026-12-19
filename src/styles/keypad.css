@@ -766,3 +766,62 @@
   font-size: 38px;
   transform: translateY(-6px);
 }
+
+/* --- Keypad: the voice key in its voice's colour for every voice, with four pips (the lit one is the voice) --- */
+.key.key-voice:not(:disabled) {
+  background: var(--voice-key);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.key-voice-1 {
+  --voice-key: var(--voice1);
+  --pips: #fff 0 6px, transparent 0 8px, var(--pip-off) 0 14px, transparent 0 16px, var(--pip-off) 0 22px, transparent 0 24px, var(--pip-off) 0;
+}
+
+.key-voice-2 {
+  --voice-key: var(--voice2-chip);
+  --pips: var(--pip-off) 0 6px, transparent 0 8px, #fff 0 14px, transparent 0 16px, var(--pip-off) 0 22px, transparent 0 24px, var(--pip-off) 0;
+}
+
+.key-voice-3 {
+  --voice-key: var(--voice3-chip);
+  --pips: var(--pip-off) 0 6px, transparent 0 8px, var(--pip-off) 0 14px, transparent 0 16px, #fff 0 22px, transparent 0 24px, var(--pip-off) 0;
+}
+
+.key-voice-4 {
+  --voice-key: var(--voice4-chip);
+  --pips: var(--pip-off) 0 6px, transparent 0 8px, var(--pip-off) 0 14px, transparent 0 16px, var(--pip-off) 0 22px, transparent 0 24px, #fff 0;
+}
+
+.key-voice {
+  --pip-off: rgba(255, 255, 255, 0.35);
+}
+
+.key-voice:not(:disabled)::before {
+  position: absolute;
+  bottom: 6px;
+  left: calc(50% - 15px);
+  width: 30px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--pips));
+  content: '';
+}
+
+.key-voice:not(:disabled) .key-text {
+  transform: translateY(-2px);
+}
+
+.key.key-voice:not(:disabled)::after {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+@media (hover: hover) {
+  .key.key-voice:hover:not(:disabled) {
+    background: var(--voice-key);
+    filter: brightness(1.12);
+  }
+}

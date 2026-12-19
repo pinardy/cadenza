@@ -57,6 +57,11 @@
   /* Voices 3 and 4, as in Sibelius: orange and pink, dark enough to read on white paper. */
   --voice3: #c25e00;
   --voice4: #c2187a;
+  /* Voice 1 keeps black notes; its chips and keys are blue. The -chip shades carry white text (4.5:1). */
+  --voice1: #2b4fb8;
+  --voice2-chip: #087a51;
+  --voice3-chip: #b05400;
+  --voice4-chip: #c2187a;
   --danger: #b3261e;
 
   /* Light surfaces: menus, dialogs, the setup sheet */
