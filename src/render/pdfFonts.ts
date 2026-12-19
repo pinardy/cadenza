@@ -3,7 +3,8 @@
  *
  * jsPDF embeds TrueType fonts only, and the app's own fonts are WOFF2 (and variable), so static
  * TrueType copies are kept in ./pdfFonts as gzipped files, made by scripts/pdf-fonts.py. Each is a
- * separate chunk loaded only when a PDF uses it (Petaluma only for Jazz scores, for example).
+ * file of the app's own (precached, so it works offline), fetched only when a PDF uses it (Petaluma
+ * only for Jazz scores, for example).
  *
  * The copies are Modified Versions under the SIL Open Font License, so they carry neutral names
  * ("Cadenza PDF Music"...) instead of the originals' Reserved Font Names; the licences are next to
@@ -152,18 +153,17 @@ export interface LoadedFont {
 /** Reads one font file's TrueType bytes. Swapped in tests. */
 export type FontReader = (file: string) => Promise<Uint8Array>;
 
-const FILES = import.meta.glob<string>('./pdfFonts/*.ttf.gz', { query: '?inline', import: 'default' });
+const FILES = import.meta.glob<string>('./pdfFonts/*.ttf.gz', { query: '?url', import: 'default', eager: true });
 
-/** The app's reader: the gzipped file (inlined in its own chunk as a data URI), unzipped. */
+/** The app's reader: the gzipped file, fetched and unzipped. */
 export const readBundledFont: FontReader = async (file) => {
-  const load = Object.entries(FILES).find(([path]) => path.endsWith(`/${file}.ttf.gz`))?.[1];
-  if (!load) throw new Error(`The font ${file} could not be found.`);
-  const uri = await load();
-  const b64 = uri.slice(uri.indexOf(',') + 1);
-  const bin = atob(b64);
-  const gz = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) gz[i] = bin.charCodeAt(i);
-  return gunzipSync(gz);
+  const url = Object.entries(FILES).find(([path]) => path.endsWith(`/${file}.ttf.gz`))?.[1];
+  if (!url) throw new Error(`The font ${file} could not be found.`);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`The font ${file} could not be fetched.`);
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  // A server that sends .gz files with `Content-Encoding: gzip` has the browser unzip them already.
+  return bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes;
 };
 
 function binaryString(bytes: Uint8Array): string {

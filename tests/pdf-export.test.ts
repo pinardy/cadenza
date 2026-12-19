@@ -5,6 +5,7 @@ import { exampleScore } from '../src/model/example';
 import { SCORE_LAYOUT, viewLayout } from '../src/model/layouts';
 import { pdfPageSvgs } from '../src/render/exportGraphics';
 import { buildPdf, familiesUsed, plainText, prepareSvg, splitRuns, type FontTable } from '../src/render/exportPdf';
+import { fetchFontFilesInTests } from './fontFiles';
 import { familiesFor, familyNamed, loadFonts, PDF_FAMILIES, readCmap, readBundledFont, type FaceStyle } from '../src/render/pdfFonts';
 
 // Node resolves svg2pdf.js to its UMD build, which wants a global jsPDF; the app (Vite) uses the ES build.
@@ -13,6 +14,7 @@ vi.mock('svg2pdf.js', async () => await import('../node_modules/svg2pdf.js/dist/
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 beforeAll(() => {
+  fetchFontFilesInTests();
   // jsdom has no canvas or SVG layout; svg2pdf measures text with them (only for centred and
   // right-aligned text), so give it a rough measure.
   HTMLCanvasElement.prototype.getContext = (() => null) as never;
@@ -88,6 +90,13 @@ describe('PDF fonts', () => {
     expect(text).toContain('Cadenza PDF Music');
     expect(text).toContain('Derived from Bravura (SIL OFL 1.1)');
     expect(text).toContain('Steinberg');
+  });
+
+  it('reads a font file a server has already unzipped (Content-Encoding: gzip)', async () => {
+    const ttf = await readBundledFont('Academico');
+    vi.stubGlobal('fetch', async () => new Response(ttf.slice()));
+    expect(await readBundledFont('Academico')).toEqual(ttf);
+    fetchFontFilesInTests();
   });
 
   it('has a file for every face of every family', async () => {

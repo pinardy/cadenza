@@ -2,8 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/eb-garamond';
-// The music fonts (embedded in the bundle, so they work offline).
-import './render/musicFonts';
+// The music fonts (font files of the app's own, so they work offline).
+import { startFontsReady } from './render/musicFonts';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import { embedded } from './env';
@@ -31,20 +31,13 @@ if (!embedded) watchLaunches(libraryReady);
 // Media keys and the system's media controls follow playback.
 startMediaSession();
 
-/** Notation is measured with the music font, so wait for it before the first draw. */
-async function fontsReady(): Promise<void> {
-  const wanted = ['30px Bravura', '12px Academico', 'italic 12px Academico'].map((f) => document.fonts.load(f));
-  const timeout = new Promise((resolve) => window.setTimeout(resolve, 3000));
-  await Promise.race([Promise.allSettled(wanted), timeout]);
-}
-
 // Bundle size: the desktop layout's menu bar, side panel and status bar are a chunk of their own;
 // fetch it alongside the fonts so they show on the first paint. Wide tablets dock the side panel too;
 // phones and upright tablets never fetch it.
 const docked = [DESKTOP_QUERY, WIDE_QUERY].some((q) => window.matchMedia?.(q).matches);
 const desktopReady = docked ? preloadDesktop().catch(() => undefined) : undefined;
 
-void Promise.all([fontsReady(), desktopReady]).then(() => {
+void Promise.all([startFontsReady(), desktopReady]).then(() => {
   createRoot(document.getElementById('root') as HTMLElement).render(
     <StrictMode>
       <AppBoundary>

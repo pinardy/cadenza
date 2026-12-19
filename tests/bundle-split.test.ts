@@ -1,6 +1,7 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
+import { fontBytes, musicFontDir, preloadTags } from '../scripts/musicFonts.mjs';
 import { trimGlyphFile, usedGlyphs } from '../scripts/vexflowGlyphs.mjs';
 import { preloadable } from '../src/ui/preloadable';
 
@@ -37,4 +38,12 @@ it('keeps the VexFlow glyphs VexFlow names, and drops the rest', () => {
   expect(trimmed).toContain('Glyphs["noteheadBlack"] = "\\uE0A4";');
   expect(trimmed).not.toContain('accSagittal11LargeDiesisDown');
   expect(trimmed.length).toBeLessThan(30_000);
+});
+
+it('writes the music fonts out as WOFF2 files, and preloads the ones needed at start', () => {
+  expect(musicFontDir()).toContain('cadenza-music-fonts');
+  expect(String.fromCharCode(...fontBytes(`export const X = "data:font/woff2;charset=utf-8;base64,${btoa('wOF2....')}";`))).toBe('wOF2....');
+  expect(() => fontBytes('export const X = "data:font/ttf;base64,AAAA";')).toThrow();
+  const tags = preloadTags(['assets/Bravura-Ab_1-x.woff2', 'assets/Petaluma-Cd2.woff2', 'assets/AcademicoBold-Ef3.woff2', 'assets/index-Gh4.js']);
+  expect(tags.map((t) => t.attrs?.href)).toEqual(['./assets/Bravura-Ab_1-x.woff2', './assets/AcademicoBold-Ef3.woff2']);
 });

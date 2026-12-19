@@ -10,7 +10,9 @@
  * are swapped for the style's fonts as the SVG context sets them (see engrave.ts), so every piece of
  * text and every glyph follows the style without each call site knowing about it.
  */
-import { Font, VexFlow } from './vexflow';
+import { cssFont, JAZZ_FONTS } from './musicFontFiles';
+import { loadFontFiles } from './musicFonts';
+import { VexFlow } from './vexflow';
 import type { EngravingStyle, HouseStyleId, SpacingId } from '../model/types';
 
 export interface HouseFonts {
@@ -62,13 +64,12 @@ export function houseFontsReady(house: HouseStyleId): boolean {
   return ready.has(house);
 }
 
-/** Load the fonts a style needs (Jazz: Petaluma and Petaluma Script, bundled as a separate chunk). */
+/** Load the fonts a style needs (Jazz: Petaluma and Petaluma Script, font files fetched on demand). */
 export function loadHouseFonts(house: HouseStyleId): Promise<void> {
   if (ready.has(house)) return Promise.resolve();
-  loading ??= Promise.all([import('vexflow-font-data/petaluma.js'), import('vexflow-font-data/petalumascript.js')])
-    .then(async ([p, ps]) => {
-      await Promise.all([Font.load('Petaluma', p.Petaluma, { display: 'block' }), Font.load('Petaluma Script', ps.PetalumaScript, { display: 'swap' })]);
-      if (typeof document !== 'undefined' && document.fonts) await Promise.allSettled([document.fonts.load('30px Petaluma'), document.fonts.load("12px 'Petaluma Script'")]);
+  loading ??= loadFontFiles(JAZZ_FONTS)
+    .then(async () => {
+      if (typeof document !== 'undefined' && document.fonts) await Promise.allSettled(JAZZ_FONTS.map((f) => document.fonts.load(cssFont(f))));
       ready.add('jazz');
     })
     .catch(() => {

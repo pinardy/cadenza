@@ -87,7 +87,7 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`fea
 
 ## 🙏 Credits
 
-- Music is drawn with [VexFlow](https://github.com/vexflow/vexflow) (MIT) using the Bravura, Academico, Petaluma and Petaluma Script fonts; the interface uses Instrument Sans and EB Garamond (all SIL Open Font License). PDF export embeds renamed copies of these fonts ("Cadenza PDF …"), as the licence asks of modified versions; they and their licences are in `src/render/pdfFonts`.
+- Music is drawn with [VexFlow](https://github.com/vexflow/vexflow) (MIT) using the Bravura, Academico, Petaluma and Petaluma Script fonts; the interface uses Instrument Sans and EB Garamond (all SIL Open Font License). PDF export embeds renamed copies of these fonts ("Cadenza PDF …"), as the licence asks of modified versions; they and their licences are in `src/render/pdfFonts`. The build serves the music fonts as font files (`scripts/musicFonts.mjs`) and copies the licences to `licenses/`.
 - PDF export uses [jsPDF](https://github.com/parallax/jsPDF) and [svg2pdf.js](https://github.com/yWorks/svg2pdf.js) (MIT); PDF import uses [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0).
 - MP3 export uses [`@breezystack/lamejs`](https://github.com/breezystack/lamejs) (LGPL-3.0), loaded as its own unmodified file so it can be swapped.
 - Instrument sounds come from the FluidR3 GM SoundFont by Frank Wen (MIT), as rendered by Benjamin Gleitzman's [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) (CC BY 3.0), via the npm packages `soundfont-for-samplers` and `pepperscore-sounds-core`.

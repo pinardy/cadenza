@@ -7,6 +7,7 @@ import type { Score, Selection } from '../model/types';
 import { engrave, type EngraveOptions, type Layout } from './engrave';
 import { passageRects, stackRects, type CropPassage } from './exportCrop';
 import { exportFonts } from './exportFonts';
+import { houseOf } from './house';
 // Drag items: exported pages carry no handle boxes.
 import { stripItemMarkers } from './items';
 import { pageSvg, passageSvg, pixelSize, svgToPng, svgUnits, type Background, type EmbeddedFont } from './exportSvg';
@@ -63,7 +64,7 @@ export function pageOfSelection(layout: Layout, selection: Selection | null): nu
 
 /** Every page of a view as SVG text (fonts embedded). */
 export async function pageSvgs(score: Score, job: ExportJob, background: Background = 'white'): Promise<string[]> {
-  const fonts = await exportFonts();
+  const fonts = await exportFonts(houseOf(score.engraving) === 'jazz');
   return withEngraved(score, job, ({ pages, geometry }) => pages.map((p) => pageSvg(p, geometry, background, fonts)));
 }
 
@@ -94,7 +95,7 @@ export function graphicSvgs(e: Engraved, what: GraphicsWhat, passage: CropPassag
 
 /** Make the pictures asked for, as SVG text or PNG blobs. */
 export async function makeGraphics(score: Score, job: ExportJob, opts: GraphicsOptions, passage: CropPassage | null, selection: Selection | null): Promise<Picture[]> {
-  const fonts = await exportFonts();
+  const fonts = await exportFonts(houseOf(score.engraving) === 'jazz');
   const { files, g } = withEngraved(score, job, (e) => ({ files: graphicSvgs(e, opts.what, passage, selection, opts.background, fonts), g: e.geometry }));
   if (opts.format === 'svg') return files.map((f) => ({ data: f.svg, page: f.page }));
   const out: Picture[] = [];
