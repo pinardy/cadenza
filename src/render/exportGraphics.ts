@@ -1,5 +1,5 @@
 /**
- * Export: engrave a view (the score or a part) on pages, off screen, and make SVG or PNG files of a
+ * Export: engrave a view (the score or a part) on pages, off screen, and make SVG, PNG or JPEG files of a
  * passage, one page or every page. Uses the same page layout as printing.
  */
 import { pageGeometry, type PageGeometry } from '../model/pages';
@@ -43,13 +43,14 @@ export type GraphicsWhat = 'passage' | 'page' | 'all';
 
 export interface GraphicsOptions {
   what: GraphicsWhat;
-  format: 'svg' | 'png';
+  /** JPEG pictures always have a white background. */
+  format: 'svg' | 'png' | 'jpg';
   scale: 1 | 2 | 4;
   background: Background;
 }
 
 export interface Picture {
-  /** SVG text, or a PNG. */
+  /** SVG text, or a PNG or JPEG. */
   data: string | Blob;
   /** Page number (from 1) for page pictures. */
   page?: number;
@@ -93,7 +94,7 @@ export function graphicSvgs(e: Engraved, what: GraphicsWhat, passage: CropPassag
   return indices.filter((i) => e.pages[i]).map((i) => ({ svg: pageSvg(e.pages[i], e.geometry, background, fonts), page: i + 1 }));
 }
 
-/** Make the pictures asked for, as SVG text or PNG blobs. */
+/** Make the pictures asked for, as SVG text or PNG or JPEG blobs. */
 export async function makeGraphics(score: Score, job: ExportJob, opts: GraphicsOptions, passage: CropPassage | null, selection: Selection | null): Promise<Picture[]> {
   const fonts = await exportFonts(houseOf(score.engraving) === 'jazz');
   const { files, g } = withEngraved(score, job, (e) => ({ files: graphicSvgs(e, opts.what, passage, selection, opts.background, fonts), g: e.geometry }));
@@ -102,7 +103,7 @@ export async function makeGraphics(score: Score, job: ExportJob, opts: GraphicsO
   for (const f of files) {
     const units = svgUnits(f.svg);
     const px = pixelSize(units.width, units.height, g, opts.scale);
-    out.push({ data: await svgToPng(f.svg, px.width, px.height, opts.background), page: f.page });
+    out.push({ data: await svgToPng(f.svg, px.width, px.height, opts.background, opts.format === 'jpg' ? 'image/jpeg' : 'image/png'), page: f.page });
   }
   return out;
 }

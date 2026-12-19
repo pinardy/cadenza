@@ -115,8 +115,14 @@ export function svgUnits(svg: string): { width: number; height: number } {
   return { width: Number(m?.[1] ?? 0), height: Number(m?.[2] ?? 0) };
 }
 
-/** Draw an SVG file to a PNG. Needs a browser (an <img> and a canvas). */
-export async function svgToPng(svg: string, width: number, height: number, background: Background): Promise<Blob> {
+/** The picture formats drawn on a canvas. JPEG has no transparency, so it always gets a white background. */
+export type RasterType = 'image/png' | 'image/jpeg';
+
+/** JPEG quality: sharp notation without large files. */
+export const JPEG_QUALITY = 0.92;
+
+/** Draw an SVG file to a PNG (or a JPEG). Needs a browser (an <img> and a canvas). */
+export async function svgToPng(svg: string, width: number, height: number, background: Background, type: RasterType = 'image/png'): Promise<Blob> {
   const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
@@ -130,13 +136,13 @@ export async function svgToPng(svg: string, width: number, height: number, backg
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('This browser cannot make pictures.');
-    if (background === 'white') {
+    if (background === 'white' || type === 'image/jpeg') {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, width, height);
     }
     ctx.drawImage(img, 0, 0, width, height);
     return await new Promise<Blob>((resolve, reject) =>
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture is too large for this browser. Try a smaller scale.'))), 'image/png'),
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('The picture is too large for this browser. Try a smaller scale.'))), type, type === 'image/jpeg' ? JPEG_QUALITY : undefined),
     );
   } finally {
     URL.revokeObjectURL(url);

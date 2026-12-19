@@ -45,14 +45,14 @@ const last = {
   mp3Kbps: 192,
   opusKbps: 128,
   what: 'page' as GraphicsWhat,
-  image: 'svg' as 'svg' | 'png',
+  image: 'svg' as 'svg' | 'png' | 'jpg',
   scale: 2 as 1 | 2 | 4,
   background: 'white' as Background,
   parts: { musicxml: true, midi: true, svg: true, full: true },
   pdf: 'view' as PdfWhat,
 };
 
-function Choice<T extends string | number>({ legend, value, options, onChange }: { legend: string; value: T; options: { id: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
+export function Choice<T extends string | number>({ legend, value, options, onChange }: { legend: string; value: T; options: { id: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
   return (
     <fieldset className="chips">
       <legend>{legend}</legend>
@@ -126,7 +126,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
       case 'audio':
         return void exportAudioAs({ format: audio, kbps: audio === 'mp3' ? mp3Kbps : opusKbps });
       case 'graphics':
-        return void exportGraphics({ what, format: image, scale, background });
+        return void exportGraphics({ what, format: image, scale, background: image === 'jpg' ? 'white' : background });
       case 'pdf':
         return void exportPdf({ what: pdf });
       case 'parts':
@@ -240,10 +240,11 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
               options={[
                 { id: 'svg', label: 'SVG' },
                 { id: 'png', label: 'PNG' },
+                { id: 'jpg', label: 'JPEG' },
               ]}
             />
             <div className="export-row">
-              {image === 'png' && (
+              {image !== 'svg' && (
                 <Choice
                   legend="Scale"
                   value={scale}
@@ -255,18 +256,22 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                   ]}
                 />
               )}
-              <Choice
-                legend="Background"
-                value={background}
-                onChange={setBackground}
-                options={[
-                  { id: 'white', label: 'White' },
-                  { id: 'transparent', label: 'Transparent' },
-                ]}
-              />
+              {/* JPEG has no transparency: always white. */}
+              {image !== 'jpg' && (
+                <Choice
+                  legend="Background"
+                  value={background}
+                  onChange={setBackground}
+                  options={[
+                    { id: 'white', label: 'White' },
+                    { id: 'transparent', label: 'Transparent' },
+                  ]}
+                />
+              )}
             </div>
             <p className="setup-note">
               {image === 'svg' ? 'Sharp at any size; the music font is inside the file.' : 'At 1× the music is printed size on screen; 4× is for print.'}
+              {image === 'jpg' && ' JPEG pictures have a white background.'}
               {what === 'all' && ' Several pages come in a zip file.'} Uses the page layout of {partName ? 'this part' : 'the score'}.
             </p>
           </>
