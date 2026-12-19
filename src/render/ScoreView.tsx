@@ -237,6 +237,15 @@ export function ScoreView() {
   useLayoutEffect(() => {
     const drawn = drawnRef.current;
     if (!pageOpts || !hostRef.current || !drawn?.pages || drawn.zoom === scale) return;
+    // A zoom from the keys, buttons or slider keeps the middle of the screen in place (a pinch or the
+    // wheel has already set its own spot).
+    const inner = innerRef.current;
+    const desk = inner?.closest('.desk');
+    if (!pinchDone.current && inner && desk) {
+      const r = inner.getBoundingClientRect();
+      const d = desk.getBoundingClientRect();
+      pinchDone.current = { fx: d.left + d.width / 2 - r.left, fy: d.top + d.height / 2 - r.top, ratio: scale / drawn.zoom };
+    }
     const next = setPageZoom(hostRef.current, drawn, scale);
     jobRef.current?.setZoom(scale);
     drawnRef.current = next;
@@ -306,9 +315,12 @@ export function ScoreView() {
     return () => node?.classList.remove(...classes);
   }, [layout, selectedBox]);
 
+  // Bring the selection into view when it moves to another note, not when the same note is drawn again:
+  // a pencil mark or a zoom lays the score out again, and must not pull the view back to the selection.
+  const selectedKey = selectedBox ? `${selectedBox.partId}:${selectedBox.eventId}:${selectedBox.grace ?? ''}` : null;
   useEffect(() => {
-    cursorRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [selectedBox]);
+    if (selectedKey) cursorRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [selectedKey]);
 
   const playLine = useMemo(() => {
     if (!layout || !playhead) return null;
