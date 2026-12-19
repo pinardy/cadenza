@@ -9,7 +9,7 @@ import { SIDE_PANEL_MAX, SIDE_PANEL_MIN, SIDE_PANEL_WIDTH, store, useEditor } fr
 import { FreeTextBar } from './FreeTextEntry';
 import { Icon } from './icons';
 import { Keypad } from './Keypad';
-import { TextEntryBar } from './TextEntry';
+import { TextEntryBar } from './lazyParts';
 
 /** The tab at the panel's edge that hides it, or (with the panel hidden) brings it back. */
 export function SidePanelToggle({ open }: { open: boolean }) {

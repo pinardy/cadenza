@@ -7,7 +7,7 @@ import { ArrangeItems } from './ArrangeDialog';
 import { touch } from './guide';
 // Filters
 import { openFilter } from '../state/commands';
-import { FilterBar } from './FilterDialog';
+import { FilterBar } from './lazyParts';
 import { useMenuKeys } from './menuKeys';
 
 /** Actions for a selected passage. It sits at the top of the keypad, so it never covers the score. */

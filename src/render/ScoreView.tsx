@@ -12,12 +12,11 @@ import { capacityAt, locate } from '../model/score';
 import { hasExtraVoices } from '../model/voices';
 import { store, useEditor } from '../state/store';
 import { touch } from '../ui/guide';
-import { TextEntryInScore } from '../ui/TextEntry';
+// Theory tools: the part-writing check's marks on the score (and typing text under a note), loaded when shown.
+import { CheckMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
 import { engravePrint, setPageZoom, startEngrave, type DrawTarget, type EngraveJob, type EngraveOptions, type Layout } from './engrave';
 import { houseFontsReady, houseOf, loadHouseFonts } from './house';
-// Theory tools: the part-writing check's marks on the score.
-import { CheckMarks } from '../ui/CheckPanel';
 import { FilmLayer } from './FilmLayer';
 import { ReviewLayer } from '../ui/ReviewLayer';
 // --- Drag items (feat/dragx): marks moved by hand ---
@@ -29,7 +28,7 @@ import { getPencil } from '../state/pencilMarks';
 import { layoutKeyOf } from '../model/layouts';
 import { scoreSurfaceProps } from '../ui/ScoreAnnouncer';
 // The right-click menu (mouse users).
-import { openContextMenu, openForSelection, pointerIsMouse, selectionKind, type ContextKind } from '../ui/contextMenuModel';
+import { openContextMenu, openForSelection, pointerIsMouse, selectionKind, type ContextKind } from '../ui/contextMenuState';
 import { selectFreeText, selectItem } from '../state/commands';
 
 /** CSS pixels per millimetre: a page at 100% is shown at its real size. */

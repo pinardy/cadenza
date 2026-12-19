@@ -4,13 +4,13 @@
  * only this menu has: Edit text, Properties and the Delete of a mark.
  */
 import { findOwner, parseItemKey } from '../model/offsets';
-import { locate } from '../model/score';
 import { editFreeText, ITEM_TEXT_KINDS, select, startText, toggleProperties, toggleSidePanel } from '../state/commands';
 import { store, type EditorState } from '../state/store';
 import { ACTIONS, MENUS, SEP, type MenuAction, type MenuCtx, type MenuNode, type SubMenu } from './menuModel';
 
-/** What was right-clicked (or is selected, for Shift + F10). */
-export type ContextKind = 'note' | 'chord' | 'rest' | 'bar' | 'mark' | 'text' | 'range';
+import type { ContextKind } from './contextMenuState';
+
+export * from './contextMenuState';
 
 /** A text mark's kind and the note it belongs to, when the selected mark is text that can be typed. */
 function textItem(s: EditorState) {
@@ -85,64 +85,4 @@ export function contextNodes(kind: ContextKind): MenuNode[] {
     range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), SEP, 'edit.transpose', sub('arrange'), 'resetPosition'],
   };
   return [...body[kind], SEP, 'ctx.properties'];
-}
-
-/** What the selection is, for a menu opened from the keyboard (null: nothing is selected). */
-export function selectionKind(s: Pick<EditorState, 'score' | 'selection' | 'range' | 'item' | 'freeText'>): ContextKind | null {
-  if (s.freeText) return 'text';
-  if (s.item) return 'mark';
-  if (s.range) return 'range';
-  const loc = locate(s.score, s.selection);
-  if (!loc) return null;
-  const n = s.selection?.grace ? 1 : loc.event.pitches.length;
-  return n > 1 ? 'chord' : n ? 'note' : 'rest';
-}
-
-// --- Which menu is open --------------------------------------------------------------------------
-
-export interface ContextMenuAt {
-  x: number;
-  y: number;
-  kind: ContextKind;
-  /** Opened from the keyboard (Shift + F10): focus goes to the first item. */
-  keyboard: boolean;
-}
-
-let openAt: ContextMenuAt | null = null;
-const listeners = new Set<() => void>();
-
-export function openContextMenu(at: ContextMenuAt | null): void {
-  openAt = at;
-  listeners.forEach((l) => l());
-}
-export const closeContextMenu = () => openContextMenu(null);
-export const contextMenuAt = () => openAt;
-export function onContextMenuChange(l: () => void): () => void {
-  listeners.add(l);
-  return () => listeners.delete(l);
-}
-
-/** The last pointer pressed: a right-click with a mouse opens the menu; a long press on a touch screen does not. */
-let lastPointerType = 'mouse';
-if (typeof window !== 'undefined') window.addEventListener('pointerdown', (e) => (lastPointerType = e.pointerType || 'mouse'), true);
-export const pointerIsMouse = () => lastPointerType === 'mouse';
-
-const SELECTED: Record<ContextKind, string> = {
-  mark: '.item-hit.is-selected',
-  text: '.free-text-hit.is-selected',
-  range: '.range-band',
-  note: '.cursor',
-  chord: '.cursor',
-  rest: '.cursor',
-  bar: '.cursor',
-};
-
-/** Shift + F10 or the menu key: the menu for the selection, placed at it. False when nothing is selected. */
-export function openForSelection(): boolean {
-  const kind = selectionKind(store.get());
-  if (!kind) return false;
-  const el = document.querySelector<HTMLElement>(`.sheet-inner ${SELECTED[kind]}`) ?? document.querySelector<HTMLElement>('.sheet');
-  const r = el?.getBoundingClientRect();
-  openContextMenu({ x: r ? r.left + Math.min(r.width, 24) : 40, y: r ? r.bottom + 2 : 80, kind, keyboard: true });
-  return true;
 }

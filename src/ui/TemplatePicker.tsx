@@ -6,8 +6,9 @@
 import { useState, useSyncExternalStore } from 'react';
 import { instrumentById } from '../model/instruments';
 import { TEMPLATES, templateStaves, templateSummary, type ScoreTemplate } from '../model/templates';
-import { deleteTemplate, onTemplatesChange, saveTemplate, userTemplates } from '../state/templates';
+import { deleteTemplate, onTemplatesChange, userTemplates } from '../state/templates';
 import { store } from '../state/store';
+import { saveOpenAsTemplate } from '../state/saveTemplate';
 
 export function useUserTemplates(): ScoreTemplate[] {
   return useSyncExternalStore(onTemplatesChange, () => userTemplates());
@@ -138,14 +139,4 @@ export function TemplatePicker({ chosen, onChoose }: { chosen: string; onChoose:
       )}
     </fieldset>
   );
-}
-
-/** Keep the open score's set-up (not its notes) as a template. */
-export function saveOpenAsTemplate(name: string): void {
-  const saved = saveTemplate(store.get().score, name);
-  store.set({
-    notice: saved
-      ? { text: `Saved “${saved.name}” as a template. It is listed under New score.`, kind: 'info' }
-      : { text: 'The template could not be kept: this browser is not letting the app store anything.', kind: 'error' },
-  });
 }
