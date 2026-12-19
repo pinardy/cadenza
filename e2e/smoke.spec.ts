@@ -90,6 +90,39 @@ test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page, isMob
   await drawsNotes(page);
 });
 
+test('zoomed in, the view stays put: Ctrl + = keeps the middle of the screen, and a pencil stroke does not scroll back to the selection', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const desk = page.locator('.desk');
+  /** The point of the score at the middle of the screen, in score units (the page's own viewBox). */
+  const middle = () =>
+    desk.evaluate((d) => {
+      const s = d.querySelector('svg.page') as SVGSVGElement;
+      const r = d.getBoundingClientRect();
+      const p = s.getBoundingClientRect();
+      return (r.top + r.height / 2 - p.top) / (p.width / s.viewBox.baseVal.width);
+    });
+  await page.keyboard.press('Control+Equal');
+  await page.keyboard.press('Control+Equal');
+  await expect(page.locator('.zoom-value')).toHaveText('120%');
+  await desk.evaluate((d) => d.scrollTo(0, 500));
+  const before = await middle();
+  await page.keyboard.press('Control+Equal');
+  await expect(page.locator('.zoom-value')).toHaveText('130%');
+  expect(Math.abs((await middle()) - before)).toBeLessThan(10);
+
+  await page.getByRole('button', { name: 'Pencil marks' }).first().click();
+  const top = await desk.evaluate((d) => d.scrollTop);
+  const box = (await desk.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2 + 10, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.locator('.pencil-layer [data-mark]')).toHaveCount(1);
+  expect(await desk.evaluate((d) => d.scrollTop)).toBe(top);
+});
+
 test('runs a command from the command search (Ctrl + /)', async ({ page, isMobile }) => {
   test.skip(isMobile, KEYBOARD_ONLY);
   await menu(page, 'Open the example score');
