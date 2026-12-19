@@ -50,10 +50,9 @@ jobs:
           retention-days: 7
 
   e2e-firefox-webkit:
-    # Desktop Firefox and WebKit. Not required yet: these engines are not run locally, so a failure here
-    # is reported without failing the build until they have proved steady.
+    # Desktop Firefox and WebKit. These engines are not run locally, so this job is where they are checked:
+    # a failure here fails the build, and with it the deploy that follows CI on main (deploy.yml).
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

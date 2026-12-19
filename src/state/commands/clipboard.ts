@@ -8,13 +8,22 @@ import { transposeScore, type Interval } from '../../model/transpose';
 import * as filters from '../../model/filters';
 import { copyFilteredLine, deleteFilteredSelection, nudgeFiltered } from './filters';
 import { apply, applyRange, auditionSelected, currentRange, dismissNotice, editRange, notify, openScore, visiblePartIds } from './shared';
-import { clipboardWriteFailed, readForeign, readSystemText, writeSystemClipboard } from './systemClipboard';
+import { clipboardWriteFailed, READING_CLIPBOARD, readForeign, readSystemText, writeSystemClipboard } from './systemClipboard';
 
 /** Ctrl + V with the text given (tests, and the browser checks): see paste(). */
 export async function pasteText(text: string | null): Promise<void> {
   // A copy made in the app wins when the system clipboard could not take it.
-  const foreign = store.get().clipboard && clipboardWriteFailed() ? null : await readForeign(text);
+  const before = store.get();
+  const foreign = before.clipboard && clipboardWriteFailed() ? null : await readForeign(text);
   const s = store.get();
+  if (s.notice?.text === READING_CLIPBOARD) dismissNotice();
+  // Reading takes a while for a long score (it is read in a worker). The paste belongs where it was
+  // made: when the music or the selection has changed since, it is given up, not written somewhere else.
+  const place = (at: typeof s) => JSON.stringify([at.selection, at.range]);
+  if (s.score !== before.score || place(s) !== place(before)) {
+    if (foreign) notify('Nothing was pasted: the score or the selection changed while the clipboard was being read. Paste again.');
+    return;
+  }
   if (foreign?.tune?.whole && !s.selection && !s.range) {
     const tune = foreign.tune;
     const name = tune.title ? `“${tune.title}”` : 'an ABC tune';
