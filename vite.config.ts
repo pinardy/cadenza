@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { musicFontDir, musicFontsPlugin } from './scripts/musicFonts.mjs';
 import { soundsPlugin } from './scripts/sounds.mjs';
 import { vexflowGlyphsPlugin } from './scripts/vexflowGlyphs.mjs';
 import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
@@ -8,11 +9,11 @@ import { SCORE_FILE_TYPES, SCORE_MIME_ALIASES } from './src/io/fileTypes.ts';
 export default defineConfig({
   // Relative base so the build works from any sub-path (GitHub Pages, intranet folders, ...).
   base: './',
-  // VexFlow's font data (Bravura and Academico at start; Petaluma for the Jazz house style), which its
-  // package does not export by path.
   resolve: {
     alias: {
-      'vexflow-font-data': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src/fonts', import.meta.url).pathname),
+      // VexFlow's fonts (Bravura and Academico at start; Petaluma for the Jazz house style) as WOFF2
+      // files, written out of its JS modules (scripts/musicFonts.mjs).
+      'vexflow-font-files': musicFontDir(),
       // Bundle size: VexFlow class by class, leaving out the classes the app does not use (src/render/vexflow.ts).
       'vexflow-src': decodeURIComponent(new URL('./node_modules/vexflow/build/esm/src', import.meta.url).pathname),
       // PDF export: jsPDF's optional helpers for features the app does not use (see src/render/pdfUnused.ts).
@@ -25,6 +26,8 @@ export default defineConfig({
     soundsPlugin(),
     // Bundle size: VexFlow's glyph table cut to the glyphs VexFlow names (scripts/vexflowGlyphs.mjs).
     vexflowGlyphsPlugin(),
+    // The music fonts as font files: preload links for the ones needed at start, and the licences.
+    musicFontsPlugin(),
     VitePWA({
       // A new version waits until the person chooses Reload (src/state/update.ts).
       registerType: 'prompt',
@@ -63,7 +66,8 @@ export default defineConfig({
         // The first service worker controls the page it was installed from at once (so that visit
         // already works offline); later ones wait for Reload, which sends them SKIP_WAITING.
         clientsClaim: true,
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        // Fonts: woff2 for the page, and gzipped TrueType (ttf.gz) for PDF export, so both work offline.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2,gz}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         // Sampled sounds are too big to precache: each pack is cached the first time it is played
         // (CacheFirst, so after that it never goes back to the network). src/audio/sounds.ts
@@ -85,26 +89,11 @@ export default defineConfig({
   ],
   build: {
     chunkSizeWarningLimit: 1600,
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            // Bundle size: the music fonts loaded at start (src/render/musicFonts.ts) are a chunk of their
-            // own, fetched alongside the app's and kept by the browser and the service worker across app
-            // updates (they never change).
-            { name: 'music-fonts', test: /vexflow[\\/]build[\\/]esm[\\/]src[\\/]fonts[\\/](bravura|academico|academicobold)\.js$/, priority: 2 },
-            // Everything else loaded at start stays in one chunk (without this, naming a group above
-            // splits it into many small ones).
-            { name: 'index', tags: ['$initial'], priority: 1 },
-          ],
-        },
-      },
-    },
   },
   // MP3 export: the encoder worker (src/audio/mp3Worker.ts) is an ES module, so lamejs, which it
   // imports dynamically, stays its own unmodified file (assets/lamejs-*.js) instead of being inlined.
   worker: { format: 'es' },
-  // PDF export: the gzipped TrueType fonts jsPDF embeds (src/render/pdfFonts), inlined in their own chunks.
+  // PDF export: the gzipped TrueType fonts jsPDF embeds (src/render/pdfFonts), fetched as files when a PDF uses them.
   assetsInclude: ['**/*.ttf.gz'],
   test: {
     environment: 'jsdom',

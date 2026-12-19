@@ -196,6 +196,11 @@ test('works offline after one visit', async ({ page, context, browserName }) => 
   await page.reload();
   await menu(page, 'Open the example score');
   await drawsNotes(page);
+  // The music fonts are font files, and PDF export fetches its own: all cached.
+  expect(await page.evaluate(() => document.fonts.check('30px Bravura') && document.fonts.check('bold 12px Academico'))).toBe(true);
+  const download = page.waitForEvent('download');
+  await menu(page, 'Export PDF');
+  expect(await firstBytes(await download)).toBe('%PDF');
   // What loads on demand must be cached too: pdf.js and its .mjs worker, and the MusicXML worker.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/piano.musicxml', 'Opened piano.musicxml');
