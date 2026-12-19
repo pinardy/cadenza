@@ -16,7 +16,20 @@ test('Write notes: a filled head and a stem drawn on an empty bar becomes a quar
   await page.getByRole('button', { name: 'Pencil marks' }).click();
   await page.getByRole('button', { name: /^Write notes/ }).click();
 
-  const staff = (await page.locator('.engraving .vf-stave').nth(1).boundingBox())!;
+  // Measure the staff once the score has settled: a font that loads late draws the score again, and
+  // strokes aimed at the old place would miss the staff (seen in WebKit).
+  await page.evaluate(() => document.fonts.ready);
+  const stave = page.locator('.engraving .vf-stave').nth(1);
+  let last = '';
+  await expect
+    .poll(async () => {
+      const now = JSON.stringify(await stave.boundingBox());
+      const settled = now === last;
+      last = now;
+      return settled;
+    })
+    .toBe(true);
+  const staff = (await stave.boundingBox())!;
   const sp = staff.height / 4;
   // A head scribbled on the middle line, a little into the bar, then a stem up from its right side.
   const x = staff.x + staff.width * 0.25;
