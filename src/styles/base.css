@@ -1,0 +1,261 @@
+/* Base: the palette and type (custom properties), the dark scheme, resets, the app frame, toasts and
+ * error boundaries. */
+
+/*
+ * Cadenza — visual design
+ *
+ * Idea: an engraver's desk. Quiet navy chrome frames a sheet of white paper; the keypad is the
+ * one instrument on the desk and the only place where brass is spent freely.
+ *
+ * Palette
+ *   Ink        #14213d  chrome, primary buttons, text on paper surfaces
+ *   Brass      #e9b949  the single accent: play, keys that are on, the active tab
+ *   Desk       #d6dae2  the surface the paper lies on (dark scheme: #0e1628)
+ *   Paper      #ffffff  the score; always white, also in the dark scheme
+ *   Cobalt     #1f55e0  selection and keyboard focus on light surfaces
+ *   Vermilion  #d4471a  the playback line, like an editor's red pencil
+ *
+ * Type
+ *   Score text  EB Garamond: score title and composer, top-bar title, dialog titles (17–34px)
+ *   Interface   Instrument Sans: 13px hints, 14px labels and keys, 15px body, 600 for emphasis
+ *   Music       Bravura (from VexFlow) for every musical symbol on keys
+ *
+ * Layout
+ *   Phone: chrome top and bottom, keypad docked as a 3×8 grid, piano scrolls under it.
+ *   Tablet: same, keypad capped in width and centred.
+ *   Desktop (≥900px): paper floats on the desk, keypad floats bottom-right like a calculator.
+ */
+
+:root {
+  color-scheme: light;
+
+  /* Chrome */
+  --ink: #14213d;
+  --ink-raised: #22345b;
+  --ink-high: #2e4472;
+  --ink-deep: #0c1529;
+  --on-ink: #eef1f7;
+  --on-ink-dim: #a3b1cc;
+  --on-ink-off: #6b7ca3;
+
+  /* Accent */
+  --brass: #e9b949;
+  --brass-hi: #f3c95f;
+  --brass-deep: #8a6408;
+  --on-brass: #14213d;
+
+  /* Desk and paper */
+  --desk: #d6dae2;
+  --paper: #ffffff;
+  --cobalt: #1f55e0;
+  --cobalt-wash: rgba(31, 85, 224, 0.1);
+  /* Text links: cobalt, a shade darker so it reads on the grey desk as well as on white. */
+  --link: #1a4bc8;
+  --vermilion: #d4471a;
+  /* Sibelius marks voice 2 in green (voices 3 and 4 below). */
+  --voice2: #0a8a5c;
+  /* Voices 3 and 4, as in Sibelius: orange and pink, dark enough to read on white paper. */
+  --voice3: #c25e00;
+  --voice4: #c2187a;
+  --danger: #b3261e;
+
+  /* Light surfaces: menus, dialogs, the setup sheet */
+  --surface: #ffffff;
+  --surface-hover: #eef1f6;
+  --text: #18202e;
+  --muted: #535e72;
+  --line: #cfd5df;
+  --line-soft: #e4e8ee;
+  --focus: var(--cobalt);
+
+  /* Shape and rhythm */
+  --r-sm: 6px;
+  --r: 10px;
+  --r-lg: 14px;
+  --shadow-float: 0 1px 2px rgba(12, 21, 41, 0.2), 0 16px 40px rgba(12, 21, 41, 0.3);
+  --ui: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --score-text: 'EB Garamond Variable', 'Iowan Old Style', Georgia, serif;
+  --tool: 44px;
+  --key: 48px;
+  --ease: 120ms ease-out;
+}
+
+/* Dark scheme: the chrome is already dark; the desk and light surfaces follow it. Paper stays white. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --desk: #0e1628;
+    --surface: #1a2847;
+    --surface-hover: #253760;
+    --text: #e9edf5;
+    --muted: #a3b1cc;
+    --link: #8fb0ff;
+    --line: #344a78;
+    --line-soft: #2a3d66;
+    --focus: var(--brass);
+    --danger: #ff8a80;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: var(--ui);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--text);
+  background: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.topbar :focus-visible,
+.dock :focus-visible,
+.notice :focus-visible {
+  outline-color: var(--brass);
+}
+
+.glyph {
+  font-family: Bravura, serif;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+  display: inline-block;
+}
+
+.icon {
+  flex: none;
+  display: block;
+}
+
+/* --- Frame ---------------------------------------------------------------------------------- */
+
+.app {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+.stage {
+  position: relative;
+  min-height: 0;
+}
+
+/* Toast */
+.notice {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  width: max-content;
+  max-width: min(calc(100% - 24px), 560px);
+  padding: 12px 16px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: inset 4px 0 0 var(--brass), var(--shadow-float);
+  animation: rise 160ms ease-out;
+}
+
+.notice-error {
+  background: #6e1a14;
+  box-shadow: inset 4px 0 0 #ff8a80, var(--shadow-float);
+}
+
+.notice .link {
+  color: var(--brass);
+  flex: none;
+}
+
+.notice-error .link {
+  color: #fff;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* --- Error boundaries (src/ui/ErrorBoundary.tsx): a calm message in place of what failed to draw --- */
+
+.crash {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+  background: var(--desk);
+  color: var(--text);
+}
+
+.crash-score {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.crash-app {
+  min-height: 100dvh;
+}
+
+.crash-title {
+  margin: 0;
+  font-family: var(--score-text);
+  font-size: 22px;
+}
+
+.crash-detail {
+  max-width: 560px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.crash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}

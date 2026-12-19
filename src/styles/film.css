@@ -1,0 +1,208 @@
+/* Film scoring: the video panel, hit points and timecode. */
+
+/* --- Film scoring: video panel, hit points, timecode ------------------------------------------- */
+.video-panel {
+  position: fixed;
+  top: 64px;
+  right: 12px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 24px));
+  min-width: 220px;
+  min-height: 160px;
+  max-width: calc(100vw - 8px);
+  max-height: calc(100vh - 16px);
+  overflow: hidden;
+  resize: both;
+  border-radius: var(--r);
+  background: var(--ink-deep);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-float);
+}
+
+.video-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 4px 2px 10px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  background: var(--ink);
+}
+
+.video-tc {
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--brass);
+  font-size: 13px;
+}
+
+.video-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--on-ink-dim);
+  font-size: 13px;
+}
+
+.video-head .video-tool {
+  min-width: 34px;
+  height: 34px;
+  padding: 0;
+}
+
+.video-panel video {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: #000;
+  object-fit: contain;
+}
+
+.video-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.video-foot .btn {
+  min-height: 32px;
+  padding: 0 10px;
+}
+
+.video-volume {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  color: var(--on-ink-dim);
+}
+
+.video-volume input {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--brass);
+}
+
+.film-attach input {
+  display: none;
+}
+
+.film-file {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.film-row {
+  margin-bottom: 8px;
+}
+
+.field.film-time {
+  width: 9.5em;
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.film-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.film-hit {
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.field.film-name {
+  flex: 1;
+  min-width: 8em;
+}
+
+.film-hit-foot {
+  margin-top: 4px;
+  gap: 12px;
+}
+
+.film-where {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.film-find {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-hover);
+  display: grid;
+  gap: 8px;
+}
+
+.film-suggest {
+  font-weight: 600;
+}
+
+.film-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.film-code {
+  position: absolute;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  color: #5b6478;
+  background: rgba(233, 185, 73, 0.18);
+  white-space: nowrap;
+}
+
+.film-hitmark {
+  position: absolute;
+  width: 0;
+  border-left: 1.5px dashed rgba(138, 100, 8, 0.55);
+}
+
+.film-hitlabel {
+  position: absolute;
+  left: -1px;
+  top: -2px;
+  transform: translateY(-100%);
+  padding: 1px 6px;
+  border-radius: 3px 3px 3px 0;
+  background: var(--brass);
+  color: var(--on-brass);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.film-hittc {
+  font-weight: 400;
+  font-family: ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-btn,
+.film-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.film-glyph {
+  font-size: 20px;
+  transform: translateY(4px);
+}

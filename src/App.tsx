@@ -141,7 +141,7 @@ function loadCollapsed(): boolean {
 
 export function App() {
   const [overlay, setOverlay] = useState<Overlay>('none');
-  // Phones (on their side or upright): the keypad and piano fold down to a slim bar (styles.css).
+  // Phones (on their side or upright): the keypad and piano fold down to a slim bar (src/styles/text.css).
   const [collapsed, setCollapsed] = useState(loadCollapsed);
   const collapse = useCallback((on: boolean) => {
     setCollapsed(on);

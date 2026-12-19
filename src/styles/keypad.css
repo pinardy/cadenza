@@ -1,0 +1,768 @@
+/* Dock, keypad and piano: the dock at the bottom, the docked and floating keypad, its keys, faces
+ * and hints, the guide line, category tabs and the piano keyboard. */
+
+/* --- Keypad: the one bold object on the desk ----------------------------------------------- */
+
+.dock {
+  position: relative;
+  min-width: 0;
+  background: var(--ink);
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--ink-deep);
+}
+
+.keypad {
+  padding: 4px max(6px, env(safe-area-inset-right)) 5px max(6px, env(safe-area-inset-left));
+  color: var(--on-ink);
+  --key: 44px;
+}
+
+/*
+ * Categories (src/ui/keypadLayout.ts): a row of short names over the keys. On phones every
+ * category fits in the height of three rows of keys, so changing category never moves the score.
+ */
+.keypad-tabs {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 2px;
+  border-radius: var(--r);
+  background: var(--ink-deep);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* Seven categories fit one row on a 360px phone; narrower screens (and the floating desktop keypad) wrap to a second row. */
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.keypad-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.keypad-tab {
+  flex: 1 0 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--on-ink-dim);
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: -0.01em;
+  scroll-snap-align: start;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.keypad-tab:hover:not(.is-on) {
+  color: var(--on-ink);
+}
+
+.keypad-tab.is-on {
+  background: var(--ink-raised);
+  color: var(--on-ink);
+  box-shadow: inset 0 -2px 0 var(--brass);
+}
+
+/* The keys of a category: groups on a grid of 8 columns (4 on the floating desktop keypad). */
+.keys {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-content: start;
+  column-gap: 5px;
+  row-gap: 8px;
+  height: calc(3 * var(--key) + 2 * 4px);
+}
+
+.keys.is-dense {
+  row-gap: 4px;
+}
+
+.key-group {
+  position: relative;
+  grid-column: span var(--phone-span);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: auto;
+  grid-auto-rows: var(--key);
+  row-gap: 4px;
+  min-width: 0;
+}
+
+.key-group-label {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  padding-left: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  color: var(--on-ink-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Notes, the densest category, has no group labels: its groups are told apart by a hairline. */
+.keys.is-dense .key-group-label {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .keys.is-dense .key-group:not([data-phone-start])::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: 9px;
+    bottom: 9px;
+    width: 1px;
+    background: var(--ink-high);
+  }
+}
+
+/* Grace note keys (Lines) */
+.glyph-grace {
+  font-size: 34px;
+  transform: translateY(9px);
+}
+
+.key {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  height: var(--key);
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: var(--ink-raised);
+  color: var(--on-ink);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 -2px 0 rgba(4, 9, 20, 0.5);
+  overflow: hidden;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+/* Hover only where there is a pointer that hovers: on touch screens it sticks after a tap. */
+@media (hover: hover) {
+  .key:hover:not(:disabled) {
+    background: var(--ink-high);
+  }
+
+  .key.is-on:hover:not(:disabled) {
+    background: var(--brass-hi);
+  }
+
+  .key-voice.is-on:hover:not(:disabled) {
+    background: #0c9c69;
+  }
+}
+
+.key:active:not(:disabled) {
+  background: var(--ink-deep);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+  transform: translateY(1px);
+}
+
+/* Off: a faint fill and a dim sign, so the key keeps its place without drawing the eye. */
+.key:disabled {
+  color: var(--on-ink-off);
+  background: rgba(34, 52, 91, 0.38);
+  box-shadow: none;
+}
+
+.key:disabled > * {
+  opacity: 0.7;
+}
+
+.key.is-on,
+.key.is-on:active:not(:disabled) {
+  background: var(--brass);
+  color: var(--on-brass);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 var(--brass-deep);
+}
+
+.key-text {
+  font-weight: 600;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.key-voice.is-on {
+  background: var(--voice2);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 #05593b;
+}
+
+/* The key hint: drawn from data-hint (see Keypad.tsx), shown only on the desktop keypad. */
+.key[data-hint]::after {
+  content: attr(data-hint);
+  display: none;
+}
+
+/*
+ * Bravura draws every symbol relative to the staff baseline, so each family needs its own
+ * nudge to sit optically centred. Sizes are tuned so the symbols carry similar visual weight.
+ */
+.glyph-note {
+  font-size: 30px;
+  transform: translateY(11px);
+}
+
+.glyph-whole {
+  font-size: 34px;
+  transform: translateY(0);
+}
+
+.glyph-rest {
+  font-size: 30px;
+  transform: translateY(0);
+}
+
+.glyph-acc {
+  font-size: 30px;
+  transform: translateY(0);
+}
+
+/* The flat's bowl sits low in the glyph box; drop it to the optical centre. */
+.key.key-flat .glyph-acc {
+  transform: translateY(4px);
+}
+
+.glyph-dot {
+  font-size: 58px;
+  transform: translateY(0);
+}
+
+.glyph-artic {
+  font-size: 40px;
+  transform: translateY(5px);
+}
+
+.glyph-staccato {
+  font-size: 64px;
+  transform: translateY(3px);
+}
+
+.glyph-tenuto {
+  font-size: 40px;
+  transform: translateY(1px);
+}
+
+.glyph-fermata,
+.glyph-downbow {
+  font-size: 30px;
+  transform: translateY(5px);
+}
+
+.glyph-trill {
+  font-size: 30px;
+  transform: translateY(6px);
+}
+
+.glyph-upbow {
+  font-size: 30px;
+  transform: translateY(8px);
+}
+
+.glyph-dyn {
+  font-size: 28px;
+  transform: translateY(4px);
+}
+
+/* A tuplet number breaking its bracket, as it is printed. */
+.tuplet-mark {
+  position: relative;
+  padding: 0 5px;
+  font-family: var(--score-text);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.tuplet-mark::before,
+.tuplet-mark::after {
+  content: '';
+  position: absolute;
+  top: 0.45em;
+  width: 7px;
+  height: 5px;
+  border-top: 1.5px solid currentColor;
+}
+
+.tuplet-mark::before {
+  right: 100%;
+  border-left: 1.5px solid currentColor;
+}
+
+.tuplet-mark::after {
+  left: 100%;
+  border-right: 1.5px solid currentColor;
+}
+
+/* Small phones: two-cell keys keep their word by tightening it. */
+@media (max-width: 380px) {
+  .key.is-wide {
+    gap: 5px;
+  }
+
+  .key.is-wide .key-text {
+    font-size: 12px;
+  }
+
+  .tuplet-mark {
+    font-size: 17px;
+  }
+
+  .tuplet-mark::before,
+  .tuplet-mark::after {
+    width: 5px;
+  }
+}
+
+/* --- Piano ----------------------------------------------------------------------------------- */
+
+.piano {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-top: 6px;
+  background: var(--ink-deep);
+  box-shadow: inset 0 2px 0 var(--brass-deep);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-high) transparent;
+}
+
+.piano-keys {
+  position: relative;
+  height: 108px;
+}
+
+.pkey {
+  position: absolute;
+  top: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pkey.is-white {
+  height: 100%;
+  background: #fbfbf8;
+  border-right: 1px solid #b4bccb;
+  border-radius: 0 0 6px 6px;
+  box-shadow: inset 0 -4px 0 #e3e7ee;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.pkey.is-white:active {
+  background: #e6eaf1;
+  box-shadow: none;
+}
+
+.pkey.is-black {
+  height: 62%;
+  z-index: 1;
+  background: #0f1a31;
+  border-radius: 0 0 5px 5px;
+  box-shadow:
+    inset 0 -6px 0 #2a3b62,
+    0 2px 3px rgba(0, 0, 0, 0.35);
+}
+
+.pkey.is-black:active {
+  box-shadow: inset 0 -2px 0 #2a3b62;
+}
+
+/* Sounding keys light up in the accent, the same "on" as the keypad. */
+.pkey.is-sounding.is-white {
+  background: #f7dd94;
+  box-shadow: inset 0 -4px 0 var(--brass);
+}
+
+.pkey.is-sounding.is-black {
+  background: var(--brass);
+  box-shadow: inset 0 -6px 0 var(--brass-deep);
+}
+
+.pkey-label {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #5d6678;
+}
+
+/* --- Guidance: keypad guide line, help dialog ----------------------------------------------- */
+
+/* Phones: the guide line, the arrows (on categories without arrow keys) and help in one row. */
+.keypad-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-bottom: 3px;
+}
+
+.keypad-guide {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11.5px;
+  line-height: 14px;
+  color: var(--on-ink-dim);
+}
+
+.keypad-guide.is-flash {
+  color: var(--brass);
+  font-weight: 600;
+}
+
+.keypad-help {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--on-ink-dim);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--on-ink);
+  font-weight: 700;
+}
+
+.keypad-nav {
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+
+.keypad-nav .keypad-round {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ink-raised);
+  color: var(--on-ink);
+}
+
+.keypad-nav .keypad-round:hover {
+  background: var(--ink-high);
+}
+
+.keypad-nav .keypad-round:active {
+  background: var(--ink-high);
+  transform: translateY(1px);
+}
+
+/*
+ * The floating desktop keypad: the guide line (with the arrows) on top, then the category bar
+ * with help at its end, then the keys.
+ */
+@media (min-width: 900px) {
+  .keypad {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      'range range range'
+      'guide nav nav'
+      'cats cats help'
+      'keys keys keys';
+    column-gap: 6px;
+    align-items: start;
+  }
+
+  .keypad > .range-bar {
+    grid-area: range;
+  }
+
+  .keypad-head {
+    display: contents;
+  }
+
+  .keypad-guide {
+    grid-area: guide;
+    height: auto;
+    min-height: 30px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    line-height: 15px;
+    -webkit-line-clamp: 3;
+  }
+
+  .keypad:not(:has(.keypad-nav)) .keypad-guide {
+    grid-column: 1 / -1;
+  }
+
+  .keypad-nav {
+    grid-area: nav;
+  }
+
+  .keypad-help {
+    grid-area: help;
+    align-self: center;
+    margin-bottom: 8px;
+  }
+
+  .keypad-tabs {
+    grid-area: cats;
+    margin-bottom: 8px;
+  }
+
+  .keypad-tab {
+    height: 26px;
+    padding: 0 6px;
+  }
+
+  .keys {
+    grid-area: keys;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keypad-nav .keypad-round:active {
+    transform: none;
+  }
+}
+
+/* --- Text and string markings: More keys, quick choices in the text box ------------------------ */
+
+.key-sample-tempo {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.key-sample-expr {
+  font-size: 17px;
+  font-style: italic;
+}
+
+.key-sample-reh {
+  padding: 1px 5px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.key-sample-finger {
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 0.95;
+}
+
+.key-sample-string {
+  font-size: 22px;
+}
+
+.key-sample-pizz {
+  font-size: 16px;
+}
+
+.glyph-harm {
+  font-size: 64px;
+  transform: translateY(3px);
+}
+
+.glyph-trem {
+  font-size: 30px;
+  transform: translateY(1px);
+}
+
+/* Voices 3 and 4: the keypad's voice keys. */
+.key-voice-3.is-on {
+  background: var(--voice3);
+  box-shadow: inset 0 -2px 0 #8a4300;
+}
+
+.key-voice-4.is-on {
+  background: var(--voice4);
+  box-shadow: inset 0 -2px 0 #8a1157;
+}
+
+.key-voice-3.is-on::after {
+  color: #ffe0c2;
+}
+
+.key-voice-4.is-on::after {
+  color: #ffd0ea;
+}
+
+@media (hover: hover) {
+  .key-voice-3.is-on:hover:not(:disabled) {
+    background: #d66a05;
+  }
+
+  .key-voice-4.is-on:hover:not(:disabled) {
+    background: #d42a8c;
+  }
+}
+
+/* --- Keypad: sustain pedal key (Bravura's Ped. sign) --- */
+.glyph-pedal {
+  font-size: 26px;
+  transform: translateY(2px);
+}
+
+/* Text leftovers: keypad faces for staff text, system text and the two-note tremolo. */
+.key-sample-text {
+  font-size: 16px;
+  font-style: italic;
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 3px;
+}
+
+.key-sample-system {
+  font-size: 16px;
+  font-weight: 700;
+  border-top: 1.5px solid currentColor;
+  padding-top: 1px;
+}
+
+.glyph-trem2 {
+  font-size: 24px;
+  letter-spacing: 3px;
+  transform: translateY(4px);
+}
+
+/* --- Lines and ornaments: keypad faces for ornaments, breaths, arpeggios, octave lines and jazz marks --- */
+.glyph-orn {
+  font-size: 34px;
+  transform: translateY(6px);
+}
+
+.glyph-trill-line {
+  font-size: 22px;
+  letter-spacing: -1px;
+  transform: translateY(5px);
+}
+
+.glyph-trill-acc {
+  font-size: 24px;
+  transform: translateY(5px);
+}
+
+.glyph-breath {
+  font-size: 40px;
+  transform: translateY(12px);
+}
+
+.glyph-arp {
+  font-size: 34px;
+  transform: translateY(2px);
+}
+
+.glyph-octave {
+  font-size: 26px;
+  transform: translateY(4px);
+}
+
+.glyph-jazz {
+  font-size: 34px;
+  transform: translateY(2px);
+}
+
+/* --- Percussion: notehead keys and drum sound keys ------------------------------------------------ */
+
+.glyph-head {
+  font-size: 56px;
+  transform: translateY(2px);
+}
+
+.key-sample-drum {
+  font-family: var(--ui);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.drum-map {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drum-map-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.drum-map-row:hover {
+  background: var(--surface-hover);
+}
+
+.drum-map-place,
+.drum-map-key {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.drum-map-key {
+  min-width: 64px;
+  text-align: right;
+}
+
+/*
+ * Percussion: with a sixth category (Drums) the floating desktop keypad's category bar takes the
+ * whole width, and help moves up beside the guide line.
+ */
+@media (min-width: 900px) {
+  .keypad {
+    grid-template-areas:
+      'range range range'
+      'guide nav help'
+      'cats cats cats'
+      'keys keys keys';
+  }
+
+  .keypad:not(:has(.keypad-nav)) .keypad-guide {
+    grid-column: 1 / 3;
+  }
+
+  .keypad-help {
+    align-self: start;
+    margin-bottom: 6px;
+  }
+}
+
+/* --- Guitar techniques: the guitar keys in Strings (on a guitar or bass guitar staff) ------------- */
+
+.key-sample-gtr {
+  font-family: var(--ui);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.glyph-vib {
+  font-size: 38px;
+  transform: translateY(-6px);
+}

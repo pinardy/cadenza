@@ -1,0 +1,338 @@
+/* Theory tools: figured bass and numeral keys and text, the part-writing check and note names. */
+
+/* --- Theory tools: figured bass and numeral keys, text boxes, the part-writing check ------------- */
+
+:root {
+  --check-fifths: #c0261b;
+  --check-octaves: #6d3fc0;
+  --check-hidden: #9a5b00;
+  --check-range: #0b7285;
+}
+
+.key-sample-figured {
+  display: inline-flex;
+  flex-direction: column;
+  font-size: 14px;
+  line-height: 0.9;
+}
+
+.key-sample-roman {
+  font-size: 20px;
+}
+
+.key-sample-roman sup {
+  font-size: 11px;
+}
+
+.text-entry-figured,
+.text-entry-roman {
+  translate: 0 -78%;
+}
+
+.text-entry-figured .text-entry-input,
+.text-entry-roman .text-entry-input,
+.text-entry-figured .text-entry-preview,
+.text-entry-roman .text-entry-preview {
+  text-align: left;
+}
+
+.text-chip-suggest {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+  font-family: var(--ui);
+  font-weight: 600;
+}
+
+.text-chip-suggest:hover {
+  background: var(--brass-hi);
+}
+
+/* The check: a panel at the top right of the score, never covering the keypad. */
+.check-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(372px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  padding: 12px 14px 14px;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+  animation: rise 160ms ease-out;
+}
+
+.check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.check-head h2 {
+  margin: 0;
+  font: 600 19px/1.2 var(--score-text);
+}
+
+.check-head .tool {
+  color: var(--muted);
+}
+
+.check-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.check-options .chip {
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px;
+  font-size: 13px;
+}
+
+.check-summary {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.check-scope {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.check-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--line-soft);
+}
+
+.check-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.check-list li.is-focus {
+  background: var(--cobalt-wash);
+}
+
+.check-text {
+  flex: 1;
+}
+
+.check-go.btn {
+  flex: none;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.check-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.check-actions .btn {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.check-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--check-fifths);
+}
+
+.check-dot-octaves {
+  background: var(--check-octaves);
+}
+
+.check-dot-hidden-fifths,
+.check-dot-hidden-octaves {
+  background: var(--check-hidden);
+}
+
+.check-dot-range {
+  background: var(--check-range);
+}
+
+/* In the score: a ring round each note of a fault, lines along the voices that move in parallel. */
+.check-mark {
+  position: absolute;
+  z-index: 0;
+  border: 2px solid var(--check-fifths);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--check-fifths) 10%, transparent);
+  pointer-events: none;
+}
+
+.check-mark.check-octaves {
+  border-color: var(--check-octaves);
+  background: color-mix(in srgb, var(--check-octaves) 10%, transparent);
+}
+
+.check-mark.check-hidden-fifths,
+.check-mark.check-hidden-octaves {
+  border-color: var(--check-hidden);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--check-hidden) 10%, transparent);
+}
+
+.check-mark.check-range {
+  border-color: var(--check-range);
+  background: color-mix(in srgb, var(--check-range) 10%, transparent);
+}
+
+.check-mark.is-focus {
+  border-width: 3px;
+  box-shadow: 0 0 0 4px color-mix(in srgb, currentColor 0%, var(--cobalt-wash));
+}
+
+.check-lines {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.check-line {
+  stroke: var(--check-fifths);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.check-line.check-octaves {
+  stroke: var(--check-octaves);
+}
+
+.check-line.check-hidden-fifths,
+.check-line.check-hidden-octaves {
+  stroke: var(--check-hidden);
+  stroke-dasharray: 4 3;
+}
+
+.is-focus .check-line {
+  stroke-width: 3;
+  opacity: 0.85;
+}
+
+.engraving .check-note.check-fifths path,
+.engraving .check-note.check-fifths text {
+  fill: var(--check-fifths);
+  stroke: var(--check-fifths);
+}
+
+.engraving .check-note.check-octaves path,
+.engraving .check-note.check-octaves text {
+  fill: var(--check-octaves);
+  stroke: var(--check-octaves);
+}
+
+.engraving .check-note.check-hidden-fifths path,
+.engraving .check-note.check-hidden-octaves path {
+  fill: var(--check-hidden);
+  stroke: var(--check-hidden);
+}
+
+.engraving .check-note.check-range path {
+  fill: var(--check-range);
+  stroke: var(--check-range);
+}
+
+.engraving .note-name {
+  pointer-events: none;
+}
+
+/* Desktop: stay above the floating keypad. */
+@media (min-width: 900px) {
+  .check-panel {
+    max-height: max(300px, calc(100% - 470px));
+  }
+}
+
+@media (max-width: 699px) {
+  .check-panel {
+    top: 8px;
+    right: 8px;
+    left: 8px;
+    width: auto;
+    max-height: calc(100% - 16px);
+  }
+
+  .check-list {
+    min-height: 96px;
+  }
+}
+
+.check-panel.is-compact {
+  padding: 6px 8px 6px 12px;
+}
+
+.check-compact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.check-compact .tool {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  color: var(--text);
+  font-size: 22px;
+}
+
+.check-compact .tool:disabled {
+  opacity: 0.35;
+}
+
+@media print {
+  .check-panel,
+  .check-mark,
+  .check-lines {
+    display: none;
+  }
+}
+
+/* Note names: the letter stays readable whatever colour the note takes. */
+.engraving .note-name.is-filled text,
+.engraving .is-selected .note-name.is-filled text,
+.engraving .in-range .note-name.is-filled text,
+.engraving .check-note .note-name.is-filled text {
+  fill: #fff;
+  stroke: none;
+}
+
+.engraving .note-name.is-open path,
+.engraving .is-selected .note-name.is-open path,
+.engraving .in-range .note-name.is-open path,
+.engraving .check-note .note-name.is-open path {
+  fill: #fff;
+}
+
+.engraving .note-name text {
+  stroke: none;
+}

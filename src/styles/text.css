@@ -1,0 +1,567 @@
+/* Text entry: lyrics, chord symbols and other text typed at a note (the text box and the touch
+ * text bar), quick-choice chips, and staff and system text. */
+
+/* --- Lyrics and chord symbols ------------------------------------------------------------------ */
+
+/* The keypad and piano step aside (keeping their state) while the text bar is up on touch screens. */
+.dock-keys {
+  display: contents;
+}
+
+.dock-keys[hidden] {
+  display: none;
+}
+
+/*
+ * Short screens (landscape phones): the score keeps most of the height. The keypad and piano share
+ * one compact band: category bar beside the guide line, two short rows of keys on 12 columns with
+ * the piano beside them. The fold button (only here) brings the dock down to the guide line.
+ * Selectors carry `.dock` so they win over the phone, tablet and floating desktop rules.
+ */
+.dock-toggle {
+  display: none;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .app .desk {
+    padding-right: 28px;
+  }
+
+  .dock .dock-keys:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+    grid-template-areas:
+      'range range'
+      'cats head'
+      'keys piano';
+    column-gap: 8px;
+    --key: 32px;
+    padding: 3px max(8px, env(safe-area-inset-right)) 4px max(8px, env(safe-area-inset-left));
+  }
+
+  .dock .keypad {
+    display: contents;
+    --key: inherit;
+  }
+
+  .dock .keypad > .range-bar {
+    grid-area: range;
+    grid-template-columns: repeat(7, minmax(0, auto));
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-head {
+    grid-area: head;
+    display: flex;
+    height: 28px;
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-guide {
+    height: 28px;
+    min-height: 0;
+    margin: 0;
+    font-size: 11px;
+    line-height: 14px;
+    -webkit-line-clamp: 2;
+  }
+
+  .dock .keypad-help {
+    margin: 0;
+  }
+
+  .dock .dock-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .dock .keypad-tabs {
+    grid-area: cats;
+    flex-wrap: nowrap;
+    margin-bottom: 4px;
+  }
+
+  .dock .keypad-tab {
+    height: 24px;
+    padding: 0 4px;
+  }
+
+  .dock .keys,
+  .dock .keys.is-dense {
+    grid-area: keys;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: 5px;
+    row-gap: 4px;
+    height: calc(2 * var(--key) + 4px);
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+  }
+
+  .dock .key-group {
+    grid-column: span var(--phone-span);
+    row-gap: 4px;
+  }
+
+  /* No room for group names: a hairline tells the groups apart (the key names show on a tap). */
+  .dock .key-group-label {
+    display: none;
+  }
+
+  .dock .keys .key-group:not(:first-child)::before {
+    content: '';
+    position: absolute;
+    left: -3px;
+    top: 7px;
+    bottom: 7px;
+    width: 1px;
+    background: var(--ink-high);
+  }
+
+  .dock .key[data-hint]::after {
+    display: none;
+  }
+
+  .dock .key {
+    gap: 4px;
+  }
+
+  .dock .key-text {
+    font-size: 12px;
+  }
+
+  .dock .glyph-note,
+  .dock .glyph-rest,
+  .dock .glyph-acc,
+  .dock .glyph-fermata,
+  .dock .glyph-trill,
+  .dock .glyph-upbow,
+  .dock .glyph-downbow,
+  .dock .glyph-dyn {
+    font-size: 24px;
+  }
+
+  .dock .glyph-note {
+    transform: translateY(8px);
+  }
+
+  .dock .glyph-whole {
+    font-size: 28px;
+  }
+
+  .dock .piano {
+    grid-area: piano;
+    height: calc(2 * var(--key) + 4px);
+    padding-top: 4px;
+    border-radius: 8px;
+  }
+
+  .dock .piano-keys {
+    height: 100%;
+  }
+
+  .dock .dock-keys:not(:has(.piano)) .keys {
+    grid-column: 1 / -1;
+  }
+
+  /* Folded: the guide line, help and the fold button in one slim bar. */
+  .dock.is-collapsed .keypad-tabs,
+  .dock.is-collapsed .keys,
+  .dock.is-collapsed .piano {
+    display: none;
+  }
+
+  .dock.is-collapsed .keypad-head {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
+  }
+}
+
+/*
+ * Phones held upright: the fold button shows here too. Folded, the dock keeps the guide line, help
+ * and the button, and the music gets nearly the whole height for reading.
+ */
+@media (max-width: 699px) and (orientation: portrait) {
+  .dock .dock-toggle {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--ink-raised);
+    color: var(--on-ink);
+  }
+
+  .dock.is-collapsed .keypad-tabs,
+  .dock.is-collapsed .keys,
+  .dock.is-collapsed .piano {
+    display: none;
+  }
+}
+
+.sheet-inner:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Tabbing to the score: a ring just inside the paper, so the sheet's edge doesn't clip it. */
+.sheet-inner:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.key-labelled {
+  gap: 8px;
+}
+
+.key-sample {
+  font-family: var(--score-text);
+  line-height: 1;
+}
+
+.key-sample[data-face]::before,
+.key-sample [data-face]::before {
+  content: attr(data-face);
+}
+
+.key-sample-lyric {
+  font-size: 18px;
+  font-style: italic;
+}
+
+.key-sample-chord {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.key-sample-chord sup {
+  font-size: 12px;
+}
+
+/* The box at the note: its top is the text line, so lift it to sit on that baseline. */
+.text-entry {
+  position: absolute;
+  z-index: 3;
+  translate: -50% -78%;
+  font-family: Academico, var(--score-text);
+  line-height: 1.15;
+}
+
+.text-entry-chord {
+  translate: 0 -78%;
+}
+
+.text-entry-input,
+.text-entry-preview {
+  display: inline-block;
+  min-width: 2.2em;
+  padding: 1px 5px;
+  border: 1.5px solid var(--cobalt);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  white-space: pre;
+  box-shadow: 0 0 0 3px var(--cobalt-wash), 0 4px 12px rgba(12, 21, 41, 0.16);
+}
+
+.text-entry-chord .text-entry-input,
+.text-entry-chord .text-entry-preview {
+  text-align: left;
+  font-weight: 600;
+}
+
+.text-entry-input:focus,
+.text-entry-input:focus-visible {
+  outline: none;
+}
+
+.text-entry.in-voice2 .text-entry-input,
+.text-entry.in-voice2 .text-entry-preview {
+  border-color: var(--voice2);
+  box-shadow: 0 0 0 3px rgba(10, 138, 92, 0.12), 0 4px 12px rgba(12, 21, 41, 0.16);
+}
+
+/* The preview blinks a caret so it reads as "typing here". */
+.text-entry-preview::after {
+  content: '';
+  display: inline-block;
+  width: 1.5px;
+  height: 1em;
+  margin-left: 1px;
+  vertical-align: -0.12em;
+  background: var(--cobalt);
+  animation: caret 1s steps(1) infinite;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* Touch screens: a bar above the on-screen keyboard, in place of the keypad. */
+.text-bar {
+  padding: 8px max(8px, env(safe-area-inset-right)) 10px max(8px, env(safe-area-inset-left));
+  color: var(--on-ink);
+}
+
+.text-bar .keypad-guide {
+  height: auto;
+}
+
+.text-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.text-bar-input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 2px solid var(--brass);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  /* 16px or more, or iOS zooms the page in on focus. */
+  font: 20px Academico, var(--score-text);
+}
+
+.text-bar-input:focus-visible {
+  outline: none;
+}
+
+.text-bar-key,
+.text-bar-done {
+  flex: none;
+  height: 46px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.text-bar-key {
+  width: 44px;
+  background: var(--ink-raised);
+  color: var(--on-ink);
+  font-size: 20px;
+}
+
+.text-bar-done {
+  padding: 0 16px;
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+@media print {
+  .text-entry {
+    display: none;
+  }
+}
+
+/* Text and string markings: quick choices in the text box. */
+/* Common words above the text box: tap one to use it. */
+.text-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.text-entry .text-chips {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 560px;
+  font-size: 13px;
+}
+
+.text-entry-lyric .text-chips,
+.text-entry-lyric2 .text-chips,
+.text-entry-finger .text-chips {
+  left: 50%;
+  translate: -50% 0;
+}
+
+.text-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--ink-raised);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font: 13px/1.2 Academico, var(--score-text);
+  white-space: nowrap;
+}
+
+.text-chip:hover {
+  background: var(--ink-high);
+}
+
+.text-chip.is-on {
+  background: var(--brass);
+  border-color: var(--brass);
+  color: var(--on-brass);
+}
+
+.text-chip-tempo {
+  font-weight: 700;
+}
+
+.text-chip-expr {
+  font-style: italic;
+}
+
+/* On touch, the chips scroll sideways in one row above the box. */
+.text-bar .text-chips {
+  flex-wrap: nowrap;
+  margin-top: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.text-bar .text-chip {
+  padding: 7px 12px;
+  font-size: 15px;
+}
+
+.text-entry-tempo,
+.text-entry-expr {
+  translate: 0 -78%;
+}
+
+.text-entry-tempo .text-entry-input {
+  text-align: left;
+  font-weight: 700;
+}
+
+.text-entry-expr .text-entry-input {
+  text-align: left;
+  font-style: italic;
+}
+
+/* Voices 3 and 4 in the text box. */
+.text-entry.in-voice3 .text-entry-input,
+.text-entry.in-voice3 .text-entry-preview {
+  border-color: var(--voice3);
+  box-shadow: 0 0 0 3px rgba(194, 94, 0, 0.12), 0 4px 12px rgba(12, 21, 41, 0.16);
+}
+
+.text-entry.in-voice4 .text-entry-input,
+.text-entry.in-voice4 .text-entry-preview {
+  border-color: var(--voice4);
+  box-shadow: 0 0 0 3px rgba(194, 24, 122, 0.12), 0 4px 12px rgba(12, 21, 41, 0.16);
+}
+
+/* --- Text leftovers: staff and system text ------------------------------------------------------ */
+/* A tap target over each drawn text: drag to move it, double-click (double-tap) to edit it. */
+.free-text-hit {
+  position: absolute;
+  z-index: 2;
+  border-radius: 3px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.free-text-hit:hover {
+  background: var(--cobalt-wash);
+}
+
+.free-text-hit.is-selected {
+  outline: 1.5px dashed var(--cobalt);
+  outline-offset: 1px;
+}
+
+.free-text-hit:active {
+  cursor: grabbing;
+}
+
+.engraving .vf-freetext.is-selected text,
+.engraving .vf-freetext.is-selected path {
+  fill: var(--cobalt);
+  stroke: var(--cobalt);
+}
+
+.engraving .vf-freetext.is-selected text {
+  stroke: none;
+}
+
+.engraving .vf-freetext.is-selected rect {
+  stroke: var(--cobalt);
+}
+
+/* The box sits with its baseline on the text line, from the text's left edge. */
+.free-entry {
+  translate: 0 -78%;
+}
+
+.free-entry .text-chips {
+  left: 0;
+  translate: none;
+}
+
+.free-entry-input {
+  text-align: left;
+}
+
+.free-chips {
+  gap: 10px;
+}
+
+.free-chip-group {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.free-chip-italic,
+.free-input-italic {
+  font-style: italic;
+}
+
+.free-chip-bold,
+.free-input-bold {
+  font-weight: 700;
+}
+
+.free-chip-boxed {
+  outline: 1px solid currentColor;
+  outline-offset: -4px;
+}
+
+@media print {
+  .free-text-hit {
+    display: none;
+  }
+}
+
+/* On touch, place and style each get a row of their own. */
+.text-bar .free-chips {
+  flex-wrap: wrap;
+  row-gap: 6px;
+  overflow: visible;
+}

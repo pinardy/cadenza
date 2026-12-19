@@ -1,0 +1,390 @@
+/* Score setup: MIDI keyboard status, folding sections, part rows and actions, bar structure,
+ * transposing instruments, the Layout and Clefs sections, movements and guitar rows. */
+
+/* --- MIDI keyboard status (Score setup) --- */
+.midi-status {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.midi-status::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.midi-status.is-connected {
+  color: var(--text);
+}
+
+.midi-status.is-connected::before {
+  background: var(--voice2);
+}
+
+.midi-status.is-error::before {
+  background: var(--danger);
+}
+
+/* --- Score setup: folding sections and labelled part actions -------------------------------------- */
+
+details.setup-section {
+  display: block;
+  padding: 0;
+}
+
+.setup-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 4px 0;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--r-sm);
+}
+
+.setup-summary::-webkit-details-marker {
+  display: none;
+}
+
+/* A chevron that points down when the section is open. */
+.setup-summary::after {
+  content: '';
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 4px auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--ease);
+}
+
+details:not([open]) > .setup-summary::after {
+  margin-bottom: 0;
+  transform: rotate(-45deg);
+}
+
+.setup-summary:hover h3 {
+  color: var(--cobalt);
+}
+
+.setup-summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.setup-summary-note {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.setup-section-body {
+  display: grid;
+  gap: 10px;
+  padding: 2px 0 18px;
+}
+
+/* Phones: each part action is an icon over a short word, spread along the row under the name. */
+.part-actions {
+  gap: 4px;
+  margin-top: 0;
+}
+
+.part-action {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.part-action:not(:disabled) svg {
+  color: var(--text);
+}
+
+.part-action.is-warn,
+.part-action.is-warn svg {
+  color: var(--danger);
+}
+
+.part-action-text {
+  line-height: 1.1;
+}
+
+@media (min-width: 900px) {
+  /* The sheet is narrow beside the score: the actions sit inline, as icons with tooltips. */
+  .part-action {
+    flex: none;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .part-action-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* --- Consistency pass: small fixes on the newer surfaces ------------------------------------------ */
+
+/* Bar structure is a sub-part of "Bar N onwards": a quieter heading than the section's. */
+.setup-section .bar-structure > h3 {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* --- Bar structure: the selected bar's barline, ending, marker and clef in Score setup --- */
+.bar-structure {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.bar-structure h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* --- Transposing instruments: concert pitch switch, "sounds ... lower" hints, grouped instrument chips --- */
+.tool-concert {
+  white-space: nowrap;
+  font-size: 13px;
+  padding: 0 10px;
+  border: 1px solid var(--on-ink-off);
+  border-radius: 999px;
+  height: 32px;
+  min-height: 0;
+  color: var(--on-ink-dim);
+}
+
+.tool-concert.is-on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.tool-concert.is-on:hover:not(:disabled) {
+  background: var(--brass-hi);
+}
+
+.part-hint {
+  grid-column: 1 / -1;
+  margin: -4px 0 0;
+  padding-left: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.concert-row {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  margin-bottom: 12px;
+}
+
+.concert-row .setup-note {
+  margin: 0;
+}
+
+.chip-groups {
+  display: grid;
+  gap: 10px;
+}
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip-group-label {
+  flex: 0 0 100%;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.chip-groups .chip {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+/* Score setup: the Layout section. */
+.view-layout {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--line-soft);
+}
+
+.view-layout h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+/* --- Clefs and markers: the bar's marker list and mid-bar clef changes in Score setup --- */
+.bar-markers,
+.bar-clef {
+  grid-column: 1 / -1;
+}
+
+.bar-marker-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.bar-marker {
+  min-height: 36px;
+  gap: 8px;
+  padding: 0 10px 0 14px;
+}
+
+.bar-marker-x {
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.bar-marker-none {
+  color: var(--muted);
+  font-size: 14px;
+  padding-right: 4px;
+}
+
+.bar-marker-add {
+  width: auto;
+  min-width: 150px;
+  flex: 0 1 auto;
+}
+
+.bar-hint {
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- Movements (Dorico "flows"): the list in Score setup and the switcher in the top bar --- */
+.movement-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.movement-row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 4px 8px;
+  align-items: start;
+  padding: 6px 6px 4px 0;
+  border-radius: var(--r);
+}
+
+.movement-row.is-current {
+  background: var(--cobalt-wash);
+}
+
+.movement-row .part-actions {
+  grid-column: 2;
+}
+
+.movement-no {
+  font-family: var(--score-text);
+  font-size: 20px;
+  text-align: center;
+  line-height: 40px;
+  color: var(--muted);
+}
+
+.movement-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 8px;
+  align-items: center;
+}
+
+.movement-fields .movement-title {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+
+.movement-bars {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.topbar .field.movement-switch {
+  max-width: 40%;
+  height: 32px;
+  margin-left: 4px;
+  vertical-align: middle;
+  font: 600 13px/1 var(--ui);
+  padding: 0 6px;
+}
+
+.topbar-title:has(.movement-switch) .topbar-title-btn {
+  max-width: 58%;
+  vertical-align: middle;
+}
+
+/* --- Guitar and rhythm section: Score setup rows for tablature and chord diagrams --- */
+.guitar-parts {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.guitar-part {
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+.guitar-part-name {
+  font-weight: 600;
+}

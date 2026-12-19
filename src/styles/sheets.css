@@ -1,0 +1,324 @@
+/* Sheets: the Scores library, its thumbnails and the title that opens it, and
+ * library backup, notices and the drop overlay. */
+
+/* --- Score library: the Scores button, the title that opens it, and the Scores sheet ---------- */
+
+.lib-open {
+  display: none;
+}
+
+.topbar-title-btn {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font: inherit;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r);
+  background: none;
+  color: inherit;
+  text-align: left;
+  padding: 0 8px;
+  cursor: pointer;
+}
+
+.topbar-title-btn:hover {
+  background: var(--ink-high);
+}
+
+/* The title with an "edited" dot after it: the title shortens, the dot stays. */
+.topbar-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  vertical-align: middle;
+}
+
+.topbar-title-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-title-edited {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+@media (min-width: 640px) {
+  .lib-open {
+    display: inline-flex;
+  }
+}
+
+.lib-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.lib-off {
+  margin-bottom: 12px;
+}
+
+.lib-search {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.lib-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.lib-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.lib-card.is-open {
+  border-color: var(--focus);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+
+.lib-main {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 4px 10px 10px;
+  border: 0;
+  border-radius: var(--r) 0 0 var(--r);
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.lib-main:hover {
+  background: var(--surface-hover);
+}
+
+.lib-thumb {
+  width: 112px;
+  height: 56px;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.lib-thumb svg {
+  display: block;
+  margin-top: -24px;
+}
+
+.lib-thumb-host {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  pointer-events: none;
+}
+
+.lib-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lib-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--score-text);
+  font-size: 19px;
+  line-height: 1.2;
+}
+
+.lib-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lib-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--focus);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 18px;
+  vertical-align: 1px;
+}
+
+.lib-more {
+  align-self: start;
+  margin: 6px 4px 0 0;
+}
+
+.lib-actions,
+.lib-rename {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 10px 10px;
+}
+
+.lib-actions .btn {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
+.lib-empty {
+  margin: 12px 0;
+}
+
+.lib-toast {
+  position: sticky;
+  bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  align-items: baseline;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: inset 4px 0 0 var(--brass), var(--shadow-float);
+  animation: rise 160ms ease-out;
+}
+
+.lib-toast .link {
+  color: var(--brass);
+}
+
+/* Scores: a narrower thumbnail on small phones leaves room for the title and the "edited" line. */
+@media (max-width: 380px) {
+  .lib-main {
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .lib-thumb {
+    width: 84px;
+  }
+}
+
+/* --- Interop: library backup, notice buttons, drop overlay --- */
+.lib-backup {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line, rgba(20, 33, 61, 0.15));
+  display: grid;
+  gap: 8px;
+}
+
+.lib-backup .setup-note {
+  margin: 0;
+}
+
+.notice {
+  flex-wrap: wrap;
+}
+
+.notice .notice-action {
+  flex: none;
+  padding: 4px 12px;
+  min-height: 0;
+}
+
+.drop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 33, 61, 0.72);
+  pointer-events: none;
+}
+
+.drop-overlay-card {
+  padding: 28px 40px;
+  border: 2px dashed var(--brass);
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  text-align: center;
+  font-size: 1.25rem;
+}
+
+.drop-overlay-card small {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.keys-import {
+  margin: 8px 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  display: grid;
+  gap: 8px;
+}
+
+.keys-import p {
+  margin: 0;
+}
+
+.keys-import-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.keys-import-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.keys-import-diff s {
+  opacity: 0.6;
+}
+
+.keys-done {
+  padding: 2px 10px;
+  min-height: 0;
+}
+
+.notice-error .notice-action {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
+.notice-error .notice-action.btn-primary {
+  background: #fff;
+  color: #6e1a14;
+  border-color: #fff;
+}

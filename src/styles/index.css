@@ -1,0 +1,36 @@
+/*
+ * Cadenza's styles, split by area of the app (they were one styles.css).
+ *
+ * ORDER MATTERS. The files load in the order below, as one stylesheet, and when two rules of the same
+ * specificity set the same property the later one wins. Later files adjust earlier ones: responsive.css
+ * and print.css adjust the areas above them, and the feature files after them adjust both.
+ *
+ * Where new rules go:
+ *   - Rules for an area go in that area's file, at its end or next to the rules they adjust. Repeat the
+ *     @media query in the file rather than adding to another file's @media block.
+ *   - A rule that must override a rule in a later file goes in that later file, after the rule it overrides.
+ *   - A new feature with its own surface (a panel, dialog or overlay) may get a new file, imported at
+ *     the end of this list, with a comment at its top saying what it covers.
+ *   - Moving a rule to another file moves it in the cascade: check what it competes with first.
+ */
+
+@import './base.css';
+@import './topbar.css';
+@import './menus.css';
+@import './score.css';
+@import './keypad.css';
+@import './dialogs.css';
+@import './responsive.css';
+@import './print.css';
+@import './text.css';
+@import './setup.css';
+@import './sheets.css';
+@import './panels.css';
+@import './review.css';
+@import './theory.css';
+@import './film.css';
+@import './performance.css';
+@import './pencil.css';
+@import './side-panel.css';
+@import './properties.css';
+@import './menubar.css';
