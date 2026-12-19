@@ -14,16 +14,28 @@ const marked = (ev: NoteEvent) => !!(ev.dynamic || ev.hairpinStart || ev.hairpin
 /** The events of one voice in one bar (extra voices are often missing). */
 const voiceEvents = (part: Part, m: number, voice: VoiceNo): NoteEvent[] => (part.measures[m] && eventsOf(part.measures[m], voice)) ?? [];
 
+/** Performance: per part and voice, whether a hairpin is open at the start of each bar (found once: a long score asks at every system). */
+const openAtBar = new WeakMap<Part['measures'], Map<VoiceNo, boolean[]>>();
+
 /** A hairpin in this voice started before bar `first` and has not ended by then. */
 function hairpinOpenAt(part: Part, first: number, voice: VoiceNo): boolean {
-  let open = false;
-  for (let m = 0; m < first; m++) {
-    for (const ev of voiceEvents(part, m, voice)) {
-      if (ev.hairpinEnd) open = false;
-      if (ev.hairpinStart) open = true;
+  let voices = openAtBar.get(part.measures);
+  if (!voices) openAtBar.set(part.measures, (voices = new Map()));
+  let at = voices.get(voice);
+  if (!at) {
+    at = [];
+    let open = false;
+    for (let m = 0; m < part.measures.length; m++) {
+      at.push(open);
+      for (const ev of voiceEvents(part, m, voice)) {
+        if (ev.hairpinEnd) open = false;
+        if (ev.hairpinStart) open = true;
+      }
     }
+    at.push(open);
+    voices.set(voice, at);
   }
-  return open;
+  return at[Math.min(first, at.length - 1)] ?? false;
 }
 
 function voiceMarked(part: Part, first: number, last: number, voice: VoiceNo): boolean {

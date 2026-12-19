@@ -18,6 +18,9 @@ import { touch } from './guide';
 import { usePencil } from '../state/pencilMarks';
 import { usePerformance } from '../state/performance';
 
+/** How long one slice of measuring the marks may take (ms). */
+const MEASURE_SLICE_MS = 24;
+
 /** How long a finger must rest on a mark before it drags it. */
 const HOLD_MS = 320;
 
@@ -57,8 +60,31 @@ export function ItemLayer({ layout, host, hidden }: { layout: Layout; host: HTML
     let live = true;
     const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 1));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const task = idle(() => live && setBoxes(measureItems(host, z)), { timeout: 500 });
-    void document.fonts?.ready.then(() => live && setBoxes(measureItems(host, z, true)));
+    // Performance: a long score is measured in slices, each in an idle moment; the boxes show after the first and the last.
+    let first = true;
+    let waiting = false;
+    const measure = (fresh = false) => {
+      if (!live) return;
+      const progress = { rest: 0 };
+      const found = measureItems(host, z, fresh, performance.now() + MEASURE_SLICE_MS, progress);
+      if (first || !progress.rest) setBoxes(found);
+      first = false;
+      if (progress.rest) task = idle(() => measure(), { timeout: 500 });
+      whenFontsLoad();
+    };
+    // Fonts still loading: everything is measured again once they are in (not when they already were).
+    const whenFontsLoad = () => {
+      if (waiting || document.fonts?.status !== 'loading') return;
+      waiting = true;
+      void document.fonts.ready.then(() => {
+        waiting = false;
+        cancel(task);
+        first = true;
+        measure(true);
+      });
+    };
+    let task = idle(() => measure(), { timeout: 500 });
+    whenFontsLoad();
     return () => {
       live = false;
       cancel(task);

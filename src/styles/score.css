@@ -10,6 +10,34 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Performance: a far place of a long score is being drawn to (shown only when that takes a moment). */
+.drawing-note {
+  position: sticky;
+  top: 12px;
+  z-index: 4;
+  height: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: drawing-note-in 200ms 350ms both;
+}
+
+.drawing-note span {
+  height: max-content;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  box-shadow: var(--shadow-float);
+}
+
+@keyframes drawing-note-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .paper {
   min-height: 100%;
   padding: 20px 6px 44px;

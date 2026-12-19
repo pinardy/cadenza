@@ -96,6 +96,8 @@ export async function indexedDbBackend(factory: IDBFactory | undefined = globalT
     all: () => run('readonly', (s) => s.getAll() as IDBRequest<ScoreRecord[]>),
     get: (id) => run('readonly', (s) => s.get(id) as IDBRequest<ScoreRecord | undefined>),
     put: async (record) => {
+      // Performance: copying a long score into the database takes a while: in a task of its own, not in the one that opened or edited it.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       await run('readwrite', (s) => s.put(record));
     },
     delete: async (id) => {

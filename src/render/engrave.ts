@@ -32,6 +32,7 @@ import {
 } from './vexflow';
 import { eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
+import { guessSystems, SystemBreaker, type Sys } from './breaks';
 import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
 import type { Articulation, Clef, NoteEvent, NoteHead, Part, Pitch, Score, TimeSig, TupletRef, VoiceNo } from '../model/types';
@@ -686,77 +687,6 @@ function headerWidth(clef: Clef | null, key: number | null, cancelKey: number | 
   return w;
 }
 
-interface Sys {
-  /** Bar structure: the bar number printed at the start of the system (a pickup bar is bar 0). */
-  number?: number;
-  /** Movements: this system starts a movement after the first. */
-  movementStart?: boolean;
-  first: number;
-  last: number;
-  x: number;
-  avail: number;
-}
-
-/**
- * Break bars into systems, filling each line with as many bars as fit at their natural width.
- * `start(m)` is the room for clef, key and time when bar m opens a system, `inline(m)` the room
- * for a change of key or time in the middle of one.
- */
-function breakSystems(
-  natural: number[],
-  start: (m: number) => number,
-  inline: (m: number) => number,
-  firstX: number,
-  x: number,
-  pageW: number,
-  /** Page layout: bar m is part of the multi-bar rest started before it, so no system starts there. */
-  joined: (m: number) => boolean = () => false,
-  /** Page layout: the user asked for a new system after bar m. */
-  forced: (m: number) => boolean = () => false,
-  /** Movements: a system starting at bar m is indented like the first (it shows the instrument names again). */
-  indented: (m: number) => boolean = () => false,
-): Sys[] {
-  const barCount = natural.length;
-  const systems: Sys[] = [];
-  let m = 0;
-  while (m < barCount) {
-    const sysX = systems.length === 0 || indented(m) ? firstX : x;
-    const avail = pageW - sysX - MARGIN;
-    let used = start(m) + natural[m];
-    let last = m;
-    while (last + 1 < barCount && !forced(last) && (joined(last + 1) || used + inline(last + 1) + natural[last + 1] <= avail)) {
-      last += 1;
-      used += inline(last) + natural[last];
-    }
-    systems.push({ first: m, last, x: sysX, avail });
-    m = last + 1;
-  }
-
-  // Even out the last two systems so the final line is not left with a bar or two.
-  const fullness = (sys: Sys) => {
-    let w = start(sys.first) + natural[sys.first];
-    for (let i = sys.first + 1; i <= sys.last; i++) w += inline(i) + natural[i];
-    return w / sys.avail;
-  };
-  if (systems.length > 1 && !forced(systems[systems.length - 2].last)) {
-    const prev = systems[systems.length - 2];
-    const last = systems[systems.length - 1];
-    while (prev.last > prev.first) {
-      // Page layout: a multi-bar rest moves as one.
-      let from = prev.last;
-      while (from > prev.first && joined(from)) from -= 1;
-      if (from === prev.first) break;
-      const before = Math.abs(fullness(prev) - fullness(last));
-      const movedPrev = { ...prev, last: from - 1 };
-      const movedLast = { ...last, first: from };
-      if (fullness(movedLast) > 1 || Math.abs(fullness(movedPrev) - fullness(movedLast)) >= before) break;
-      prev.last = from - 1;
-      last.first = from;
-    }
-  }
-  return systems;
-}
-
 /**
  * The tap target of a note or rest. Where voices share the staff each target reaches from its own
  * heads outwards (up for voices 1 and 3, down for 2 and 4), so a tap above or below picks the voice.
@@ -871,6 +801,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const layout: Layout = { width: pageW, height: 0, zoom, events: [], measures: [], systems: [], textLines: [], freeTexts: [] };
   if (!parts.length || !barCount) {
     container.replaceChildren();
+    container.removeAttribute('data-drawing');
     drawnIds = null;
     return finishedJob(layout);
   }
@@ -924,6 +855,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
   };
   const naturals = new Map<string, number>();
+  // What an engraving stopped half-way leaves for the next: the widths and systems known before, and its own.
+  const naturalsSoFar = new Map(reusable?.naturals);
+  const systemsSoFar = new Map(reusable?.systems);
 
   // 1. Build the notes for every bar and find how much room each bar wants.
   // Performance: a bar whose width is known from last time is built only if its system is drawn again.
@@ -953,20 +887,28 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     // Layout quality: the house style's spacing (tight, normal, loose) scales the room notes get.
     return restRuns.has(m) ? MULTI_REST_BAR : Math.max(least * Math.min(1, density), (minW * 1.3 + 34) * density + graced * GRACE_ROOM);
   };
-  for (let m = 0; m < barCount; m++) {
+  // Performance: a bar is measured when the systems are broken as far as it (see SystemBreaker), not all on opening.
+  const measure = (m: number): number => {
+    const found = natural[m];
+    if (found !== undefined) return found;
+    let width = 0;
     if (hidden.has(m)) {
       built[m] = [];
       formatters[m] = new Formatter();
-      natural.push(0);
       ossiaBuilt[m] = [];
-      continue;
+    } else {
+      const key = opts.incremental ? barKey(m) : '';
+      const known = m > 0 ? reusable?.naturals.get(key) : undefined;
+      width = known ?? buildAt(m);
+      if (opts.incremental) {
+        naturals.set(key, width);
+        naturalsSoFar.set(key, width);
+      }
     }
-    const key = opts.incremental ? barKey(m) : '';
-    const known = m > 0 ? reusable?.naturals.get(key) : undefined;
-    const width = known ?? buildAt(m);
-    if (opts.incremental) naturals.set(key, width);
-    natural.push(width);
-  }
+    natural[m] = width;
+    return width;
+  };
+  measure(0);
   /** Build the bars of a system that is drawn (some may have been left unbuilt above). */
   const ensureBuilt = (first: number, last: number) => {
     for (let m = first; m <= last; m++) if (!hidden.has(m) && !built[m]) buildAt(m);
@@ -1001,21 +943,22 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   };
   const startExtra = (m: number) => worstClefHeader(m, m === 0 || !!score.bars[m].time || isMovementStart(score, m)) + structureExtra(m);
 
-  const systems = breakSystems(
-    natural,
-    startExtra,
-    inlineExtra,
-    systemLeft + firstIndent,
-    systemLeft + laterIndent,
+  const breaker = new SystemBreaker({
+    barCount,
+    natural: measure,
+    start: startExtra,
+    inline: inlineExtra,
+    firstX: systemLeft + firstIndent,
+    x: systemLeft + laterIndent,
     pageW,
-    (m) => hidden.has(m),
-    (m) => !!breakOf(m),
-    (m) => showNames && isMovementStart(score, m),
-  );
-  for (const sys of systems) {
-    sys.number = barNumber(score, sys.first);
-    sys.movementStart = isMovementStart(score, sys.first);
-  }
+    margin: MARGIN,
+    joined: (m) => hidden.has(m),
+    forced: (m) => !!breakOf(m),
+    indented: (m) => showNames && isMovementStart(score, m),
+  });
+  const systems = breaker.systems;
+  /** Whether system `idx` is the score's last (asked only of systems that are final). */
+  const isLastSystem = (idx: number) => breaker.done && idx === systems.length - 1;
   // Layout quality: hide empty staves (full score only; a staff with staff text on the system stays).
   const hideEmpty = !opts.partName && !!opts.layout?.hideEmpty;
   // Staves: a staff whose ossia has notes on the system stays too; each movement's first system counts as a first system.
@@ -1025,14 +968,24 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       for (let m = s.first; m <= s.last; m++) if (o.measures[m]?.ossia && !isEmptyBar([o], m)) return true;
       return false;
     });
-  const shown = shownStaves(
-    parts,
-    systems,
-    hideEmpty ? opts.layout : undefined,
-    (p, s) => shownFreeTexts(score, s.first, s.last, [p.id]).length > 0 || ossiaPlays(p, s),
-    (s) => s === 0 || !!systems[s].movementStart,
-    !cuesShown,
-  );
+  const shown: boolean[][] = [];
+  /** Break the systems as far as system `idx` and make it ready to draw; false when there is none. */
+  const ready = (idx: number): boolean => {
+    if (!breaker.settle(idx)) return false;
+    if (shown[idx]) return true;
+    const sys = systems[idx];
+    sys.number = barNumber(score, sys.first);
+    sys.movementStart = isMovementStart(score, sys.first);
+    shown[idx] = shownStaves(
+      parts,
+      [sys],
+      hideEmpty ? opts.layout : undefined,
+      (p, s) => shownFreeTexts(score, s.first, s.last, [p.id]).length > 0 || ossiaPlays(p, s),
+      () => idx === 0 || !!sys.movementStart,
+      !cuesShown,
+    )[0];
+    return true;
+  };
 
   // Each system is its own SVG, so a printed page can break between systems and never through one.
   const pixelWidth = Math.round(pageW * zoom);
@@ -1066,7 +1019,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const passesIdle = () =>
     open.every(quiet) && ossiaOpen.every((list) => list.every(quiet)) && linePass.idle() && guitarPass.idle() && !pedalDown.some(Boolean);
   const systemKey = (sys: Sys, systemIdx: number): string => {
-    const k: unknown[] = [systemIdx, systemIdx === systems.length - 1, sys.first, sys.last, sys.x, sys.avail, sys.number, !!sys.movementStart];
+    const k: unknown[] = [systemIdx, isLastSystem(systemIdx), sys.first, sys.last, sys.x, sys.avail, sys.number, !!sys.movementStart];
     k.push(movementTitleAt(score, sys.first), timeSpec(timeAt(score, sys.first)), shown[systemIdx]?.join(), tempoShift, openingText, sys.last === barCount - 1);
     for (let mm = sys.first - 1; mm <= sys.last + 1; mm++) {
       k.push(contents.id(stored.bars[mm]));
@@ -1082,6 +1035,8 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   };
   /** Each system's holder in order (incremental drawing places them at the end). */
   const holders: HTMLElement[] = [];
+  /** The holders of systems drawn since they were last placed (see `step`). */
+  let waiting: HTMLElement[] = [];
   const keep = new Map<string, KeptSystem>();
 
   const drawSystem = (sys: Sys, systemIdx: number) => {
@@ -1102,6 +1057,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       offsetPx += old.pixelHeight;
       holders.push(old.holder);
       keep.set(sysKey, old);
+      systemsSoFar.set(sysKey, old);
       return;
     }
     ensureBuilt(sys.first, sys.last);
@@ -1173,6 +1129,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     holder.className = 'system';
     holder.dataset.system = String(systemIdx);
     container.appendChild(holder);
+    waiting.push(holder);
     // Layout: room dragged above this system. Page view adds it when laying out pages instead.
     const gap = opts.layout?.systemGaps?.[sys.first] ?? 0;
     if (!paged && gap) {
@@ -1197,7 +1154,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       sumNatural += natural[mm];
     }
     let stretch = (sys.avail - sumFixed) / sumNatural;
-    const isLast = systemIdx === systems.length - 1;
+    const isLast = isLastSystem(systemIdx);
     // A nearly empty last line stays loose instead of being pulled across the page.
     if (isLast && stretch > 1.7) stretch = 1.3;
 
@@ -1740,7 +1697,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     });
     holders.push(holder);
     if (opts.incremental) {
-      keep.set(sysKey, {
+      const kept_: KeptSystem = {
         holder,
         svg: drawnSystem.svg,
         dy,
@@ -1749,7 +1706,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         isolated: startIdle && passesIdle(),
         ...takeEntries(layout, drawnSystem),
         system: { ...(layout.systems.at(-1) as SystemBox) },
-      });
+      };
+      keep.set(sysKey, kept_);
+      systemsSoFar.set(sysKey, kept_);
     }
   };
 
@@ -1765,27 +1724,56 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   let settled = 0;
   const pending = paged ? null : document.createElement('div');
   pending?.setAttribute('class', 'systems-to-come');
-  const gapOf = (s: number) => opts.layout?.systemGaps?.[systems[s].first] ?? 0;
-  /** The height (layout units, as drawn) a system not drawn yet is given: that of the last one drawn with as many staves. */
-  const guess = (s: number): number => {
+  const gapAt = (firstBar: number) => opts.layout?.systemGaps?.[firstBar] ?? 0;
+  /** The height (layout units, as drawn) a system not drawn yet is given: that of the last one drawn with as many staves (when known). */
+  const guess = (staves?: number): number => {
     const count = (i: number) => shown[i]?.filter(Boolean).length;
     let fallback = drawn.at(-1)?.height ?? 0;
+    if (staves === undefined) return fallback;
     for (let i = drawn.length - 1; i >= 0; i--) {
       if (i === 0 && drawn.length > 1) continue;
-      if (count(i) === count(s)) return drawn[i].height;
+      if (count(i) === staves) return drawn[i].height;
       if (i === drawn.length - 1) fallback = drawn[i].height;
     }
     return fallback;
   };
+  /**
+   * The systems to come: those broken already, then the rest of the bars as a guess. After an edit that
+   * is how they were laid out before (so nothing jumps while they are drawn again); otherwise see guessSystems.
+   */
+  const prior = reusable?.spans.at(-1)?.last === barCount - 1 ? reusable.spans : undefined;
+  const guessed = !prior || !!reusable?.guessed;
   const rest = (): PendingSystems => {
     const out: PendingSystems = { heights: [], lastMeasure: [], gaps: [] };
     for (let s = next; s < systems.length; s++) {
-      out.heights.push(guess(s));
+      out.heights.push(guess(shown[s]?.filter(Boolean).length));
       out.lastMeasure.push(systems[s].last);
-      out.gaps.push(gapOf(s));
+      out.gaps.push(gapAt(systems[s].first));
+    }
+    const later = guess();
+    let from = breaker.nextBar;
+    if (prior) {
+      for (const span of prior) {
+        if (span.last < from) continue;
+        out.heights.push(span.height);
+        out.lastMeasure.push(span.last);
+        out.gaps.push(gapAt(from));
+        from = span.last + 1;
+      }
+      return out;
+    }
+    for (const g of guessSystems(breaker, barCount, (m) => !!breakOf(m))) {
+      out.heights.push(later);
+      out.lastMeasure.push(g.last);
+      out.gaps.push(gapAt(g.first));
     }
     return out;
   };
+  /** The systems as laid out now, for the next engraving's guess: those drawn, then the guess for the rest. */
+  const spans = (more?: PendingSystems) => [
+    ...drawn.map((d, i) => ({ last: systems[i].last, height: d.height })),
+    ...(more?.lastMeasure.map((last, i) => ({ last, height: more.heights[i] })) ?? []),
+  ];
   /** Draw systems in order until `stop` says enough (at least one). */
   const drawSome = (stop: () => boolean) => {
     if (useHouse(stored.engraving)) {
@@ -1800,14 +1788,15 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         next++;
         // Lines and ornaments: octave and trill lines are drawn as soon as they end.
         linePass.flush();
-      } while (next < systems.length && !stop());
+      } while (ready(next) && !stop());
     } finally {
       drawnIds = null;
     }
   };
   /** After a step: lay out what is drawn, with room kept for the rest. */
   const place = () => {
-    if (next === systems.length) {
+    waiting = [];
+    if (!ready(next)) {
       done = true;
       running.delete(container);
       linePass.finish();
@@ -1815,8 +1804,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       kept = paged ? layoutPages(container, layout, drawn, score, opts, paged, opts.incremental ? kept : undefined).kept : [];
       if (!paged) placeChildren(container, holders);
       contents.done();
-      if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: keep, pages: kept, contents, naturals });
-      settled = systems.length;
+      if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: keep, pages: kept, contents, naturals, spans: spans() });
+      container.removeAttribute('data-drawing');
+      settled = next;
       if (pageZoom !== opts.zoom) setPageZoom(container, layout, pageZoom);
       shown_ = layout;
       return;
@@ -1834,7 +1824,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       settled = next;
     }
     // A system drawn again later may reuse what this step drew (an edit before the rest is drawn).
-    if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: new Map([...(reusable?.systems ?? []), ...keep]), pages: kept, contents, naturals });
+    if (opts.incremental) drawnBefore.set(container, { key: wholeKey, systems: systemsSoFar, pages: kept, contents, naturals: naturalsSoFar, spans: spans(more), guessed });
+    // For what counts pages or bars from the drawing: the rest is still a guess.
+    if (guessed) container.setAttribute('data-drawing', '');
     const upTo = drawn[settled] ?? { events: layout.events.length, measures: layout.measures.length, textLines: layout.textLines.length, freeTexts: layout.freeTexts.length };
     shown_ = {
       ...layout,
@@ -1847,11 +1839,14 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       zoom: paged ? pageZoom : zoom,
     };
   };
-  const step = (stop: () => boolean): Layout => {
+  /** `unless`: leave what is drawn out of the page for now (a later step places it), unless all is drawn or this says so. */
+  const step = (stop: () => boolean, unless?: () => boolean): Layout => {
     if (done || cancelled) return shown_;
     return readingBars(score, () => {
       drawSome(stop);
-      place();
+      if (!unless || !ready(next) || unless()) place();
+      // Out of the page until they are placed: the browser then has nothing new to lay out and paint.
+      else for (const holder of waiting.splice(0)) holder.remove();
       return shown_;
     });
   };
@@ -1869,13 +1864,15 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   /** Page view: how many systems would be settled with what is drawn now (pages are filled in order). */
   const settledNow = () => {
     if (!paged) return next;
-    if (next === systems.length) return next;
+    if (!ready(next)) return next;
     const heights = drawn.map((d) => d.height - TRIM_TOP - TRIM_BOTTOM);
     const plan = paginate(heights, pagePlanOptions(paged, score, opts, layout.systems.map((s) => s.lastMeasure), layout.systems.map((s) => s.gap ?? 0)));
     return plan.length > 1 ? plan[plan.length - 1].systems[0] : 0;
   };
   /** The same test as `reached`, before the pages are laid out (cheaper: only the count of settled systems is needed). */
   const reachedNow = (t: DrawTarget) => {
+    // Not drawn yet, so not settled either (and cheaper to tell).
+    if (t.bar !== undefined && !(next > 0 && systems[next - 1].last >= t.bar)) return false;
     const n = settledNow();
     if (t.bar !== undefined && !(n > 0 && systems[n - 1].last >= t.bar)) return false;
     if (t.y !== undefined) {
@@ -1898,14 +1895,18 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     get done() {
       return done;
     },
-    run(more) {
-      return step(() => !more());
+    run(more, later) {
+      return step(() => !more(), later ? () => !!later.unless && reachedNow(later.unless) : undefined);
     },
     drawTo(target) {
       if (done || cancelled || reached(target)) return shown_;
       const t0 = performance.now();
-      return step(() => reachedNow(target) && performance.now() - t0 >= (target.budget ?? 0));
+      return step(() => {
+        const spent = performance.now() - t0;
+        return spent >= (target.limit ?? Infinity) || (reachedNow(target) && spent >= (target.budget ?? 0));
+      });
     },
+    reached: (target) => done || reached(target),
     setZoom(z) {
       pageZoom = z;
       if (paged && !done) shown_ = { ...shown_, zoom: z };
@@ -1919,6 +1920,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   };
   running.set(container, job);
   const drawStart = performance.now();
+  ready(0);
   drawSome(() => !!first && reachedNow(first) && performance.now() - drawStart >= (first.budget ?? 0));
   place();
   container.setAttribute('role', 'img');
@@ -1926,11 +1928,15 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   return job;
 }
 
-/** Performance: how far a step of engraving draws: down to a place (unzoomed layout y) and through a bar, then for at least `budget` ms. */
+/**
+ * Performance: how far a step of engraving draws: down to a place (unzoomed layout y) and through a bar, then
+ * for at least `budget` ms; but for no longer than `limit` ms (a far target is then drawn to in later steps).
+ */
 export interface DrawTarget {
   y?: number;
   bar?: number;
   budget?: number;
+  limit?: number;
 }
 
 /** Performance: an engraving in progress (see startEngrave). */
@@ -1938,10 +1944,16 @@ export interface EngraveJob {
   /** What is drawn so far (all of it once done). */
   readonly layout: Layout;
   readonly done: boolean;
-  /** Draw on, a system at a time, while `more` says so (at least one system). */
-  run(more: () => boolean): Layout;
-  /** Draw on until `target` is drawn. */
+  /**
+   * Draw on, a system at a time, while `more` says so (at least one system). With `later`, what is drawn is
+   * not put into the page yet (which costs the browser a layout of the whole score) unless that finishes the
+   * score or reaches `later.unless`: a step without `later`, or drawTo, puts in all that waits.
+   */
+  run(more: () => boolean, later?: { unless?: DrawTarget }): Layout;
+  /** Draw on until `target` is drawn (or its `limit` is spent). */
   drawTo(target: DrawTarget): Layout;
+  /** Whether `target` is drawn and settled. */
+  reached(target: DrawTarget): boolean;
   /** Page view: the pages were resized (setPageZoom); later steps keep the new size. */
   setZoom(zoom: number): void;
   /** Stop: nothing more is drawn. */
@@ -1951,7 +1963,7 @@ export interface EngraveJob {
 const running = new WeakMap<HTMLElement, EngraveJob>();
 
 function finishedJob(layout: Layout): EngraveJob {
-  return { layout, done: true, run: () => layout, drawTo: () => layout, setZoom: () => {}, cancel: () => {} };
+  return { layout, done: true, run: () => layout, drawTo: () => layout, reached: () => true, setZoom: () => {}, cancel: () => {} };
 }
 
 // --- Layout quality: the ink of what has been drawn, for the skylines ------------------------------------
@@ -2388,6 +2400,10 @@ interface Drawn {
   contents: Contents;
   /** The width each bar wanted, by what it is built from (see `barKey` in engrave). */
   naturals: Map<string, number>;
+  /** The systems as last laid out (last bar, height as drawn), in order: the best guess for those a later engraving has not reached yet. */
+  spans: { last: number; height: number }[];
+  /** Some of `spans` were never drawn: a guess from the bars alone. */
+  guessed?: boolean;
 }
 
 const drawnBefore = new WeakMap<HTMLElement, Drawn>();
