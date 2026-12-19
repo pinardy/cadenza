@@ -380,3 +380,33 @@
   width: 44px;
   height: 44px;
 }
+
+/* --- Status bar: the voice chip (the voice of the selection, in its colour; click for the next voice) --- */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  .status-item.status-voice {
+    height: 18px;
+    margin: 0 4px;
+    padding: 0 7px;
+    border-radius: 9px;
+    font-weight: 600;
+    color: #fff;
+    background: var(--voice1);
+  }
+
+  .status-voice.in-voice2 {
+    background: var(--voice2-chip);
+  }
+
+  .status-voice.in-voice3 {
+    background: var(--voice3-chip);
+  }
+
+  .status-voice.in-voice4 {
+    background: var(--voice4-chip);
+  }
+
+  button.status-item.status-voice:hover {
+    color: #fff;
+    filter: brightness(1.12);
+  }
+}

@@ -174,6 +174,11 @@ export interface EngraveOptions {
    * result is the same as drawing everything again. Print and export leave this off.
    */
   incremental?: boolean;
+  /**
+   * Mark the notes, beams and tuplets of voices 2 to 4 with a `cz-voiceN` class, so the editor can
+   * colour them by voice. Print, export and the performance view leave this off and stay black.
+   */
+  voiceClasses?: boolean;
 }
 
 // --- Performance: VexFlow's SVG context deep-clones its state on every save and restore (thousands of
@@ -1440,6 +1445,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         }
         if (slashBar) closeHidden();
         for (const l of bars[pi]) {
+          if (opts.voiceClasses && l.voiceNo > 1) markVoice(l);
           // Staves: cross-staff notes are drawn on the other staff of the instrument.
           if (l.cross.some(Boolean)) {
             l.notes.forEach((n, i) => n.setStave(l.cross[i] ? staves[pi + l.cross[i]] : stave));
@@ -2195,6 +2201,14 @@ interface OssiaSpot {
   cap: number;
   systemNoteStart: number;
   rightEdge: number;
+}
+
+/** Voice colours: the class that marks a lane's notes, beams and tuplets with their voice (voices 2-4). */
+function markVoice(l: BuiltLane): void {
+  const cls = `cz-voice${l.voiceNo}`;
+  for (const n of l.notes) n.addClass(cls);
+  for (const b of l.beams) b.addClass(cls);
+  for (const t of l.tuplets) t.addClass(cls);
 }
 
 /** One bar of an ossia: its small staff over the host staff, its notes (lined up with the staff's) and their tap targets. */

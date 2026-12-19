@@ -191,11 +191,12 @@ export function App() {
   );
 
   const properties = useEditor((s) => s.properties);
+  const colourVoices = useEditor((s) => s.colourVoices);
   const sidePanelMenu = useMemo(() => ({ shown: sidePanel, toggle: () => toggleSidePanel() }), [sidePanel]);
   const propertiesMenu = useMemo(() => ({ shown: properties, toggle: () => toggleProperties() }), [properties]);
 
   return (
-    <div className="app">
+    <div className={colourVoices ? 'app colour-voices' : 'app'}>
       <TopBar
         onNew={() => setOverlay('new')}
         onSetup={() => setOverlay('setup')}

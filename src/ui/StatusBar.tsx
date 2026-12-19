@@ -13,9 +13,10 @@ import { rangeLabel, type Range } from '../model/range';
 import { barNumber, isGroupEnd, locate } from '../model/score';
 import { realParts } from '../model/staves';
 import { findOwner, ITEM_LABELS, parseItemKey } from '../model/offsets';
-import type { Score, Selection } from '../model/types';
+import type { Score, Selection, VoiceNo } from '../model/types';
+import { nextVoice } from '../model/voices';
 import { displayShift } from '../model/written';
-import { openGoToBar, resetZoom, setPageSettings, setView, setZoom, toggleConcertPitch, zoomIn, zoomOut } from '../state/commands';
+import { openGoToBar, resetZoom, setPageSettings, setView, setVoice, setZoom, toggleConcertPitch, zoomIn, zoomOut } from '../state/commands';
 import { useFileStatus, type FileStatus } from '../state/fileStatus';
 import { store, useEditor } from '../state/store';
 import { placeLabel, staffName, valueWords } from './describe';
@@ -59,8 +60,14 @@ export function selectionStatus({ score, selection, range, item }: Pick<StatusSt
       : ev.pitches.length
         ? `${ev.pitches.map(pitchLabel).join(' ')} ${valueWords(ev.base, ev.dots)} note`
         : `${valueWords(ev.base, ev.dots)} rest`.replace(/^./, (c) => c.toUpperCase());
-  const voice = loc.voice !== 1 ? ` · Voice ${loc.voice}` : '';
-  return `${placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)} · ${what} · ${staffName(score.parts, loc.partIdx)}${voice}`;
+  // The voice has its own chip beside this text (see StatusBar).
+  return `${placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)} · ${what} · ${staffName(score.parts, loc.partIdx)}`;
+}
+
+/** The voice the selected note or rest is in (null with no single note or rest selected), for the voice chip. */
+export function selectedVoice({ score, selection, range, item }: Pick<StatusState, 'score' | 'selection' | 'range' | 'item'>): VoiceNo | null {
+  if (item || range) return null;
+  return locate(score, selection)?.voice ?? null;
 }
 
 /** Every item's text, for the bar and for tests. `page` is null outside page view (or before the pages are drawn). */
@@ -374,6 +381,7 @@ export function StatusBar() {
   const page = usePagePosition(pageView);
   const file = useFileStatus();
   const t = statusText({ score, selection, range, item, view, concertPitch, zoom, playing, playhead }, page, file);
+  const voice = playing ? null : selectedVoice({ score, selection, range, item });
 
   return (
     // Not a live region: ScoreAnnouncer already speaks the selection; this is for the eye.
@@ -381,6 +389,11 @@ export function StatusBar() {
       <button type="button" className="status-item status-selection" title="Go to bar (Ctrl + Alt + G)" onClick={openGoToBar}>
         {t.playing ?? t.selection}
       </button>
+      {voice && (
+        <button type="button" className={`status-item status-voice in-voice${voice}`} title={`Writing in voice ${voice}. Click for voice ${nextVoice(voice)} (Alt + 1 to 4)`} onClick={() => setVoice(nextVoice(voice))}>
+          Voice {voice}
+        </button>
+      )}
       <span className="status-gap" />
       <ViewMenu label={t.view} />
       {t.pitch && (

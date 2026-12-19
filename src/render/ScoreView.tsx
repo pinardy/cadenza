@@ -206,7 +206,7 @@ export function ScoreView() {
     if (!hostRef.current || !sized) return;
     const { width, scale, wantedBar } = engraveWith.current;
     // Performance: only the systems an edit changed are drawn again.
-    const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true };
+    const opts: EngraveOptions = { width, zoom: scale, visible, page: pageOpts, multiRests, partName, concertPitch, layout: viewed.layout, noteNames: noteNames === 'off' ? undefined : noteNames, incremental: true, voiceClasses: true };
     // Performance: draw what shows (and a little more) and the selected bar now, the rest in slices (see drawInSlices).
     const host = hostRef.current;
     const desk = host.closest('.desk')?.getBoundingClientRect();

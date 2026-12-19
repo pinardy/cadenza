@@ -17,6 +17,11 @@ export function setNoteNames(mode: NoteNamesMode): void {
   store.set({ noteNames: mode });
 }
 
+/** Colour the notes of voices 2 to 4 while editing, or draw them all black. */
+export function toggleColourVoices(): void {
+  store.set({ colourVoices: !store.get().colourVoices });
+}
+
 /** The Roman numeral for the chord sounding at the selected note or rest, in the key there (null if it is not a chord). */
 function numeralHere(): string | null {
   const s = store.get();
