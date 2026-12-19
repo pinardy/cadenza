@@ -5,6 +5,7 @@
 import { keyAt, locate } from '../../model/score';
 import { store } from '../store';
 import type { AbcResult } from '../../io/abc';
+import type { ImportResult } from '../../io/musicxmlImport';
 import { clipOfScore, clipScore, type Clip } from '../../model/range';
 
 // Bundle size: MusicXML and ABC (reading other apps' music on the clipboard) are chunks of their own,
@@ -70,14 +71,33 @@ interface Foreign {
   warnings: string[];
 }
 
+/**
+ * Performance: MusicXML this long (in characters) is read in the MusicXML worker, like a file that is
+ * opened, so that the page does not freeze. It is about 500 notes as this app writes them (some 130
+ * characters a note). Shorter music is read on the page in less time than starting the worker and
+ * copying the score back takes (some tens of milliseconds either way), so a short paste stays as
+ * immediate as it was.
+ */
+export const WORKER_PASTE_CHARS = 64_000;
+
+/** Shown while a long paste is read (pasteText takes it away again). */
+export const READING_CLIPBOARD = 'Reading the music on the clipboard…';
+
+async function readMusicXml(text: string): Promise<ImportResult> {
+  if (text.length < WORKER_PASTE_CHARS) return (await import('../../io/musicxmlImport')).fromMusicXml(text);
+  store.set({ notice: { text: READING_CLIPBOARD, kind: 'info' } });
+  const { fromMusicXmlFile } = await import('../../io/musicxmlOpen');
+  return fromMusicXmlFile({ data: new TextEncoder().encode(text), zipped: false });
+}
+
+/** May take a while (a long score is read in a worker): the caller checks that the paste still belongs where it was made. */
 export async function readForeign(text: string | null): Promise<Foreign | null> {
   if (!text?.trim()) return null;
   // What this app copied comes back from its own clipboard, with nothing lost.
   if (lastWritten !== null && text.trim() === lastWritten.trim()) return null;
   try {
     if (/<score-partwise/.test(text)) {
-      const { fromMusicXml } = await import('../../io/musicxmlImport');
-      const { score, warnings } = fromMusicXml(text);
+      const { score, warnings } = await readMusicXml(text);
       return { clip: clipOfScore(score), warnings };
     }
     const { fromAbc, looksLikeAbc } = await import('../../io/abc');
