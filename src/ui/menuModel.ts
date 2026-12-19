@@ -30,6 +30,8 @@ import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../mo
 import { HOUSE_STYLES, houseOf } from '../render/house';
 import { openArrange } from './ArrangeDialog';
 import { openBarDialog } from './BarDialog';
+import { openShare } from './ShareDialog';
+import { canShareFiles } from '../io/share';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { COMMAND_BY_ID, COMMANDS, type CommandLayer } from './keymap';
 import type { SearchEntry } from './commandSearch';
@@ -206,7 +208,9 @@ export const ACTION_LIST: MenuAction[] = [
     detail: 'Your scores are kept in this browser as you work. Save a file to keep a copy or share it.',
   }),
   k('saveAs', 'Save as…', { disabled: needFiles, hidden: (c) => !c.saveInPlace }),
-  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav png svg' }),
+  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav png jpg jpeg svg' }),
+  // Share: only where this browser can share files.
+  a('file.share', 'Share…', () => openShare(), { disabled: needFiles, hidden: () => !canShareFiles(), terms: 'send pdf musicxml midi mp3' }),
   k('exportPdf', (c) => (partView(c) ? 'Export part as PDF' : 'Export PDF'), { disabled: needFiles }),
   a('file.print', (c) => (partView(c) ? 'Print part or save as PDF' : 'Print or save as PDF'), () => cmd.printScore('view'), { disabled: needFiles, hintText: 'print' }),
   a('file.printParts', 'Print all parts', () => cmd.printScore('parts'), { disabled: needFiles, hidden: (c) => instruments(c).length < 2 }),
@@ -430,7 +434,7 @@ export const MENUS: TopMenu[] = [
     id: 'file',
     label: 'File',
     access: 'F',
-    items: ['file.library', 'file.new', 'open', 'file.example', 'file.saveTemplate', SEP, 'save', 'saveAs', SEP, 'file.export', 'exportPdf', 'file.print', 'file.printParts'],
+    items: ['file.library', 'file.new', 'open', 'file.example', 'file.saveTemplate', SEP, 'save', 'saveAs', SEP, 'file.export', 'file.share', 'exportPdf', 'file.print', 'file.printParts'],
   },
   {
     id: 'edit',

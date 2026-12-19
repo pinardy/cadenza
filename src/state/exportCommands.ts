@@ -1,9 +1,9 @@
 /**
  * Export: the commands behind the Export dialog. Every format the app writes is here, with its options:
- * MusicXML (plain or compressed), MIDI, audio (WAV, MP3, WebM), graphics (SVG or PNG of a passage, a
+ * MusicXML (plain or compressed), MIDI, audio (WAV, MP3, WebM), graphics (SVG, PNG or JPEG of a passage, a
  * page or every page; or a picture copied to the clipboard), every part in one zip, and the app's own
  * file; and PDF (see exportPdf below). Graphics use the page layout of the view on screen, as printing
- * does.
+ * does. Share (src/ui/SharePanel.tsx) makes its files with the same makers (shareFile below).
  */
 import { strToU8 } from 'fflate';
 import { hasMp3Encoder, recordOpus } from '../audio/encodeAudio';
@@ -46,20 +46,37 @@ function scoped(s: EditorState, scope: ExportScope): { score: Score; label?: str
   return { score: { ...s.score, parts: s.score.parts.filter((p) => ids.includes(p.id)) }, label: inst?.label };
 }
 
+/** A file made for saving or sharing. */
+export interface ExportFile {
+  name: string;
+  data: string | Uint8Array;
+  mime: string;
+}
+
+const save = (f: ExportFile) => download(f.name, f.data, f.mime);
+
 // --- MusicXML, MIDI, native ------------------------------------------------------------------------
 
-export function exportMusicXmlAs(opts: { compressed: boolean; scope: ExportScope }): void {
+function musicXmlFile(opts: { compressed: boolean; scope: ExportScope }): ExportFile {
   const s = store.get();
   const { score, label } = scoped(s, opts.scope);
   const xml = toMusicXml(score);
-  if (opts.compressed) download(exportName(s.score.title, [label], 'mxl'), toMxl(xml), 'application/vnd.recordare.musicxml');
-  else download(exportName(s.score.title, [label], 'musicxml'), xml, 'application/vnd.recordare.musicxml+xml');
+  if (opts.compressed) return { name: exportName(s.score.title, [label], 'mxl'), data: toMxl(xml), mime: 'application/vnd.recordare.musicxml' };
+  return { name: exportName(s.score.title, [label], 'musicxml'), data: xml, mime: 'application/vnd.recordare.musicxml+xml' };
+}
+
+function midiFile(opts: { scope: ExportScope }): ExportFile {
+  const s = store.get();
+  const { score, label } = scoped(s, opts.scope);
+  return { name: exportName(s.score.title, [label], 'mid'), data: toMidi(score), mime: 'audio/midi' };
+}
+
+export function exportMusicXmlAs(opts: { compressed: boolean; scope: ExportScope }): void {
+  save(musicXmlFile(opts));
 }
 
 export function exportMidiAs(opts: { scope: ExportScope }): void {
-  const s = store.get();
-  const { score, label } = scoped(s, opts.scope);
-  download(exportName(s.score.title, [label], 'mid'), toMidi(score), 'audio/midi');
+  save(midiFile(opts));
 }
 
 // "Save a copy": a file chosen now; the score keeps its own file (src/state/saveFile.ts).
@@ -179,7 +196,7 @@ export async function exportGraphics(opts: GraphicsOptions): Promise<void> {
     const { pics, s } = await pictures(opts);
     const shown = s.view === 'all' ? undefined : zipInstruments(s.score).find((i) => i.ids.includes(s.view))?.label;
     const ext = opts.format;
-    const mime = ext === 'svg' ? 'image/svg+xml' : 'image/png';
+    const mime = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg' }[ext];
     const what = opts.what === 'passage' ? `bars ${(selectedPassage(s)?.fromBar ?? 0) + 1}-${(selectedPassage(s)?.toBar ?? 0) + 1}` : undefined;
     if (pics.length === 1) {
       const pic = pics[0];
@@ -274,30 +291,36 @@ function pdfMarkView(s: EditorState, view: PdfView): string {
  * zip, or every part in one PDF with a bookmark for each. Vector pages with the fonts embedded;
  * jsPDF and svg2pdf load only now.
  */
+async function pdfFiles(what: PdfWhat): Promise<{ files: Record<string, Uint8Array>; zip?: string }> {
+  const s = store.get();
+  const [{ pdfPageSvgs }, { buildPdf }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf')]);
+  // Pencil marks go in as they print (unless printing them is turned off).
+  const pencil = getPencil();
+  const instruments = zipInstruments(s.score);
+  const shown = s.view === 'all' ? undefined : instruments.find((i) => i.ids.includes(s.view))?.label;
+  const plan = pdfPlan(s.score.title, what, shown, instruments);
+  if (!plan.files.length) throw new Error('There are no parts to export.');
+  const files: Record<string, Uint8Array> = {};
+  for (const file of plan.files) {
+    const sections = file.views.map((view) => {
+      const marks = pencil.print ? (pages: SVGSVGElement[], layout: Layout) => drawPencilOnPages(pages, layout, s.score, pdfMarkView(s, view), pencil.partsInScore) : undefined;
+      return { label: view.kind === 'part' ? view.label : undefined, pages: pdfPageSvgs(s.score, pdfJob(s, view), marks) };
+    });
+    files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline });
+  }
+  return { files, zip: plan.zip };
+}
+
 export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
   if (pdfBusy) return;
   pdfBusy = true;
-  const s = store.get();
   notify('Making the PDF…');
   try {
-    const [{ pdfPageSvgs }, { buildPdf }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf')]);
-    // Pencil marks go in as they print (unless printing them is turned off).
-    const pencil = getPencil();
-    const instruments = zipInstruments(s.score);
-    const shown = s.view === 'all' ? undefined : instruments.find((i) => i.ids.includes(s.view))?.label;
-    const plan = pdfPlan(s.score.title, opts.what, shown, instruments);
-    if (!plan.files.length) throw new Error('There are no parts to export.');
-    const files: Record<string, Uint8Array> = {};
-    for (const file of plan.files) {
-      const sections = file.views.map((view) => {
-        const marks = pencil.print ? (pages: SVGSVGElement[], layout: Layout) => drawPencilOnPages(pages, layout, s.score, pdfMarkView(s, view), pencil.partsInScore) : undefined;
-        return { label: view.kind === 'part' ? view.label : undefined, pages: pdfPageSvgs(s.score, pdfJob(s, view), marks) };
-      });
-      files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline });
-    }
+    const plan = await pdfFiles(opts.what);
+    const { files } = plan;
     if (plan.zip) {
       download(plan.zip, zipFiles(files), 'application/zip');
-      notify(`Saved ${plan.files.length} PDFs in a zip file.`);
+      notify(`Saved ${Object.keys(files).length} PDFs in a zip file.`);
     } else {
       const [name, data] = Object.entries(files)[0];
       download(name, data, 'application/pdf');
@@ -308,4 +331,29 @@ export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
   } finally {
     pdfBusy = false;
   }
+}
+
+// --- Share -----------------------------------------------------------------------------------------
+
+/** What Share offers: the view on screen as PDF, MusicXML or MIDI, or the whole score as MP3. */
+export type ShareKind = 'pdf' | 'musicxml' | 'midi' | 'mp3';
+
+/**
+ * Make one file to share, named after the score's title. MP3 takes a while (rendering and encoding,
+ * with `onProgress` from 0 to 1) and stops with an AbortError when `signal` aborts.
+ */
+export async function shareFile(kind: ShareKind, opts: { onProgress?: (fraction: number) => void; signal?: AbortSignal } = {}): Promise<ExportFile> {
+  if (kind === 'musicxml') return musicXmlFile({ compressed: false, scope: 'view' });
+  if (kind === 'midi') return midiFile({ scope: 'view' });
+  if (kind === 'pdf') {
+    const [[name, data]] = Object.entries((await pdfFiles('view')).files);
+    return { name, data, mime: 'application/pdf' };
+  }
+  const { score } = store.get();
+  const share = RENDER_SHARE.mp3;
+  const { renderScoreAudio } = await import('../audio/exportAudio');
+  const { channels, sampleRate } = await renderScoreAudio(score, { onProgress: (f) => opts.onProgress?.(f * share), signal: opts.signal });
+  const job = encodeMp3InWorker(channels, sampleRate, 192, (f) => opts.onProgress?.(share + f * (1 - share)));
+  opts.signal?.addEventListener('abort', () => job.cancel());
+  return { name: exportName(score.title, [], 'mp3'), data: await job.result, mime: 'audio/mpeg' };
 }

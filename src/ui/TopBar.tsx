@@ -35,6 +35,8 @@ import { ArrangeItems } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
+import { openShare, ShareDialogHost } from './ShareDialog';
+import { canShareFiles } from '../io/share';
 import { hintFor, isMac, PRINT_HINT, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { useMenuKeys } from './menuKeys';
 import { RecordButton } from './RecordPanel';
@@ -235,6 +237,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
                 item('Save a copy as a file', saveFile, hint('save'), 'file-menu-save-note')
               )}
               {item('Export…', onExport)}
+              {canShareFiles() && item('Share…', () => openShare())}
               {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
               {manyParts && item('Print all parts', () => printScore('parts'))}
               {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
@@ -519,6 +522,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const overlays = (
     <>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      <ShareDialogHost />
       {/* The right-click menu on the score (mouse users), fetched with the desktop chunk on first use. */}
       {contextOpen && <ScoreContextMenu app={app} />}
       {searching && (

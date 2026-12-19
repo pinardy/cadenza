@@ -385,3 +385,35 @@ test('a picture dropped on the window is not opened: the notice says how to turn
     );
   }).toPass();
 });
+
+test('Share… hands a PDF to the share sheet, and downloads a MIDI file the browser cannot share', async ({ page }) => {
+  // A browser that shares PDFs only (as Chrome turns down MIDI); Playwright's browsers share no files.
+  await page.addInitScript(() => {
+    const shared: string[] = [];
+    Object.assign(window, { shared });
+    Object.defineProperty(navigator, 'canShare', { configurable: true, value: (d: ShareData) => !!d.files?.every((f) => f.type === 'application/pdf') });
+    Object.defineProperty(navigator, 'share', {
+      configurable: true,
+      value: (d: ShareData) => {
+        shared.push(...(d.files ?? []).map((f) => f.name));
+        return Promise.resolve();
+      },
+    });
+  });
+  await page.reload();
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+
+  await menu(page, 'Share…');
+  const dialog = page.getByRole('dialog', { name: 'Share' });
+  // Enabled once the PDF is made.
+  await dialog.getByRole('button', { name: 'Share', exact: true }).click({ timeout: 20_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared)).toEqual(['Ode to Joy.pdf']);
+
+  await menu(page, 'Share…');
+  await dialog.getByText('MIDI', { exact: true }).click();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Download' }).click();
+  expect((await download).suggestedFilename()).toBe('Ode to Joy.mid');
+  await expect(page.getByRole('status')).toContainText('cannot share MIDI files');
+});
