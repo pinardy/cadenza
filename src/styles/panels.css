@@ -1,0 +1,519 @@
+/* Playback panels: Practice, sampled sounds, the mixer, live recording, chord playback and
+ * microphone input. */
+
+/* --- Practice: speed, loop, metronome, solo ------------------------------------------------ */
+
+.tool-practice {
+  position: relative;
+}
+
+/* Phones: tighten the top bar so the practice button fits beside the transport. */
+@media (max-width: 520px) {
+  .topbar > .menu-wrap .tool,
+  .topbar-end .tool {
+    min-width: 38px;
+    padding: 0 4px;
+  }
+
+  .transport .tool-practice {
+    min-width: 34px;
+  }
+
+  .tempo input {
+    width: 42px;
+  }
+}
+
+@media (max-width: 360px) {
+  .topbar > .menu-wrap .tool,
+  .topbar-end .tool {
+    min-width: 32px;
+    padding: 0 2px;
+  }
+
+  .transport .tool,
+  .transport .tool-practice {
+    min-width: 30px;
+  }
+
+  .tempo input {
+    width: 36px;
+  }
+}
+
+.transport .tool-practice.is-active {
+  color: var(--brass);
+}
+
+.transport .tool-practice.is-active::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+.practice-head {
+  justify-content: space-between;
+}
+
+.practice-play {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.practice-loop {
+  gap: 8px;
+}
+
+.practice-bar {
+  width: 76px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-link {
+  justify-self: start;
+  min-height: 32px;
+}
+
+button.chip {
+  font: inherit;
+  color: inherit;
+}
+
+button.chip.is-on {
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  button.chip.is-on {
+    color: var(--on-brass);
+  }
+}
+
+/* --- Sampled sounds (Practice sheet) --------------------------------------------------------- */
+.sound-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.sound-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-size: 14px;
+}
+
+.sound-row:last-child {
+  border-bottom: 0;
+}
+
+.sound-name {
+  font-weight: 600;
+}
+
+.sound-state {
+  color: var(--muted);
+  text-align: right;
+}
+
+.sound-row.is-ready .sound-state,
+.sound-row.is-cached .sound-state {
+  color: var(--voice2);
+}
+
+.sound-row.is-failed .sound-state {
+  color: var(--danger);
+}
+
+.sound-all {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.sound-all progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--brass-deep);
+}
+
+/* --- Playback mix: the mixer sheet ------------------------------------------------------------- */
+
+.practice-mixer {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phones: one channel strip under another. Desktop: a wider sheet, strips side by side. */
+.mix-strips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.mix-strip {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  transition: opacity var(--ease);
+}
+
+.mix-strip.is-silent .mix-slider,
+.mix-strip.is-silent .mix-strip-name {
+  opacity: 0.5;
+}
+
+.mix-master {
+  border-color: var(--ink);
+  box-shadow: inset 4px 0 0 var(--brass);
+}
+
+.mix-strip-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+}
+
+.mix-strip-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.mix-toggle {
+  width: 36px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mix-toggle:hover {
+  border-color: var(--muted);
+}
+
+.mix-mute.is-on {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #fff;
+}
+
+.mix-solo.is-on {
+  border-color: var(--brass-deep);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.mix-slider {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.mix-slider input[type='range'] {
+  width: 100%;
+  margin: 0;
+}
+
+.mix-slider-label {
+  color: var(--muted);
+}
+
+.mix-slider-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 900px) {
+  .modal-sheet:has(.mixer) {
+    width: 600px;
+  }
+}
+
+/* --- Live recording ------------------------------------------------------------------------- */
+.rec-dot {
+  flex: none;
+}
+
+.transport .tool-record {
+  color: #ff6b4a;
+}
+
+.transport .tool-record.is-on {
+  background: var(--vermilion);
+  color: #fff;
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  50% {
+    box-shadow: 0 0 0 4px rgba(212, 71, 26, 0.35);
+  }
+}
+
+.record-btn {
+  color: var(--vermilion);
+  gap: 6px;
+}
+
+.recording-bar {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: inset 4px 0 0 var(--vermilion), var(--shadow-float);
+}
+
+.recording-light {
+  display: inline-flex;
+  color: var(--vermilion);
+  animation: rec-blink 1s steps(2, jump-none) infinite;
+}
+
+.recording-bar.is-counting .recording-light {
+  color: var(--brass);
+}
+
+@keyframes rec-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.recording-what {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.recording-where {
+  font-weight: 400;
+  color: var(--on-ink-dim);
+}
+
+.recording-keys {
+  color: var(--on-ink-dim);
+  font-size: 13px;
+}
+
+.recording-keys kbd {
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  color: var(--on-ink);
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ink-high);
+}
+
+@media (max-width: 699px) {
+  .recording-keys {
+    display: none;
+  }
+}
+
+/* --- Chord playback --- */
+.chordplay {
+  display: grid;
+  gap: 10px;
+}
+
+.chordplay .chip.is-disabled,
+.chordplay .chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chordplay-volume {
+  max-width: 360px;
+}
+
+.chordplay .practice-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-self: start;
+}
+
+/* --- Microphone input: the Microphone section and the bar over the score ----------------------- */
+.mic-start {
+  gap: 6px;
+}
+
+.mic-tuning {
+  gap: 8px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.mic-ref {
+  width: 5.5em;
+}
+
+.mic-error {
+  color: var(--danger);
+}
+
+.mic-bar {
+  position: absolute;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 8px 10px 8px 14px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: inset 4px 0 0 var(--brass), var(--shadow-float);
+}
+
+.mic-bar.is-below {
+  top: 64px;
+}
+
+.mic-bar-icon {
+  display: inline-flex;
+  color: var(--brass);
+}
+
+.mic-bar-mode {
+  font-weight: 600;
+}
+
+.mic-level {
+  position: relative;
+  width: 64px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--ink-high);
+  overflow: hidden;
+}
+
+.mic-level-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brass);
+  transition: width 60ms linear;
+}
+
+.mic-note {
+  min-width: 2.6em;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.mic-cents {
+  min-width: 3.2em;
+  color: var(--on-ink-dim);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mic-needle {
+  position: relative;
+  width: 120px;
+  height: 22px;
+  border-radius: 4px;
+  background:
+    linear-gradient(var(--on-ink-off), var(--on-ink-off)) 50% 0 / 2px 100% no-repeat,
+    linear-gradient(rgba(10, 138, 92, 0.45), rgba(10, 138, 92, 0.45)) 50% 50% / 10% 100% no-repeat,
+    var(--ink-raised);
+}
+
+.mic-needle-scale {
+  position: absolute;
+  inset: 0 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--on-ink-dim);
+}
+
+.mic-needle-mark {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--brass);
+  transition: left 40ms linear;
+}
+
+.mic-needle.is-tuned .mic-needle-mark {
+  background: #3ecf8e;
+}
+
+.mic-needle.is-idle .mic-needle-mark {
+  opacity: 0;
+}
+
+.mic-written {
+  color: var(--on-ink-dim);
+  font-size: 13px;
+}
+
+@media (max-width: 699px) {
+  .mic-needle {
+    width: 84px;
+  }
+  .mic-level {
+    width: 44px;
+  }
+  .mic-written {
+    display: none;
+  }
+}
+
+.perf-flow-wrap {
+  position: relative;
+}
+
+.perf-head p span:last-child {
+  margin-left: auto;
+}

@@ -1,0 +1,272 @@
+/* Properties panel (desktop): the selection's properties beside the score (PropertiesPanel.tsx). */
+
+/* --- Properties panel (desktop): the selection's properties beside the score (PropertiesPanel.tsx) --- */
+.props {
+  display: grid;
+  align-content: start;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.props-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.props-title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 15px;
+}
+
+.props-toggle,
+.props-close {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.props-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px;
+  font-weight: 650;
+  text-align: left;
+}
+
+/* A chevron that points down while the panel is open. */
+.props-toggle::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--ease);
+}
+
+.props.is-collapsed .props-toggle::before {
+  transform: rotate(-45deg);
+}
+
+.props-close {
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.props-toggle:hover,
+.props-close:hover {
+  background: var(--surface-hover);
+}
+
+.props :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.props-body {
+  display: grid;
+  align-content: start;
+}
+
+.props-section {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.props-section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.props-where,
+.props-hint,
+.props-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.props-empty {
+  padding: 14px 12px;
+}
+
+.props-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.props-row-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.props-label {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.props-text {
+  font-variant-numeric: tabular-nums;
+}
+
+.props .field,
+.props-field {
+  width: 100%;
+  min-height: 32px;
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  font-size: 14px;
+}
+
+.props .btn,
+.props-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+}
+
+.props-actions,
+.props-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.props-actions {
+  gap: 6px;
+}
+
+.props-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  cursor: pointer;
+}
+
+.props-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.props-toggles {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.props-toggle-btn {
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.props-toggle-btn:hover {
+  border-color: var(--muted);
+}
+
+.props-toggle-btn.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.props-glyph {
+  font-size: 24px;
+}
+
+.props-offset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.props-num {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* The shared bar settings (BarSettings.tsx), drawn compact: one column, small labels. */
+.props-bar {
+  display: grid;
+  gap: 8px;
+}
+
+.props-bar .labelled {
+  gap: 3px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.props-bar .labelled .field {
+  font-size: 14px;
+  color: var(--text);
+}
+
+.props-bar .setup-note {
+  font-size: 13px;
+}
+
+.props-bar .form-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.props-bar .form-grid > span:empty {
+  display: none;
+}
+
+.props-bar .bar-structure {
+  gap: 8px;
+  margin: 0;
+  padding-top: 8px;
+}
+
+/* The section's own heading names the bar already. */
+.props-bar .bar-structure > h3 {
+  display: none;
+}
+
+.props-bar .row {
+  gap: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .props-toggle-btn.is-on {
+    border-color: var(--brass);
+    background: var(--brass);
+    color: var(--on-brass);
+  }
+}

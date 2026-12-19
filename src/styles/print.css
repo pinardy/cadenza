@@ -1,0 +1,57 @@
+/* Printing: the paper and nothing else. Feature files add their own @media print blocks. */
+
+/* --- Printing: the paper and nothing else --------------------------------------------------- */
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .topbar,
+  .dock,
+  .notice,
+  .paper-hint,
+  .cursor,
+  .playline,
+  .layout-handle,
+  .layout-guide {
+    display: none !important;
+  }
+
+  .app {
+    display: block;
+    height: auto;
+  }
+
+  .desk {
+    height: auto;
+    overflow: visible;
+    padding: 0;
+    background: none;
+  }
+
+  .paper {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .paper-title::placeholder,
+  .paper-composer::placeholder {
+    color: transparent;
+  }
+
+  .engraving .system {
+    break-inside: avoid;
+  }
+
+  .engraving svg {
+    width: 100% !important;
+    height: auto !important;
+  }
+}

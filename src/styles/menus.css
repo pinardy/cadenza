@@ -1,0 +1,102 @@
+/* Menus: the File menu and drawer (the pop-up menus on phones and tablets), its groups and labels. */
+
+/* --- Menu ------------------------------------------------------------------------------------ */
+
+.menu-wrap {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 30;
+  width: 272px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float), 0 0 0 1px var(--line-soft);
+  animation: rise 140ms ease-out;
+}
+
+.menu hr {
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  margin: 6px 8px;
+}
+
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  text-align: left;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface-hover);
+}
+
+.menu-item:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-note {
+  margin: 6px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.menu-hint {
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+
+/* --- Arrange: explode, reduce and transform menus and dialogs -------------------------------- */
+
+.menu-label {
+  margin: 6px 12px 2px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.menu-group {
+  margin-left: 12px;
+  padding-left: 4px;
+  border-left: 2px solid var(--line-soft);
+}
+
+/* A long File menu (with Transform open) scrolls rather than running off the screen. */
+.menu-wrap > .menu {
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+}
+
+/* --- File menu: folding groups ------------------------------------------------------------------ */
+.menu-group-head {
+  font-weight: 600;
+}
+
+.menu-chevron {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.menu-group-body {
+  margin: 0 0 4px 12px;
+  padding-left: 4px;
+  border-left: 2px solid var(--line-soft);
+}

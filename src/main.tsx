@@ -19,7 +19,7 @@ import { preloadDesktop } from './ui/desktopParts';
 import { preloadOnIdle } from './ui/lazyParts';
 import { DESKTOP_QUERY } from './ui/useDesktop';
 import { WIDE_QUERY } from './ui/useLayout';
-import './styles.css';
+import './styles/index.css';
 
 // The service worker caches the app so it opens with no connection. A new version waits for Reload.
 if (!embedded) watchUpdates(registerSW, { busy: () => store.get().playing || isRecording() || micRunning() });

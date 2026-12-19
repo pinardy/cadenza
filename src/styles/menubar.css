@@ -1,0 +1,294 @@
+/* Desktop menu bar, toolbar, command search and the right-click menu on the score. */
+
+/* --- Desktop: menu bar, toolbar and command search (Agent 1: menu bar) ------------------------- */
+
+.desk-head {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+.menubar {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--ink-deep);
+  font-size: 13.5px;
+}
+
+.menubar-slot {
+  position: relative;
+}
+
+.menubar-top {
+  height: 24px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--on-ink);
+}
+
+.menubar-top:hover,
+.menubar-top.is-open {
+  background: var(--ink-high);
+}
+
+.menubar-top:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: -2px;
+}
+
+.menubar-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  z-index: 60;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(440px, calc(100vw - 16px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float), 0 0 0 1px var(--line-soft);
+}
+
+/* Fixed, beside its item: the scrolling menu around it must not clip it (placed by MenuBar.tsx). */
+.menubar-submenu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 61;
+  max-height: calc(100dvh - 8px);
+}
+
+.menubar-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 27px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  font-size: 13.5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+/* The item under the pointer or the arrow keys: one highlight, as in desktop menus. */
+.menubar-item:focus {
+  outline: none;
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.menubar-item[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.menubar-item[aria-disabled='true']:focus {
+  background: var(--surface-hover);
+  color: var(--muted);
+}
+
+.menubar-subhead.is-open:not(:focus) {
+  background: var(--surface-hover);
+}
+
+.menubar-check {
+  font-size: 12px;
+  text-align: center;
+}
+
+.menubar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.menubar-hint,
+.menubar-chevron {
+  padding-left: 22px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.menubar-chevron {
+  font-size: 15px;
+  line-height: 1;
+}
+
+.menubar-item:focus .menubar-hint,
+.menubar-item:focus .menubar-chevron {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.menubar-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line-soft);
+}
+
+/* The toolbar under the menu bar: title first, then groups of icon buttons. */
+.topbar-desk {
+  min-height: 52px;
+  gap: 6px;
+  padding: 6px 12px;
+}
+
+.topbar-desk .topbar-title {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 160px;
+}
+
+.tool-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 8px;
+  border-left: 1px solid var(--ink-high);
+}
+
+.topbar-desk .tool-group .tool {
+  min-width: 38px;
+  height: 38px;
+  padding: 0 8px;
+}
+
+.topbar-desk .tool-group .field {
+  margin-right: 4px;
+}
+
+/* Command search */
+.palette {
+  width: min(620px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - 120px));
+  margin: 12vh auto auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float), 0 0 0 1px var(--line-soft);
+  overflow: hidden;
+}
+
+.palette[open] {
+  display: flex;
+}
+
+.palette::backdrop {
+  background: rgba(12, 21, 41, 0.35);
+}
+
+.palette-body {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+}
+
+.palette-input {
+  flex: none;
+  height: 48px;
+  padding: 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+}
+
+.palette-input:focus-visible {
+  outline: none;
+}
+
+.palette-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.palette-option {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.palette-option.is-active {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.palette-option.is-disabled {
+  cursor: default;
+}
+
+.palette-option.is-disabled .palette-label {
+  opacity: 0.6;
+}
+
+.palette-path {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.palette-hint {
+  border-color: var(--line);
+  background: none;
+  font: 550 12px/1.4 var(--ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.palette-option.is-active .palette-hint {
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.palette-option.is-active .palette-path,
+.palette-option.is-active .palette-hint {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.palette-empty {
+  margin: 16px;
+  color: var(--muted);
+}
+
+/* --- context-menu --- */
+/* The right-click menu on the score: the menu bar's menu, at the pointer (placed by ContextMenu.tsx). */
+.ctx-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 70;
+}
+
+.ctx-menu:focus {
+  outline: none;
+}
+
+.ctx-menu .menubar-submenu {
+  z-index: 71;
+}

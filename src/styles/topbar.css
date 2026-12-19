@@ -1,0 +1,204 @@
+/* Top bar: title, transport (rewind, play, tempo), zoom and the phone's compact top bar. */
+
+/* --- Top bar --------------------------------------------------------------------------------- */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  padding: 6px max(6px, env(safe-area-inset-right)) 6px max(6px, env(safe-area-inset-left));
+  padding-top: max(6px, env(safe-area-inset-top));
+  background: var(--ink);
+  color: var(--on-ink);
+  border-bottom: 1px solid var(--ink-deep);
+}
+
+.topbar-title {
+  display: none;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--score-text);
+  font-size: 20px;
+  letter-spacing: 0.005em;
+  padding-left: 4px;
+}
+
+.transport,
+.topbar-end,
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Rewind, play and tempo read as one control. */
+.transport {
+  margin-left: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--ink-raised);
+}
+
+.topbar-end {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: var(--tool);
+  height: var(--tool);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.tool:hover:not(:disabled) {
+  background: var(--ink-high);
+}
+
+.tool:disabled {
+  opacity: 0.4;
+}
+
+.tool-labelled {
+  font-weight: 600;
+}
+
+.transport .tool {
+  min-width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 999px;
+}
+
+.transport .tool-play {
+  width: 46px;
+  min-width: 46px;
+  height: 38px;
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.transport .tool-play:hover:not(:disabled) {
+  background: var(--brass-hi);
+}
+
+.transport .tool-play.is-on {
+  background: var(--on-ink);
+}
+
+.tool-light:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.tool-light.is-warn {
+  color: var(--danger);
+}
+
+.tempo {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 38px;
+  padding: 0 2px 0 8px;
+  border-radius: 999px;
+  color: var(--on-ink-dim);
+}
+
+.tempo-glyph {
+  font-size: 22px;
+  color: var(--on-ink);
+  transform: translateY(5px);
+}
+
+.tempo input {
+  width: 50px;
+  height: 30px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--on-ink);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  -moz-appearance: textfield;
+}
+
+.tempo input:hover,
+.tempo input:focus {
+  background: var(--ink-high);
+}
+
+.topbar .field {
+  height: 38px;
+  min-height: 0;
+  padding: 0 8px;
+  border-color: var(--ink-high);
+  background: var(--ink-raised);
+  color: var(--on-ink);
+  max-width: 180px;
+  color-scheme: dark;
+}
+
+.zoom-value {
+  min-width: 44px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  color: var(--on-ink-dim);
+  cursor: pointer;
+}
+.zoom-value:hover {
+  color: var(--on-ink);
+}
+
+.wide-only {
+  display: none;
+}
+
+/* The narrowest phones: shave the gaps so every control keeps a full-height target. */
+@media (max-width: 380px) {
+  .topbar {
+    gap: 0;
+    padding-left: max(2px, env(safe-area-inset-left));
+    padding-right: max(2px, env(safe-area-inset-right));
+  }
+
+  .tool {
+    min-width: 40px;
+    padding: 0 6px;
+  }
+
+  .transport .tool {
+    min-width: 34px;
+  }
+
+  .transport .tool-play {
+    width: 42px;
+    min-width: 42px;
+  }
+
+  .tempo {
+    padding-left: 4px;
+  }
+
+  .tempo input {
+    width: 40px;
+  }
+}

@@ -1,0 +1,157 @@
+/* Pencil marks: the overlay, pencil mode and its palette. */
+
+/* --- Pencil marks: the overlay, pencil mode and its palette ------------------------------------ */
+.pencil-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.pencil-layer.is-drawing {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.pencil-layer.is-drawing.tool-eraser {
+  cursor: cell;
+}
+
+.pencil-layer.is-drawing.tool-stamp {
+  cursor: copy;
+}
+
+@media (min-width: 900px) {
+  .tool.pencil-toggle {
+    display: inline-flex;
+  }
+}
+
+.pencil-toggle.is-on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.pencil-toggle.is-on:hover:not(:disabled) {
+  background: var(--brass-hi);
+}
+
+.pencil-palette {
+  position: sticky;
+  top: 8px;
+  left: 8px;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  margin: 0 auto 10px;
+  padding: 6px 8px;
+  border-radius: var(--r);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-float);
+  font: 500 13px/1 var(--ui);
+}
+
+.pencil-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pencil-group + .pencil-group {
+  padding-left: 10px;
+  border-left: 1px solid var(--ink-high);
+}
+
+.pencil-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pencil-btn:hover:not(:disabled) {
+  background: var(--ink-raised);
+}
+
+.pencil-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pencil-btn.is-on {
+  border-color: var(--brass);
+  background: var(--ink-high);
+  color: var(--brass-hi);
+}
+
+.pencil-swatch {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--on-ink);
+}
+
+.pencil-size {
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pencil-text {
+  padding: 0 10px;
+}
+
+.pencil-done {
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.pencil-done:hover:not(:disabled) {
+  background: var(--brass-hi);
+}
+
+@media (max-width: 699px) {
+  .pencil-palette {
+    gap: 4px 6px;
+    padding: 4px 6px;
+  }
+
+  .pencil-group + .pencil-group {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .pencil-btn {
+    min-width: 30px;
+    height: 32px;
+    padding: 0 3px;
+  }
+
+  .pencil-text {
+    padding: 0 8px;
+  }
+}
+
+@media print {
+  .pencil-palette,
+  .pencil-layer {
+    display: none !important;
+  }
+}

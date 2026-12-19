@@ -1,0 +1,194 @@
+/* Tablets and wider screens: the shared breakpoints (640px, 900px) that turn the phone layout into
+ * paper on a desk with a floating keypad; also hover-less and reduced-motion tweaks. */
+
+/* --- Tablets: same dock as a phone, keypad kept to a comfortable width -------------------- */
+
+@media (min-width: 640px) {
+  .topbar-title {
+    display: block;
+  }
+
+  .keypad {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-top: 6px;
+    padding-bottom: 7px;
+  }
+
+  .shortcuts div {
+    grid-template-columns: 170px 1fr;
+  }
+}
+
+/* --- Wider screens: paper on a desk, keypad floating like a calculator --------------------- */
+
+@media (min-width: 900px) {
+  .wide-only {
+    display: revert;
+  }
+
+  .zoom.wide-only {
+    display: flex;
+  }
+
+  .tool-labelled .wide-only {
+    display: inline;
+  }
+
+  .topbar {
+    min-height: 60px;
+    padding-left: 12px;
+    padding-right: 12px;
+    gap: 10px;
+  }
+
+  .transport {
+    margin-left: 0;
+  }
+
+  .zoom .tool {
+    min-width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .dock {
+    border-top: 0;
+  }
+
+  .desk {
+    padding: 28px 312px 64px 28px;
+  }
+
+  .paper {
+    min-height: 0;
+    max-width: 1020px;
+    margin: 0 auto;
+    padding: 44px 34px 52px;
+    border-radius: 2px;
+    box-shadow:
+      0 0 0 1px rgba(12, 21, 41, 0.06),
+      0 1px 2px rgba(12, 21, 41, 0.12),
+      0 12px 32px rgba(12, 21, 41, 0.12);
+  }
+
+  /* A little wider than four keys need, so the five category names fit. */
+  .keypad {
+    position: absolute;
+    right: 22px;
+    bottom: calc(100% + 22px);
+    z-index: 4;
+    width: 272px;
+    max-width: none;
+    margin: 0;
+    padding: 8px 10px 12px;
+    border-radius: 18px;
+    background: var(--ink);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.04) inset,
+      var(--shadow-float);
+    --key: 46px;
+  }
+
+  /*
+   * Every category gets the height of the tallest (Notes, six rows), so the category bar stays put
+   * under the pointer when switching: the keypad is anchored at its foot.
+   */
+  .keys,
+  .keys.is-dense {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 6px;
+    row-gap: 10px;
+    height: auto;
+    min-height: calc(6 * var(--key) + 5 * 6px + 4 * 4px);
+  }
+
+  .keys.is-dense .key-group:not([data-desk-start])::before {
+    content: '';
+    position: absolute;
+    left: -3.5px;
+    top: 9px;
+    bottom: 9px;
+    width: 1px;
+    background: var(--ink-high);
+  }
+
+  .key-group {
+    grid-column: span var(--desk-span);
+    row-gap: 6px;
+  }
+
+  .key-group-label {
+    margin-bottom: -2px;
+  }
+
+  .key[data-hint]::after {
+    display: block;
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--on-ink-dim);
+  }
+
+  .key.is-on::after {
+    color: #5c4507;
+  }
+
+  .key-voice.is-on::after {
+    color: #bfe8d6;
+  }
+
+  .key:disabled::after {
+    color: var(--on-ink-off);
+  }
+
+  .modal-sheet {
+    width: 440px;
+    height: 100dvh;
+    max-height: none;
+    margin: 0 0 0 auto;
+    border-radius: 0;
+    box-shadow: -12px 0 40px rgba(12, 21, 41, 0.25);
+  }
+
+  .part-row {
+    grid-template-columns: minmax(0, 1fr) 96px auto;
+  }
+
+  .part-actions {
+    grid-column: auto;
+    margin-top: 0;
+  }
+
+  .part-actions .tool {
+    min-width: 34px;
+    padding: 0;
+  }
+
+  .part-row.is-second {
+    grid-template-columns: minmax(0, 1fr) 96px 136px;
+  }
+}
+
+@media (hover: none) {
+  .key[data-hint]::after {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .key:active:not(:disabled) {
+    transform: none;
+  }
+}

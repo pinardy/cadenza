@@ -1,0 +1,390 @@
+/* Performance mode: the score full screen for reading on a stand, and setlists (a tab of the
+ * Scores sheet). */
+
+/* --- Performance mode: the score full screen for reading on a stand ------------------------ */
+
+.perf {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #f4f1ea;
+  color: var(--text);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .perf {
+    background: #0b1222;
+  }
+}
+
+/* The editor under the stand takes no part (and is not read out). */
+body.is-performing .app > :not(.perf) {
+  visibility: hidden;
+}
+
+.perf-host {
+  position: absolute;
+  left: -100000px;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.perf-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.perf-page {
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgba(12, 21, 41, 0.18);
+}
+
+.perf-pages.is-half .perf-page + .perf-page {
+  border-top: 2px dashed rgba(20, 33, 61, 0.25);
+}
+
+.perf-scroll {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.perf-sheet {
+  margin: 0 auto;
+  min-height: 100%;
+  padding: 24px 8px 60vh;
+  background: var(--paper);
+  color: #14213d;
+}
+
+.perf-head {
+  text-align: center;
+  font-family: var(--score-text);
+}
+
+.perf-head h1 {
+  margin: 0;
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.perf-head p {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 16px 8px;
+  font-size: 16px;
+}
+
+.perf-flow {
+  position: relative;
+}
+
+/* The fade-in control at the top right. */
+.perf-chrome {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease-out;
+}
+
+.perf.show-chrome .perf-chrome {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.perf-pill {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(20, 33, 61, 0.82);
+  color: var(--on-ink);
+  box-shadow: var(--shadow-float);
+}
+
+.perf-pill:hover {
+  background: var(--ink-high);
+}
+
+.perf-flash {
+  position: absolute;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(20, 33, 61, 0.88);
+  color: var(--on-ink);
+  font-size: 15px;
+  pointer-events: none;
+}
+
+.perf-scrim {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(12, 21, 41, 0.28);
+  animation: perf-fade 160ms ease-out;
+  user-select: text;
+}
+
+@keyframes perf-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.perf-panel {
+  width: min(520px, 100%);
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-float);
+}
+
+.perf-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.perf-panel-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.perf-panel-sub {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.perf-panel-set {
+  display: block;
+  color: var(--text);
+}
+
+.perf-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.perf-label {
+  min-width: 110px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.perf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+
+.perf-check input {
+  width: 20px;
+  height: 20px;
+}
+
+.perf-speed {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.perf-row .perf-note {
+  margin: 0;
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  overflow: hidden;
+}
+
+.seg-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.seg-btn + .seg-btn {
+  border-left: 1px solid var(--line);
+}
+
+.seg-btn.is-on {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
+@media print {
+  .perf {
+    display: none;
+  }
+}
+
+/* Setlists: a tab of the Scores sheet. */
+.lib-tabs {
+  margin-bottom: 12px;
+}
+
+.set-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+}
+
+.set-card.is-open {
+  border-color: var(--focus);
+  box-shadow: inset 3px 0 0 var(--focus);
+}
+
+.set-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 0;
+}
+
+.set-name {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.set-edit {
+  display: grid;
+  gap: 10px;
+  padding: 4px 14px 14px;
+}
+
+.set-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.set-field > span {
+  min-width: 90px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.set-entries {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-entry {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.set-num {
+  width: 22px;
+  color: var(--muted);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-entry-main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.set-entry-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.set-entry.is-missing .set-entry-title {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.set-part {
+  max-width: 180px;
+}
+
+.set-entry-tools {
+  display: flex;
+}
+
+.set-entry-tools .tool {
+  width: 36px;
+  height: 36px;
+}
+
+.perf-row .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -10,7 +10,7 @@
  *   - label    what the key does, in plain English: the aria-label, the tooltip and the name shown
  *              when the key is pressed. A function of the context when it changes (see `voice`).
  *   - face     what is drawn: { glyph, cls } a Bravura symbol (code points in src/render/glyphs.ts,
- *              `cls` tunes its size and baseline in styles.css), { icon } an SVG from src/ui/icons.tsx,
+ *              `cls` tunes its size and baseline in src/styles/keypad.css), { icon } an SVG from src/ui/icons.tsx,
  *              { sample } a few words in the score's typeface, { tuplet: n } a bracketed number.
  *   - caption  a short word beside the face, for keys two cells wide (`span: 2`) or keys that are
  *              only a word ('V1').

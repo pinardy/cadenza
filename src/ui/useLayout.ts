@@ -10,7 +10,7 @@ import { DESKTOP_QUERY } from './useDesktop';
  */
 export type Layout = 'phone' | 'wide' | 'desktop';
 
-/** The wide layout: at least 1000 px across, in landscape. Keep in step with the side panel's media query in styles.css. */
+/** The wide layout: at least 1000 px across, in landscape. Keep in step with the side panel's media query in src/styles/side-panel.css. */
 export const WIDE_QUERY = '(min-width: 1000px) and (orientation: landscape)';
 
 /** The layout for a screen, given a test of a media query (window.matchMedia's `matches`). */
