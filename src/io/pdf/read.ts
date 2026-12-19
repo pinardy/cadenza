@@ -7,9 +7,7 @@ import { fromMusicXml, type ImportResult } from '../musicxmlImport';
 import { readPdf, type PdfJs, type ReadOptions } from './extract';
 import { recognise } from './recognise';
 import { parseXml } from '../xml';
-
-const OMR_HINT =
-  'Scanned or photographed music needs an OMR program to read it first: try Audiveris (free), MuseScore\u2019s PDF import, PlayScore or SmartScore, save the result as MusicXML and open that here.';
+import { OMR_HINT } from '../omrHint';
 
 /** The longest PDF read: pages past this are left out, with a warning. */
 export const MAX_PAGES = 60;

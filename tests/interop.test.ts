@@ -531,7 +531,7 @@ describe('dropping files on the window', () => {
     const restored: string[] = [];
     const notes: [string, string | undefined][] = [];
     const result = await openDropped(
-      [file('a.musicxml'), file('b.mid'), file('photo.png'), file('renamed.json', '{"format":"cadenza-library","version":1,"scores":[]}'), file('c.cadenza.json', '{"version":1}')],
+      [file('a.musicxml'), file('b.mid'), file('photo.png'), file('notes.txt'), file('renamed.json', '{"format":"cadenza-library","version":1,"scores":[]}'), file('c.cadenza.json', '{"version":1}')],
       {
         openScore: async (f) => void opened.push(f.name),
         restore: async (text) => {
@@ -543,9 +543,11 @@ describe('dropping files on the window', () => {
     );
     expect(opened).toEqual(['a.musicxml', 'b.mid', 'c.cadenza.json']);
     expect(restored).toHaveLength(1);
-    expect(result).toEqual({ opened: 3, restored: 1, skipped: ['photo.png'] });
+    expect(result).toEqual({ opened: 3, restored: 1, skipped: ['photo.png', 'notes.txt'] });
     expect(notes[0]).toEqual(['Restored.', undefined]);
-    expect(notes[1][0]).toMatch(/photo\.png: not a score file/);
+    // One notice: what is not a score, and for a picture of music what reads it (OMR), with the steps in Audiveris.
+    expect(notes).toHaveLength(2);
+    expect(notes[1][0]).toMatch(/^notes\.txt: not a score file.* photo\.png: a picture cannot be opened as a score\..*Audiveris.*Export Book.*\.mxl/);
     expect(notes[1][1]).toBe('error');
   });
 });
