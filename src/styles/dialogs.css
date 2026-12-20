@@ -330,13 +330,85 @@ input[type='range'] {
 }
 
 .help-steps {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   padding-left: 22px;
   line-height: 1.45;
 }
 
 .help-steps li + li {
   margin-top: 6px;
+}
+
+/* Help: folding topics, so the dialog opens as a short list of titles. */
+.help-fold {
+  border-top: 1px solid var(--line-soft);
+}
+
+.help-fold-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  border-radius: var(--r-sm);
+}
+
+.help-fold-summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-fold-summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 4px auto;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(45deg);
+  transition: transform var(--ease);
+}
+
+.help-fold:not([open]) > .help-fold-summary::after {
+  margin-bottom: 0;
+  transform: rotate(-45deg);
+}
+
+.help-fold-summary:hover {
+  color: var(--cobalt);
+}
+
+.help-fold-summary:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.help-fold-note {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.help-fold-body {
+  padding: 0 0 14px;
+}
+
+.help-points {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.help-points li + li {
+  margin-top: 6px;
+}
+
+.help-keys {
+  margin-top: 12px;
 }
 
 /* Transpose: the interval names are long; on phones each choice gets the full width. */
@@ -347,17 +419,6 @@ input[type='range'] {
 }
 
 /* --- Keyboard shortcuts: the Help table's groups and the Keyboard shortcuts dialog ---------- */
-
-.shortcuts-group {
-  margin: 18px 0 0;
-  font-size: 14px;
-  font-weight: 650;
-  color: var(--text);
-}
-
-.shortcuts-group + .shortcuts {
-  margin-top: 4px;
-}
 
 .keys-reset-all {
   margin-bottom: 4px;
