@@ -17,6 +17,7 @@ import { download } from '../io/files';
 import { exportName, pageNames } from '../io/exportNames';
 import { partsZipFiles, toMxl, zipFiles, zipInstruments, type PartsZipOptions } from '../io/exportParts';
 import { pdfPlan, type PdfView, type PdfWhat } from '../io/exportPdfPlan';
+import type { Imposition, SheetSize } from '../io/imposition';
 import { toMidi } from '../io/midi';
 import { toMusicXml } from '../io/musicxmlExport';
 import { visiblePartIds } from './commands/shared';
@@ -270,6 +271,9 @@ export async function exportPartsZip(opts: PartsZipOptions): Promise<void> {
 
 let pdfBusy = false;
 
+/** Two pages on each sheet of a PDF: how they are ordered, and the paper. */
+export type PdfImposition = { layout: Exclude<Imposition, 'single'>; sheet: SheetSize };
+
 /** The job for one view of a PDF: as printing draws it (the view on screen, the full score, or a part). */
 function pdfJob(s: EditorState, view: PdfView): ExportJob {
   // As printing: note names (theory tools) print too.
@@ -291,7 +295,7 @@ function pdfMarkView(s: EditorState, view: PdfView): string {
  * zip, or every part in one PDF with a bookmark for each. Vector pages with the fonts embedded;
  * jsPDF and svg2pdf load only now.
  */
-async function pdfFiles(what: PdfWhat): Promise<{ files: Record<string, Uint8Array>; zip?: string }> {
+async function pdfFiles(what: PdfWhat, imposition?: PdfImposition): Promise<{ files: Record<string, Uint8Array>; zip?: string }> {
   const s = store.get();
   const [{ pdfPageSvgs }, { buildPdf }] = await Promise.all([import('../render/exportGraphics'), import('../render/exportPdf')]);
   // Pencil marks go in as they print (unless printing them is turned off).
@@ -306,17 +310,18 @@ async function pdfFiles(what: PdfWhat): Promise<{ files: Record<string, Uint8Arr
       const marks = pencil.print ? (pages: SVGSVGElement[], layout: Layout) => drawPencilOnPages(pages, layout, s.score, pdfMarkView(s, view), pencil.partsInScore) : undefined;
       return { label: view.kind === 'part' ? view.label : undefined, pages: pdfPageSvgs(s.score, pdfJob(s, view), marks) };
     });
-    files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline });
+    files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline, imposition });
   }
   return { files, zip: plan.zip };
 }
 
-export async function exportPdf(opts: { what: PdfWhat }): Promise<void> {
+/** `imposition` puts two pages on each sheet: side by side, or as a booklet to fold (see io/imposition). */
+export async function exportPdf(opts: { what: PdfWhat; imposition?: PdfImposition }): Promise<void> {
   if (pdfBusy) return;
   pdfBusy = true;
   notify('Making the PDF…');
   try {
-    const plan = await pdfFiles(opts.what);
+    const plan = await pdfFiles(opts.what, opts.imposition);
     const { files } = plan;
     if (plan.zip) {
       download(plan.zip, zipFiles(files), 'application/zip');

@@ -19,7 +19,8 @@ import { useEditor } from '../state/store';
 import type { GraphicsWhat } from '../render/exportGraphics';
 import type { Background } from '../render/exportSvg';
 import type { PdfWhat } from '../io/exportPdfPlan';
-import { PAGE_SIZES } from '../model/pages';
+import { sheetLayout, type Imposition, type SheetSize } from '../io/imposition';
+import { PAGE_SIZES, type PageSizeId } from '../model/pages';
 import { Modal } from './Modal';
 
 /**
@@ -61,7 +62,19 @@ const last = {
   background: 'white' as Background,
   parts: { musicxml: true, midi: true, svg: true, full: true },
   partsPdf: 'parts-one' as 'parts-one' | 'parts-zip',
+  pdfLayout: 'single' as Imposition,
+  /** The paper for two pages on a sheet; until one is chosen, it follows the page layout (sheetFor). */
+  pdfSheet: null as SheetSize | null,
 };
+
+/** The paper twice the size of the score's. */
+const DOUBLE_PAPER: Record<PageSizeId, string> = { a4: 'A3', letter: 'Tabloid, 11 × 17 in' };
+
+/**
+ * The paper two pages go on unless one was chosen: a booklet is for the printer at hand, so the
+ * score's own paper (pages scaled down); two pages side by side stay full size on paper twice as large.
+ */
+const sheetFor = (layout: Imposition): SheetSize => (layout === 'booklet' ? 'fit' : 'double');
 
 export function Choice<T extends string | number>({ legend, value, options, onChange }: { legend: string; value: T; options: { id: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
   // One name for the group: the arrow keys move between its options, as in any radio group.
@@ -131,7 +144,11 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const [background, setBackground] = useState<Background>(last.background);
   const [parts, setParts] = useState(last.parts);
   const [partsPdf, setPartsPdf] = useState(last.partsPdf);
-  const pageSize = useEditor((s) => PAGE_SIZES[s.page.pageSize].label);
+  const [pdfLayout, setPdfLayout] = useState(last.pdfLayout);
+  const [pdfSheet, setPdfSheet] = useState(last.pdfSheet);
+  const pageSizeId = useEditor((s) => s.page.pageSize);
+  const pageSize = PAGE_SIZES[pageSizeId].label;
+  const sheet = pdfSheet ?? sheetFor(pdfLayout);
   const [mp3, setMp3] = useState<boolean | null>(null);
   const opus = !!opusMime();
 
@@ -144,7 +161,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   // Keep the choices for next time.
-  Object.assign(last, { target, format, compressed, audio, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, partsPdf });
+  Object.assign(last, { target, format, compressed, audio, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, partsPdf, pdfLayout, pdfSheet });
 
   /** A new "what" keeps the format where it can, else goes to PDF, which every choice makes. */
   function setTarget(t: Target) {
@@ -172,7 +189,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
       case 'graphics':
         return void exportGraphics({ what, format: image, scale, background: image === 'jpg' ? 'white' : background });
       case 'pdf':
-        return void exportPdf({ what: pdf });
+        return void exportPdf({ what: pdf, imposition: pdfLayout === 'single' ? undefined : { layout: pdfLayout, sheet } });
       case 'zip':
         return void exportPartsZip(parts);
       case 'native':
@@ -348,6 +365,36 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                   : ''}
               Sharp at any size, fonts included. {pageSize} pages, laid out as {pdf === 'view' && partName ? 'this part' : pdf === 'view' || pdf === 'score' ? 'the score' : 'each part'} prints.
             </p>
+            <Choice
+              legend="Page layout"
+              value={pdfLayout}
+              onChange={setPdfLayout}
+              options={[
+                { id: 'single', label: 'One page per sheet' },
+                { id: 'two-up', label: '2-up' },
+                { id: 'booklet', label: 'Booklet' },
+              ]}
+            />
+            {pdfLayout !== 'single' && (
+              <>
+                <Choice
+                  legend="Sheet size"
+                  value={sheet}
+                  onChange={setPdfSheet}
+                  options={[
+                    { id: 'double', label: `Twice the page (${DOUBLE_PAPER[pageSizeId]})` },
+                    { id: 'fit', label: `Fit to the same paper size (${pageSize})` },
+                  ]}
+                />
+                <p className="setup-note">
+                  {pdfLayout === 'booklet' ? 'Print double-sided, flip on the short edge, then fold. ' : 'Two pages side by side on each sheet, in reading order. '}
+                  {sheet === 'fit'
+                    ? `Landscape ${pageSize} sheets, with the pages at ${Math.round(sheetLayout(PAGE_SIZES[pageSizeId], 'fit').scale * 100)}% of their size.`
+                    : `Landscape ${DOUBLE_PAPER[pageSizeId].split(',')[0]} sheets, with the pages at full size.`}
+                  {target === 'parts' && ' Each part starts on a new sheet.'}
+                </p>
+              </>
+            )}
           </>
         )}
 

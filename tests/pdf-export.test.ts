@@ -236,6 +236,63 @@ describe('building the PDF', () => {
     expect([dest('Flute'), dest('Bb Clarinet'), dest('Piano')].map((r) => pageRefs.indexOf(r!) + 1)).toEqual([1, 3, 4]);
   });
 
+  it('puts two pages on each landscape sheet, in reading order or as a booklet', async () => {
+    const pages = ['1', '2', '3', '4', '5'].map((n) => page('Academico', n));
+    const boxes: Record<string, number[]> = {};
+    const sheets: string[][] = [];
+    const draw = async (el: Element, doc: { getNumberOfPages(): number }, o: { x: number; y: number; width: number; height: number }) => {
+      const n = el.querySelector('tspan')?.textContent ?? '';
+      boxes[n] = [o.x, o.y, o.width, o.height].map((v) => Math.round(v * 10) / 10);
+      (sheets[doc.getNumberOfPages() - 1] ??= []).push(n);
+    };
+    const make = async (imposition: { layout: 'two-up' | 'booklet'; sheet: 'double' | 'fit' }) => {
+      sheets.length = 0;
+      return new TextDecoder('latin1').decode(await buildPdf({ title: 'x', composer: '', size: 'a4', sections: [{ pages }], imposition }, { draw: draw as never }));
+    };
+
+    // Side by side at full size: A3 sheets (420 × 297 mm).
+    let pdf = await make({ layout: 'two-up', sheet: 'double' });
+    expect(pageCount(pdf)).toBe(3);
+    expect(mediaBoxes(pdf)).toEqual(Array(3).fill([1190.55, 841.89]));
+    expect(sheets).toEqual([['1', '2'], ['3', '4'], ['5']]);
+    expect(boxes['1']).toEqual([0, 0, 210, 297]);
+    expect(boxes['2']).toEqual([210, 0, 210, 297]);
+
+    // A booklet on the score's own paper: 5 pages pad to 8, on four sides of A4 turned on its side.
+    pdf = await make({ layout: 'booklet', sheet: 'fit' });
+    expect(pageCount(pdf)).toBe(4);
+    expect(mediaBoxes(pdf)).toEqual(Array(4).fill([841.89, 595.28]));
+    expect(sheets).toEqual([['1'], ['2'], ['3'], ['4', '5']]);
+    // Page 1 is on the right of the first side, page 2 on the left of its back.
+    expect(boxes['1']).toEqual([148.5, 0, 148.5, 210]);
+    expect(boxes['2']).toEqual([0, 0, 148.5, 210]);
+    expect(boxes['5']).toEqual([148.5, 0, 148.5, 210]);
+  });
+
+  it('starts each part of an imposed PDF on a sheet of its own, with its bookmark there', async () => {
+    const { draw } = stubDraw();
+    const bytes = await buildPdf(
+      {
+        title: 'Suite',
+        composer: '',
+        size: 'a4',
+        outline: true,
+        imposition: { layout: 'booklet', sheet: 'fit' },
+        sections: [
+          { label: 'Flute', pages: [page('Academico'), page('Academico'), page('Academico')] },
+          { label: 'Piano', pages: [1, 2, 3, 4, 5].map(() => page('Academico')) },
+        ],
+      },
+      { draw },
+    );
+    const pdf = new TextDecoder('latin1').decode(bytes);
+    // Flute: 3 pages on one sheet (two sides); Piano: 5 pages on two sheets (four sides).
+    expect(pageCount(pdf)).toBe(6);
+    const pageRefs = [...pdf.matchAll(/(\d+) 0 obj\s*<<\s*\/Type \/Page\b(?!s)/g)].map((m) => m[1]);
+    const dest = (t: string) => new RegExp(`/Title \\(${t}\\)[^>]*?/Dest \\[(\\d+) 0 R`).exec(pdf)?.[1];
+    expect([dest('Flute'), dest('Piano')].map((r) => pageRefs.indexOf(r!) + 1)).toEqual([1, 3]);
+  });
+
   it('refuses an empty export', async () => {
     await expect(buildPdf({ title: 'x', composer: '', size: 'a4', sections: [] })).rejects.toThrow('nothing to export');
   });

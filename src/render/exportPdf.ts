@@ -16,6 +16,7 @@
  */
 import { jsPDF } from 'jspdf';
 import { svg2pdf } from 'svg2pdf.js';
+import { impose, sheetLayout, type Imposition, type SheetSize } from '../io/imposition';
 import { PAGE_SIZES, type PageSizeId } from '../model/pages';
 import { DEFAULT_FAMILY, familiesFor, familyNamed, familyOfPdfName, loadFonts, PDF_FAMILIES, registerForMeasuring, type FaceStyle, type FontReader, type LoadedFont, type PdfFamily } from './pdfFonts';
 
@@ -180,6 +181,12 @@ export interface PdfRequest {
   sections: PdfSection[];
   /** Add a bookmark for each labelled section. */
   outline?: boolean;
+  /**
+   * Two pages on each (landscape) sheet, side by side or as a booklet (see io/imposition), on paper
+   * twice the page or on the score's own paper with the pages scaled down. Each section is imposed
+   * on its own, so every part starts on a new sheet. Left out: one page per PDF page.
+   */
+  imposition?: { layout: Exclude<Imposition, 'single'>; sheet: SheetSize };
 }
 
 type Draw = (el: Element, doc: jsPDF, opts: { x: number; y: number; width: number; height: number }) => Promise<unknown>;
@@ -243,19 +250,46 @@ export async function buildPdf(req: PdfRequest, deps: PdfDeps = {}): Promise<Uin
     await registerForMeasuring(loaded.map((font) => ({ font, ...faces.get(font.file)! })));
 
     const { w, h } = PAGE_SIZES[req.size];
-    const doc = new jsPDF({ unit: 'mm', format: [w, h], orientation: 'portrait', compress: true, putOnlyUsedFonts: true });
+    // Two pages on each sheet: each page's vector drawing goes into its half, scaled by svg2pdf.
+    const sheet = req.imposition ? sheetLayout({ w, h }, req.imposition.sheet) : null;
+    const doc = new jsPDF({ unit: 'mm', format: sheet ? [sheet.w, sheet.h] : [w, h], orientation: sheet ? 'landscape' : 'portrait', compress: true, putOnlyUsedFonts: true });
     for (const font of loaded) addFont(doc, font, faces.get(font.file)!);
     doc.setDocumentProperties({ title: plainText(req.title) || 'Untitled score', author: plainText(req.composer), creator: 'Cadenza', subject: 'Sheet music' });
     doc.setCreationDate(new Date());
 
     let page = 0;
     const starts: number[] = [];
-    for (const section of req.sections) {
-      starts.push(page + 1);
-      for (let i = 0; i < section.pages.length; i++) {
-        if (page > 0) doc.addPage([w, h], 'portrait');
-        await draw(els[page], doc, { x: 0, y: 0, width: w, height: h });
-        page++;
+    if (req.imposition && sheet) {
+      let first = 0;
+      for (const section of req.sections) {
+        starts.push(page + 1);
+        for (const side of impose(section.pages.length, req.imposition.layout)) {
+          if (page > 0) doc.addPage([sheet.w, sheet.h], 'landscape');
+          page++;
+          for (let k = 0; k < 2; k++) {
+            const n = side[k];
+            if (n === null) continue;
+            const slot = sheet.slots[k];
+            const el = els[first + n - 1];
+            // Nothing of a page may spill onto its neighbour.
+            doc.saveGraphicsState();
+            doc.rect(slot.x, slot.y, slot.w, slot.h, null).clip().discardPath();
+            await draw(el, doc, { x: slot.x, y: slot.y, width: slot.w, height: slot.h });
+            doc.restoreGraphicsState();
+            // Each page is drawn once: let go of it, so a long score does not stay in memory twice.
+            el.remove();
+          }
+        }
+        first += section.pages.length;
+      }
+    } else {
+      for (const section of req.sections) {
+        starts.push(page + 1);
+        for (let i = 0; i < section.pages.length; i++) {
+          if (page > 0) doc.addPage([w, h], 'portrait');
+          await draw(els[page], doc, { x: 0, y: 0, width: w, height: h });
+          page++;
+        }
       }
     }
     if (req.outline) {
