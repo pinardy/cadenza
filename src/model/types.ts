@@ -18,7 +18,16 @@ export interface Pitch {
   octave: number;
   /** Percussion: this note's notehead (normal when left out). See percussion.ts. */
   head?: NoteHead;
+  // --- Courtesy accidentals ---
+  /**
+   * Print this note's accidental even where the key and the bar would leave it out ('show'), or in
+   * brackets ('bracketed'). Display only; left out, the bar rules decide. See accidentals.ts.
+   */
+  courtesy?: Courtesy;
 }
+
+/** How a note's accidental is forced to show: plainly (a cautionary accidental) or in brackets. */
+export type Courtesy = 'show' | 'bracketed';
 
 /** Noteheads other than the normal oval: drum-kit cymbals (x), open hi-hat (circled x), and the like. */
 export type NoteHead = 'x' | 'circle-x' | 'diamond' | 'slash' | 'triangle';
@@ -490,6 +499,8 @@ export type SpacingId = 'tight' | 'normal' | 'loose';
 export interface EngravingStyle {
   house?: HouseStyleId;
   spacing?: SpacingId;
+  /** Courtesy accidentals: remind of a note altered in the bar before, the first time it comes back. Off when missing. */
+  reminders?: boolean;
 }
 
 // --- Film scoring: video sync and hit points -------------------------------------------------------

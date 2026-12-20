@@ -142,6 +142,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   // Lines and ornaments (added with the lines and ornaments work).
   else if (e.altKey && !mod && e.code === 'Digit8') cmd.octaveLine(e.shiftKey ? '8vb' : '8va');
   else if (e.altKey && !mod && e.code === 'Digit9') cmd.octaveLine(e.shiftKey ? '15mb' : '15ma');
+  // Courtesy accidentals
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Digit7') cmd.courtesyAccidental();
   else if (e.altKey && !mod && e.shiftKey && e.code === 'KeyT') cmd.trillLine();
   else if (e.altKey && !mod && e.code === 'KeyM') cmd.ornament(e.shiftKey ? 'invmordent' : 'mordent');
   else if (e.altKey && !mod && e.code === 'KeyG') cmd.ornament(e.shiftKey ? 'invturn' : 'turn');
@@ -302,6 +304,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Alt+Shift+8', () => press('8', { alt: true, shift: true }, '°'), {}, ['octaveLine("8vb")']],
   ['Alt+9', () => press('9', { alt: true }, 'ª'), {}, ['octaveLine("15ma")']],
   ['Alt+Shift+9', () => press('9', { alt: true, shift: true }), {}, ['octaveLine("15mb")']],
+  // Courtesy accidentals (Alt + 7 types ¶ on a Mac)
+  ['Alt+7', () => press('7', { alt: true }, '¶'), {}, ['courtesyAccidental()']],
   ['Alt+Shift+T', () => press('t', { alt: true, shift: true }), {}, ['trillLine()']],
   ['Alt+M', () => press('m', { alt: true }, 'µ'), {}, ['ornament("mordent")']],
   ['Alt+Shift+M', () => press('m', { alt: true, shift: true }), {}, ['ornament("invmordent")']],

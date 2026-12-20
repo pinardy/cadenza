@@ -107,6 +107,8 @@ type LayerFns = Pick<
   // Theory tools
   | 'respell'
   | 'respellToKey'
+  // Courtesy accidentals
+  | 'courtesyAccidental'
   // Staves
   | 'crossStaff'
   | 'pasteAsCue'
@@ -238,6 +240,8 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'natural', label: 'Natural', group: 'Notes', family: 'accidentals', keys: [{ key: '7' }], run: (c) => c.accidental(0) },
   { id: 'sharp', label: 'Sharp', group: 'Notes', family: 'accidentals', keys: [{ key: '8' }], run: (c) => c.accidental(1) },
   { id: 'flat', label: 'Flat', group: 'Notes', family: 'accidentals', keys: [{ key: '9' }], run: (c) => c.accidental(-1) },
+  // Courtesy accidentals: Alt + 7, beside the accidental keys (Alt + 8 and 9 are octave lines).
+  { id: 'courtesyAccidental', label: 'Courtesy accidental: always show the note\'s accidental, then show it in brackets, then only where needed', group: 'Notes', keys: [{ code: 'Digit7', alt: true }], strict: true, run: (c) => c.courtesyAccidental() },
   { id: 'voice1', label: 'Write in voice 1', group: 'Notes', family: 'voices', keys: [{ code: 'Digit1', alt: true }], run: (c) => c.setVoice(1) },
   { id: 'voice2', label: 'Write in voice 2 (a second line on the same staff)', group: 'Notes', family: 'voices', keys: [{ code: 'Digit2', alt: true }], run: (c) => c.setVoice(2) },
   { id: 'voice3', label: 'Write in voice 3 (stems up, beside voice 1)', group: 'Notes', family: 'voices', keys: [{ code: 'Digit3', alt: true }], run: (c) => c.setVoice(3) },

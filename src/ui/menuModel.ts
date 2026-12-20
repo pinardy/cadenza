@@ -294,6 +294,8 @@ export const ACTION_LIST: MenuAction[] = [
   k('sharp', 'Sharp', { disabled: needSel, terms: 'accidental' }),
   k('flat', 'Flat', { disabled: needSel, terms: 'accidental' }),
   k('natural', 'Natural', { disabled: needSel, terms: 'accidental' }),
+  // Courtesy accidentals
+  k('courtesyAccidental', 'Courtesy accidental', { disabled: needSel, terms: 'cautionary reminder brackets parentheses show accidental', detail: 'Always show the accidental, then in brackets, then only where needed' }),
   k('voice1', 'Voice 1', { terms: 'voices layer' }),
   k('voice2', 'Voice 2', { terms: 'voices layer' }),
   k('voice3', 'Voice 3', { terms: 'voices layer' }),
@@ -532,7 +534,7 @@ export const MENUS: TopMenu[] = [
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'intervals', label: 'Add interval', items: [...ids('interval.', INTERVALS.map(String)), SEP, ...ids('intervalBelow.', INTERVALS.map(String))] },
       { sub: 'values', label: 'Duration', items: [...ids('value.', ['w', 'h', 'q', '8', '16', '32']), SEP, 'dot', 'rest'] },
-      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', SEP, 'semitoneUp', 'semitoneDown'] },
+      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, 'semitoneUp', 'semitoneDown'] },
       { sub: 'pitch', label: 'Pitch', items: ['stepUp', 'stepDown', 'octaveUp', 'octaveDown'] },
       { sub: 'voices', label: 'Voice', items: ['voice1', 'voice2', 'voice3', 'voice4'] },
       { sub: 'tuplets', label: 'Tuplet', items: ['triplet', ...ids('tuplet.', ['2', '4', '5', '6', '7', '9']), SEP, 'nestTriplet'] },

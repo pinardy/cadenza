@@ -167,6 +167,10 @@ function notePitch(note: Element, pitchEl: Element, perc: PercRead | null): Pitc
   const pitch = readPitch(pitchEl);
   const head = HEAD_NAMES[text(note, 'notehead') ?? ''];
   if (head) pitch.head = head;
+  // Courtesy accidentals: one in parentheses, brackets or editorial is bracketed; a cautionary one is forced to show.
+  const acc = child(note, 'accidental');
+  if (acc && ['parentheses', 'bracket', 'editorial'].some((a) => acc.getAttribute(a) === 'yes')) pitch.courtesy = 'bracketed';
+  else if (acc?.getAttribute('cautionary') === 'yes') pitch.courtesy = 'show';
   if (!perc) return pitch;
   const gm = perc.gm.get(child(note, 'instrument')?.getAttribute('id') ?? '');
   const placed = drumSoundFor(perc.kit, pitch, pitch.head);
