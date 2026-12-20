@@ -70,6 +70,66 @@
   gap: 8px;
 }
 
+/* Practice transport: Play, loop and click on one row, speed under it; detail folds below. */
+.practice-transport {
+  gap: 12px;
+}
+
+.practice-transport-row {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.practice-transport-row .practice-play {
+  min-width: 104px;
+  justify-content: center;
+}
+
+.practice-toggles {
+  flex: 1 1 auto;
+}
+
+.practice-chip-note {
+  margin-left: 6px;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chip.is-on .practice-chip-note {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.practice-speed-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.practice-speed-label {
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-fold.setup-section:first-of-type {
+  border-top: 1px solid var(--line-soft);
+}
+
+/* A section placed in a fold drops its own frame and heading: the fold's summary names it. */
+.practice-fold-body > .setup-section {
+  padding: 0;
+  border-top: 0;
+}
+
+.practice-fold-body > .setup-section > h3,
+.practice-fold-body > .setup-section > .practice-head > h3 {
+  display: none;
+}
+
+.practice-fold-body > .setup-section > .practice-head {
+  justify-content: flex-start;
+}
+
 .practice-bar {
   width: 76px;
   text-align: center;
