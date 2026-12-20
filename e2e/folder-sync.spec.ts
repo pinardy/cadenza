@@ -7,11 +7,14 @@ import { expect, test, type Page } from '@playwright/test';
 const FOLDER = 'Music scores';
 
 let errors: string[] = [];
+const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized/;
+/** Only Chromium can write to folders (createWritable on the main thread), so only it can stand in for Chrome and Edge. */
+const CHROMIUM_ONLY = 'Folders can be written to only in Chromium browsers';
 
 test.beforeEach(({ page }) => {
   errors = [];
   page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+    if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => errors.push(e.message));
 });
@@ -60,7 +63,8 @@ const putFile = (page: Page, file: string, text: string) =>
     [FOLDER, file, text],
   );
 
-test('keeps the library in a folder: writes each score, brings new files in, stays linked after a reload', async ({ page }) => {
+test('keeps the library in a folder: writes each score, brings new files in, stays linked after a reload', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
   await page.addInitScript((name) => {
     (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () =>
       (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
@@ -122,7 +126,8 @@ test('keeps the library in a folder: writes each score, brings new files in, sta
   await expect(page.getByRole('list', { name: 'Your scores' }).getByRole('listitem')).toHaveCount(2);
 });
 
-test('after a reload that needs permission again, asks only once Reconnect folder is clicked', async ({ page }) => {
+test('after a reload that needs permission again, asks only once Reconnect folder is clicked', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
   await page.addInitScript((name) => {
     (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () =>
       (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
