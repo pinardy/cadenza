@@ -13,6 +13,14 @@ const PATHS: Record<string, ReactNode> = {
   undo: <path d="M9 7 4.5 11.5 9 16M5 11.5h9a5 5 0 0 1 0 10h-2" transform="translate(0 -2.5)" />,
   redo: <path d="M15 7l4.5 4.5L15 16M19 11.5h-9a5 5 0 0 0 0 10h2" transform="translate(0 -2.5)" />,
   sliders: <path d="M5 7h9M18 7h1M5 17h1M10 17h9M16 4.5v5M8 14.5v5" />,
+  /** Score setup: a cog (the sliders mean the mixer elsewhere). */
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 3v2.2M12 18.8V21M3 12h2.2M18.8 12H21M5.6 5.6l1.6 1.6M16.8 16.8l1.6 1.6M5.6 18.4l1.6-1.6M16.8 7.2l1.6-1.6" />
+      <circle cx="12" cy="12" r="6.6" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,

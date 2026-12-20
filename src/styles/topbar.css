@@ -75,6 +75,13 @@
   font-weight: 600;
 }
 
+/* Phones: Score setup is in the File menu, leaving room in the top bar for Record. */
+@media (max-width: 639.98px) {
+  .tool-setup {
+    display: none;
+  }
+}
+
 .transport .tool {
   min-width: 38px;
   height: 38px;

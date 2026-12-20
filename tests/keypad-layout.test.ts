@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import * as Commands from '../src/state/commands';
 import { COMMANDS } from '../src/ui/keymap';
-import { KEYPAD, allKeys, resolve, type KeyCtx } from '../src/ui/keypadLayout';
+import { KEYPAD, allKeys, categoriesFor, keyCells, resolve, type KeyCtx, type KeyDef } from '../src/ui/keypadLayout';
+import { newScore } from '../src/model/score';
 import type { VoiceNo } from '../src/model/types';
 
 const ctx = (voice: VoiceNo) => ({ voice }) as KeyCtx;
-const cells = (keys: { span?: number }[]) => keys.reduce((n, k) => n + (k.span ?? 1), 0);
+const cells = (keys: KeyDef[], layout: 'phone' | 'desk' = 'phone') => keys.reduce((n, k) => n + keyCells(k, layout), 0);
 
 /** Rows the groups take when they flow over `cols` columns, one row of keys per group. */
 function rows(spans: number[], cols: number): number {
@@ -80,7 +81,7 @@ describe('keypad layout', () => {
         expect(cells(g.keys), `${c.id}/${g.id}`).toBeLessThanOrEqual(g.phone);
         expect(g.phone).toBeLessThanOrEqual(8);
         expect(g.desk).toBeLessThanOrEqual(4);
-        for (const k of g.keys) expect(k.span ?? 1, k.id).toBeLessThanOrEqual(g.desk);
+        for (const k of g.keys) expect(keyCells(k, 'desk'), k.id).toBeLessThanOrEqual(g.desk);
       }
       // Three rows of keys, or two with group labels above them. Guitar techniques: groups shown only
       // on a fretted staff (or only on any other) are counted with the groups shown with them.
@@ -89,6 +90,45 @@ describe('keypad layout', () => {
         expect(rows(shown.map((g) => g.phone), 8), `${c.id} (${kind})`).toBeLessThanOrEqual(c.dense ? 3 : 2);
       }
     }
+  });
+
+  it('fills the third phone row of Notes exactly, and gives the desktop keypad seven rows', () => {
+    const notes = KEYPAD[0];
+    expect(notes.groups.map((g) => g.phone)).toEqual([8, 3, 1, 4, 3, 3, 2]);
+    for (const g of notes.groups) expect(cells(g.keys), g.id).toBe(g.phone);
+    // Desktop rows: groups flow over four columns, and a group with more keys than its width wraps (the values take two rows).
+    const deskRows = rows(notes.groups.map((g) => g.desk), 4) + notes.groups.reduce((n, g) => n + Math.ceil(cells(g.keys, 'desk') / g.desk) - 1, 0);
+    expect(deskRows).toBe(7);
+  });
+
+  it('puts staccato, tenuto and accent on Notes, and arrows beside the guide line on phones', () => {
+    const notes = KEYPAD[0];
+    const phone = notes.groups.flatMap((g) => g.keys.filter((k) => k.only !== 'desk').map((k) => k.id));
+    expect(phone).toEqual(expect.arrayContaining(['notes.staccato', 'notes.tenuto', 'notes.accent']));
+    expect(phone).not.toContain('prev');
+    expect(phone).not.toContain('next');
+    expect(notes.nav).toBe('phone');
+    // Delete is first in its row on phones: in the corner, not beside the arrows.
+    expect(notes.groups.find((g) => g.id === 'input')!.keys[0].id).toBe('delete');
+  });
+
+  it('keeps every trill key together, and the breath mark beside the fermata', () => {
+    const ids = (cat: string) => KEYPAD.find((c) => c.id === cat)!.groups.flatMap((g) => g.keys.map((k) => k.id));
+    expect(ids('marks')).toContain('breath');
+    expect(ids('marks')).not.toContain('artic.trill');
+    expect(ids('ornaments')).toEqual(expect.arrayContaining(['artic.trill', 'trillLine', 'trillAccidental']));
+  });
+
+  it('shows Strings and Drums only for scores with a part that uses them', () => {
+    const tabs = (instruments: string[]) => categoriesFor(newScore({ instruments })).map((c) => c.id);
+    expect(tabs(['flute', 'oboe'])).toEqual(['notes', 'marks', 'lines', 'text', 'ornaments']);
+    expect(tabs(['violin'])).toContain('strings');
+    expect(tabs(['guitar'])).toContain('strings');
+    // Piano fingering is in Strings.
+    expect(tabs(['piano'])).toContain('strings');
+    expect(tabs(['piano'])).not.toContain('drums');
+    expect(tabs(['drum-kit'])).toContain('drums');
+    expect(tabs(['drum-kit'])).not.toContain('strings');
   });
 
   it('keeps the common note keys on the Notes category', () => {

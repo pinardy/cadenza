@@ -20,6 +20,8 @@
  *   - on       the key is lit (brass) when this is true. Leave it out for keys that only act.
  *   - disabled greyed when this is true; pick one of `needs` below so the reasons stay consistent.
  *   - span     2 for a key two cells wide. Keep each phone row of a category to 8 cells.
+ *   - deskSpan the width on the floating desktop keypad when it differs from `span`.
+ *   - only     'phone' or 'desk': the key shows on that layout only (phones are below 900px wide).
  *   - quiet    don't flash the key's name when pressed (the guide line says something better).
  *
  * Groups: `phone` is how many of the 8 phone columns the group spans, `desk` how many of the 4
@@ -52,6 +54,7 @@ import { drumKit, drumSoundFor, hasHead, headOf, NOTEHEADS } from '../model/perc
 import type { NoteHead } from '../model/types';
 // Guitar techniques
 import { isFretted } from '../model/guitar';
+import { instrumentById } from '../model/instruments';
 import { BEND_LABELS, hasTech, type GuitarKey } from '../model/guitarTech';
 
 /** Everything a key needs to decide its label, state and face. Keypad.tsx builds it. */
@@ -106,6 +109,8 @@ export interface KeyDef {
   on?: Fn<boolean>;
   disabled?: Fn<boolean>;
   span?: 2;
+  deskSpan?: 1 | 2;
+  only?: 'phone' | 'desk';
   quiet?: boolean;
   className?: Dyn<string>;
 }
@@ -135,8 +140,13 @@ export interface KeyCategory {
   guide: GuideTab;
   /** Three full phone rows: no group labels, hairlines between groups instead. */
   dense?: boolean;
-  /** Show previous / next note buttons beside the guide line (categories without arrow keys). */
-  nav: boolean;
+  /**
+   * Show previous / next note buttons beside the guide line (categories without arrow keys);
+   * 'phone' for a category whose arrow keys show on the desktop keypad only.
+   */
+  nav: boolean | 'phone';
+  /** Show the category only for scores this is true of (instrument-specific categories). */
+  shows?: (score: Score) => boolean;
   groups: KeyGroup[];
 }
 
@@ -151,6 +161,17 @@ export const needs = {
 };
 
 const pizzOf = (c: KeyCtx) => (c.marked ?? c.loc?.event)?.pizz;
+
+/** A key that puts an articulation on the marked note (or every note of the passage), or takes it off. */
+const articulationKey = ([mark, label]: [Articulation, string]): KeyDef => ({
+  id: `artic.${mark}`,
+  label,
+  face: { glyph: ARTICULATION_GLYPHS[mark], cls: `glyph-artic glyph-${mark}` },
+  cmd: 'articulation',
+  args: [mark],
+  on: (c) => !!c.marked?.artics?.includes(mark),
+  disabled: needs.markOrRange,
+});
 
 // --- Notes ---------------------------------------------------------------------------------------
 
@@ -175,7 +196,8 @@ const notes: KeyCategory = {
   title: 'Notes',
   guide: 'notes',
   dense: true,
-  nav: false,
+  // Phones: previous and next sit beside the guide line, leaving the third row room for marks.
+  nav: 'phone',
   groups: [
     {
       id: 'value',
@@ -266,24 +288,47 @@ const notes: KeyCategory = {
       ],
     },
     {
+      // Delete leads on phones, in the corner beside Write and away from the keys tapped most;
+      // the desktop keypad keeps it at the end of the row (keypad.css).
       id: 'input',
       label: 'Write',
-      phone: 4,
+      phone: 3,
       desk: 4,
       keys: [
-        { id: 'pencil', label: 'Write: tap the staff to place notes', face: { icon: 'pencil', size: 18 }, caption: 'Write', span: 2, cmd: 'togglePencil', hint: 'pencil', on: (c) => c.pencil },
-        { id: 'piano', label: 'Piano keys', face: { icon: 'piano', size: 20 }, cmd: 'togglePiano', on: (c) => c.showPiano },
         { id: 'delete', label: 'Delete note', face: { icon: 'erase' }, cmd: 'deleteSelected', hint: 'delete', disabled: (c) => !c.loc && !c.range },
+        { id: 'pencil', label: 'Write: tap the staff to place notes', face: { icon: 'pencil', size: 18 }, caption: 'Write', deskSpan: 2, cmd: 'togglePencil', hint: 'pencil', on: (c) => c.pencil },
+        { id: 'piano', label: 'Piano keys', face: { icon: 'piano', size: 20 }, cmd: 'togglePiano', on: (c) => c.showPiano },
       ],
+    },
+    {
+      // The articulations written most, beside the notes: no trip to Marks for a staccato line.
+      id: 'quickMarks',
+      label: 'Articulations',
+      phone: 3,
+      desk: 4,
+      keys: (
+        [
+          ['staccato', 'Staccato'],
+          ['tenuto', 'Tenuto'],
+          ['accent', 'Accent'],
+          ['marcato', 'Marcato'],
+        ] as const
+      ).map(
+        ([mark, label]): KeyDef => ({
+          ...articulationKey([mark, label]),
+          id: `notes.${mark}`,
+          ...(mark === 'marcato' ? { only: 'desk' as const } : {}),
+        }),
+      ),
     },
     {
       id: 'move',
       label: 'Move',
-      phone: 4,
+      phone: 2,
       desk: 4,
       keys: [
-        { id: 'prev', label: 'Previous note', face: { icon: 'left' }, cmd: 'move', args: [-1], hint: 'prevNote', quiet: true },
-        { id: 'next', label: 'Next note', face: { icon: 'right' }, cmd: 'move', args: [1], hint: 'nextNote', quiet: true },
+        { id: 'prev', label: 'Previous note', face: { icon: 'left' }, cmd: 'move', args: [-1], hint: 'prevNote', quiet: true, only: 'desk' },
+        { id: 'next', label: 'Next note', face: { icon: 'right' }, cmd: 'move', args: [1], hint: 'nextNote', quiet: true, only: 'desk' },
         { id: 'down', label: 'Move note down', face: { icon: 'down' }, cmd: 'nudge', args: [-1], hint: 'stepDown', disabled: needs.noteOrRange },
         { id: 'up', label: 'Move note up', face: { icon: 'up' }, cmd: 'nudge', args: [1], hint: 'stepUp', disabled: needs.noteOrRange },
       ],
@@ -299,8 +344,19 @@ const ARTICULATIONS: [Articulation, string][] = [
   ['accent', 'Accent'],
   ['marcato', 'Marcato'],
   ['fermata', 'Fermata (pause)'],
-  ['trill', 'Trill'],
 ];
+
+/** Breath mark, then caesura, then none: with the fermata, the marks that stop the music. */
+const breathOf = (c: KeyCtx) => c.marked?.artics?.find((a) => a === 'breath' || a === 'caesura');
+const breathKey: KeyDef = {
+  id: 'breath',
+  label: (c) => (breathOf(c) === 'breath' ? 'Breath mark here: press for a caesura' : breathOf(c) === 'caesura' ? 'Caesura here: press to remove it' : 'Breath mark after the note; again for a caesura'),
+  face: { glyph: (c) => ARTICULATION_GLYPHS[breathOf(c) ?? 'breath'], cls: 'glyph-breath' },
+  cmd: 'breathMark',
+  hint: 'breathMark',
+  on: (c) => !!breathOf(c),
+  disabled: needs.markOrRange,
+};
 
 /** One key per family: pressing it again on its own mark steps on (pp, ppp, pppp), then takes it off. */
 const DYNAMICS: [Dynamic[], string][] = [
@@ -317,16 +373,6 @@ const DYNAMICS: [Dynamic[], string][] = [
 /** The family member on the marked note, if any. */
 const dynIn = (family: Dynamic[], c: KeyCtx): number => family.indexOf(c.marked?.dynamic as Dynamic);
 
-const articulationKey = ([mark, label]: [Articulation, string]): KeyDef => ({
-  id: `artic.${mark}`,
-  label,
-  face: { glyph: ARTICULATION_GLYPHS[mark], cls: `glyph-artic glyph-${mark}` },
-  cmd: 'articulation',
-  args: [mark],
-  on: (c) => !!c.marked?.artics?.includes(mark),
-  disabled: needs.markOrRange,
-});
-
 const marks: KeyCategory = {
   id: 'marks',
   name: 'Marks',
@@ -334,7 +380,7 @@ const marks: KeyCategory = {
   guide: 'marks',
   nav: true,
   groups: [
-    { id: 'articulations', label: 'Articulations', phone: 6, desk: 3, keys: ARTICULATIONS.map(articulationKey) },
+    { id: 'articulations', label: 'Articulations', phone: 6, desk: 3, keys: [...ARTICULATIONS.map(articulationKey), breathKey] },
     {
       id: 'hairpins',
       label: 'Hairpins',
@@ -821,6 +867,8 @@ const strings: KeyCategory = {
   title: 'Strings: bowing, pizz., harmonics, tremolo, fingering; guitar techniques on a guitar staff',
   guide: 'more',
   nav: true,
+  // Keyboards too: fingering is here, and piano fingering is common.
+  shows: (score) => score.parts.some((p) => ['strings', 'guitars', 'keyboards'].includes(instrumentById(p.instrument).family) || isFretted(p.instrument)),
   groups: [
     {
       id: 'bowing',
@@ -948,7 +996,7 @@ const strings: KeyCategory = {
   ],
 };
 
-// --- Lines and ornaments: ornaments, breaths, arpeggios, octave lines, jazz marks ----------------------
+// --- Ornaments: ornaments, trills, arpeggios, octave lines, jazz marks ----------------------------------
 // Marks and Lines already fill their two phone rows, so these have a category of their own.
 
 const ORNAMENTS: [Articulation, string, string][] = [
@@ -966,34 +1014,41 @@ const JAZZ_KEYS: [Articulation, string][] = [
 ];
 
 const TRILL_ACCIDENTALS: Record<number, string> = { [-1]: GLYPHS.flat, 0: GLYPHS.natural, 1: GLYPHS.sharp };
-const breathOf = (c: KeyCtx) => c.marked?.artics?.find((a) => a === 'breath' || a === 'caesura');
 const ARPEGGIO_FACES = { plain: LINE_GLYPHS.arpeggio, up: LINE_GLYPHS.arpeggioUp, down: LINE_GLYPHS.arpeggioDown } as const;
 
 const ornamentKeys: KeyCategory = {
   id: 'ornaments',
   name: 'Ornament',
-  title: 'Ornaments, breaths, arpeggios, octave lines and jazz marks',
+  title: 'Ornaments, trills, arpeggios, octave lines and jazz marks',
   guide: 'marks',
   nav: true,
   groups: [
     {
       id: 'ornaments',
       label: 'Ornaments',
-      phone: 6,
+      phone: 4,
+      desk: 4,
+      keys: ORNAMENTS.map(
+        ([mark, label, hint]): KeyDef => ({
+          id: `orn.${mark}`,
+          label,
+          face: { glyph: ARTICULATION_GLYPHS[mark], cls: 'glyph-orn' },
+          cmd: 'ornament',
+          args: [mark],
+          hint,
+          on: (c) => !!c.marked?.artics?.includes(mark),
+          disabled: needs.markOrRange,
+        }),
+      ),
+    },
+    {
+      // Every trill key in one place: the tr, the tr with its wavy line, and the accidental over it.
+      id: 'trills',
+      label: 'Trills and arpeggio',
+      phone: 4,
       desk: 4,
       keys: [
-        ...ORNAMENTS.map(
-          ([mark, label, hint]): KeyDef => ({
-            id: `orn.${mark}`,
-            label,
-            face: { glyph: ARTICULATION_GLYPHS[mark], cls: 'glyph-orn' },
-            cmd: 'ornament',
-            args: [mark],
-            hint,
-            on: (c) => !!c.marked?.artics?.includes(mark),
-            disabled: needs.markOrRange,
-          }),
-        ),
+        articulationKey(['trill', 'Trill']),
         {
           id: 'trillLine',
           label: 'Trill line: tr with a wavy line over the note (over the passage when one is selected); again to remove it',
@@ -1010,23 +1065,6 @@ const ornamentKeys: KeyCategory = {
           cmd: 'trillAccidental',
           on: (c) => c.marked?.trillAlter !== undefined,
           disabled: needs.mark,
-        },
-      ],
-    },
-    {
-      id: 'breathArpeggio',
-      label: 'Breaths',
-      phone: 2,
-      desk: 4,
-      keys: [
-        {
-          id: 'breath',
-          label: (c) => (breathOf(c) === 'breath' ? 'Breath mark here: press for a caesura' : breathOf(c) === 'caesura' ? 'Caesura here: press to remove it' : 'Breath mark after the note; again for a caesura'),
-          face: { glyph: (c) => ARTICULATION_GLYPHS[breathOf(c) ?? 'breath'], cls: 'glyph-breath' },
-          cmd: 'breathMark',
-          hint: 'breathMark',
-          on: (c) => !!breathOf(c),
-          disabled: needs.markOrRange,
         },
         {
           id: 'arpeggio',
@@ -1116,6 +1154,7 @@ const percussion: KeyCategory = {
   title: 'Percussion: drum sounds and noteheads',
   guide: 'more',
   nav: true,
+  shows: (score) => score.parts.some((p) => !!drumKit(p.instrument)),
   groups: [
     {
       id: 'noteheads',
@@ -1155,7 +1194,12 @@ const percussion: KeyCategory = {
   ],
 };
 
-export const KEYPAD: KeyCategory[] = [notes, marks, lines, text, strings, percussion, ornamentKeys];
+export const KEYPAD: KeyCategory[] = [notes, marks, lines, text, ornamentKeys, strings, percussion];
+
+/** The categories this score shows: Strings and Drums only when it has a part that uses them. */
+export function categoriesFor(score: Score): KeyCategory[] {
+  return KEYPAD.filter((c) => !c.shows || c.shows(score));
+}
 
 /** Every key, with its category and group: for tests and lookups. */
 export function allKeys(): { category: KeyCategory; group: KeyGroup; key: KeyDef }[] {
@@ -1176,6 +1220,7 @@ export function runKey(key: KeyDef, c: KeyCtx): void {
 }
 
 /** Phone and desktop columns a key takes. */
-export function keyCells(key: KeyDef): number {
-  return key.span ?? 1;
+export function keyCells(key: KeyDef, layout: 'phone' | 'desk' = 'phone'): number {
+  if (key.only && key.only !== layout) return 0;
+  return (layout === 'desk' ? key.deskSpan : undefined) ?? key.span ?? 1;
 }

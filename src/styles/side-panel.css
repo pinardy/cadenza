@@ -92,7 +92,7 @@
       'keys keys keys';
   }
 
-  .side-panel .keypad:not(:has(.keypad-nav)) .keypad-guide {
+  .side-panel .keypad:not(:has(.keypad-nav:not(.is-phone-only))) .keypad-guide {
     grid-column: 1 / 3;
   }
 
@@ -108,6 +108,11 @@
   .side-panel .keypad-tab {
     flex: 1 1 auto;
     padding: 0 3px;
+    font-size: 12.5px;
+  }
+
+  /* Seven categories (a score with strings and drums) need the smaller type to share the row. */
+  .side-panel .keypad-tabs:has(.keypad-tab:nth-child(7)) .keypad-tab {
     font-size: 11.5px;
   }
 
@@ -364,9 +369,13 @@
   left: auto;
 }
 
-/* The keypad's categories and Help, at touch size: the categories take two rows of four. */
+/* The keypad's categories and Help, at touch size: two rows, of three (up to six categories) or four. */
 .workspace.is-wide .side-panel .keypad-tabs {
   display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.workspace.is-wide .side-panel .keypad-tabs:has(.keypad-tab:nth-child(7)) {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 

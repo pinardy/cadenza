@@ -91,7 +91,7 @@ interface TopBarProps {
 /** The menu group left open last time. */
 let lastGroup: string | null = null;
 
-function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport, properties }: Pick<TopBarProps, 'onNew' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm' | 'properties'> & { onExport: () => void }) {
+function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport, properties }: Pick<TopBarProps, 'onNew' | 'onSetup' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm' | 'properties'> & { onExport: () => void }) {
   const [open, setOpen] = useState(false);
   // Menu hints follow the keymap (src/ui/keymap.ts), so a rebinding shows here too.
   const bindings = useBindings();
@@ -211,9 +211,10 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
         <div className="menu" role="menu" id="file-menu" aria-label="File" ref={keys.menu} onKeyDown={onMenuKeyDown}>
           {item('Scores…', onLibrary)}
           {item('New score…', onNew)}
-          {item('Save as template', () => saveOpenAsTemplate(''))}
           {item('Open file…', () => void openFile(), hint('open'))}
-          {item('Open the example score', openExample)}
+          {/* Phones have no Setup button in the top bar: it's here. */}
+          {item('Score setup…', onSetup)}
+          {item('Save as template', () => saveOpenAsTemplate(''))}
           {item('Go to bar…', openGoToBar, hint('goToBar'))}
           {/* Performance mode */}
           {item('Perform (full screen)', startPerformance, hint('perform'))}
@@ -237,10 +238,10 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
                 item('Save a copy as a file', saveFile, hint('save'), 'file-menu-save-note')
               )}
               {item('Export…', onExport)}
-              {canShareFiles() && item('Share…', () => openShare())}
-              {item(partView ? 'Print part or save as PDF' : 'Print or save as PDF', () => printScore('view'), PRINT_HINT)}
-              {manyParts && item('Print all parts', () => printScore('parts'))}
               {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
+              {canShareFiles() && item('Share…', () => openShare())}
+              {item(partView ? 'Print part…' : 'Print…', () => printScore('view'), PRINT_HINT)}
+              {manyParts && item('Print all parts', () => printScore('parts'))}
             </>
           )}
           {/* The rest folds into groups, one open at a time, so the menu stays short. */}
@@ -298,6 +299,7 @@ function FileMenu({ onNew, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFi
           ))}
           <hr />
           {item('Help and shortcuts', onHelp, hint('help'))}
+          {item('Open the example score', openExample)}
           {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}
           {/* Command search */}
           {hasKeyboard && item('Search commands…', openCommandSearch, hint('commandSearch'))}
@@ -443,8 +445,9 @@ const withKey = (label: string, key: string | undefined) => (key ? `${label} (${
 /**
  * The desktop toolbar, under the menu bar. Every command is in the menus too, so it keeps only
  * what is used all the time, in order: the score's title (with room to read it), then playing,
- * then editing, what is shown, and the modes and panels. Icon buttons throughout, named in their
- * tooltips (with the shortcut).
+ * then editing, what is shown, and the modes and panels. The modes and Setup carry a word beside
+ * their icon on wide screens (from 1280px); every button is named in its tooltip, with the shortcut.
+ * Zoom is in the status bar.
  */
 function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'onLibrary' | 'onPractice' | 'onSetup'>) {
   const bindings = useBindings();
@@ -456,10 +459,7 @@ function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'o
       <div className="tool-group" role="group" aria-label="Undo and redo">
         <UndoRedo />
       </div>
-      <div className="tool-group" role="group" aria-label="View">
-        <ViewSelect className="field" />
-        <Zoom className="zoom" />
-      </div>
+      <ViewSelect className="field" />
       <div className="tool-group" role="group" aria-label="Modes">
         <button
           type="button"
@@ -470,12 +470,15 @@ function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'o
           onClick={togglePencilMarks}
         >
           <PencilMarkIcon />
+          <span className="desk-label">Pencil</span>
         </button>
         <button type="button" className="tool" aria-label="Versions and comments" title="Versions, comparing and comments" onClick={() => openReview('versions')}>
           <VersionsIcon />
+          <span className="desk-label">Versions</span>
         </button>
         <button type="button" className="tool" aria-label="Perform" title={withKey('Perform: the score full screen for reading on a stand', hintFor(bindings, 'perform'))} onClick={startPerformance}>
           <PerformIcon />
+          <span className="desk-label">Perform</span>
         </button>
       </div>
       <div className="tool-group" role="group" aria-label="Search and setup">
@@ -483,7 +486,8 @@ function DesktopToolbar({ onLibrary, onPractice, onSetup }: Pick<TopBarProps, 'o
           <Icon name="search" />
         </button>
         <button type="button" className="tool" aria-label="Score setup" title="Score setup: instruments, bars, key and time" onClick={onSetup}>
-          <Icon name="sliders" />
+          <Icon name="gear" />
+          <span className="desk-label">Setup</span>
         </button>
       </div>
     </div>
@@ -546,7 +550,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
 
   return (
     <header className="topbar">
-      <FileMenu onNew={onNew} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} properties={properties} />
+      <FileMenu onNew={onNew} onSetup={onSetup} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} properties={properties} />
       {/* Score library: a Scores button (wider screens) and the title, which opens it too. */}
       <button type="button" className="tool tool-labelled lib-open" aria-label="Scores" title="Your scores" onClick={onLibrary}>
         <Icon name="library" />
@@ -582,8 +586,9 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
           <PerformIcon />
           <span>Perform</span>
         </button>
-        <button type="button" className="tool tool-labelled" aria-label="Score setup" title="Instruments, bars, key and time" onClick={onSetup}>
-          <Icon name="sliders" />
+        {/* Not on phones (it's in the File menu): their last top-bar slot goes to Record, in the transport. */}
+        <button type="button" className="tool tool-labelled tool-setup" aria-label="Score setup" title="Instruments, bars, key and time" onClick={onSetup}>
+          <Icon name="gear" />
           <span className="wide-only">Setup</span>
         </button>
       </div>

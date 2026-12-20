@@ -62,7 +62,7 @@
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
-  /* Seven categories fit one row on a 360px phone; narrower screens (and the floating desktop keypad) wrap to a second row. */
+  /* Up to seven categories fit one row on a 360px phone; narrower screens (and the floating desktop keypad) wrap to a second row. */
   flex-wrap: wrap;
   row-gap: 2px;
 }
@@ -337,6 +337,40 @@
   border-right: 1.5px solid currentColor;
 }
 
+/*
+ * Key widths and layout-only keys (src/ui/keypadLayout.ts: span, deskSpan, only). Phones: the
+ * desktop-only keys are left out, and Write is an icon in one cell (its name shows when pressed).
+ */
+.key {
+  grid-column: span var(--key-span, 1);
+}
+
+@media (max-width: 899px) {
+  .key[data-only='desk'] {
+    display: none;
+  }
+
+  .key[data-key='pencil'] .key-text {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .key {
+    grid-column: span var(--key-desk-span, var(--key-span, 1));
+  }
+
+  .key[data-only='phone'],
+  .keypad-nav.is-phone-only {
+    display: none;
+  }
+
+  /* Delete leads the row on phones (in the corner, away from the arrows); here it ends it, as before. */
+  .keys-notes .key[data-key='delete'] {
+    order: 1;
+  }
+}
+
 /* Small phones: two-cell keys keep their word by tightening it. */
 @media (max-width: 380px) {
   .key.is-wide {
@@ -533,7 +567,7 @@
     -webkit-line-clamp: 3;
   }
 
-  .keypad:not(:has(.keypad-nav)) .keypad-guide {
+  .keypad:not(:has(.keypad-nav:not(.is-phone-only))) .keypad-guide {
     grid-column: 1 / -1;
   }
 
@@ -761,8 +795,8 @@
 }
 
 /*
- * Percussion: with a sixth category (Drums) the floating desktop keypad's category bar takes the
- * whole width, and help moves up beside the guide line.
+ * The floating desktop keypad's category bar takes the whole width (up to seven categories, with
+ * Strings and Drums), and help moves up beside the guide line.
  */
 @media (min-width: 900px) {
   .keypad {
@@ -773,7 +807,7 @@
       'keys keys keys';
   }
 
-  .keypad:not(:has(.keypad-nav)) .keypad-guide {
+  .keypad:not(:has(.keypad-nav:not(.is-phone-only))) .keypad-guide {
     grid-column: 1 / 3;
   }
 

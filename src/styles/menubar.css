@@ -171,8 +171,27 @@
   padding: 0 8px;
 }
 
-.topbar-desk .tool-group .field {
-  margin-right: 4px;
+/* The ViewSelect sits between the groups now that zoom lives in the status bar. */
+.topbar-desk > .field {
+  margin-left: 4px;
+}
+
+/* A word beside the modes' and Setup's icons, where there is room for it. */
+.desk-label {
+  display: none;
+}
+
+@media (min-width: 1280px) {
+  .topbar-desk .tool-group .tool:has(.desk-label) {
+    gap: 6px;
+    padding: 0 10px 0 8px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+
+  .desk-label {
+    display: inline;
+  }
 }
 
 /* Command search */

@@ -206,14 +206,14 @@ function ShortcutTable() {
 const QUICK_START_TOUCH = [
   'Tap a rest in the score. The blue box is where the next note goes.',
   'Pick a note length on the keypad, then tap a piano key. The cursor moves on.',
-  'To change a note, tap it and use the keys. Marks has dynamics and articulations.',
+  'To change a note, tap it and use the keys. Staccato, tenuto and accent are on the Notes keys; Marks has the rest.',
   'Or turn on Write and tap the staff to place notes where you tap.',
 ];
 
 const QUICK_START_KEYS = [
   'Click a rest in the score. The blue box is where the next note goes.',
   'Press 1 to 6 for a note length, then A to G for the note. The cursor moves on.',
-  'Press ↑ ↓ to move a note, 7 8 9 for accidentals. Marks has dynamics and articulations.',
+  'Press ↑ ↓ to move a note, 7 8 9 for accidentals. Staccato, tenuto and accent are on the Notes keys; Marks has the rest.',
   'Or turn on Write (N) and click the staff to place notes where you click.',
 ];
 
@@ -281,9 +281,9 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
     {
       title: 'Strings, ornaments and lines',
       points: [
-        'Strings has bowings, pizz. and arco, harmonics, tremolos, fingering and string numbers.',
+        'Strings has bowings, pizz. and arco, harmonics, tremolos, fingering and string numbers. It shows when the score has strings, guitars or keyboards; Drums, when it has percussion.',
         `A two-note tremolo${touch ? '' : ' (Alt + T)'} joins a note and the next one: enter both at half the value first.`,
-        'Ornament has mordents, turns, trills, breath marks, arpeggios, octave lines and jazz falls, doits, scoops and plops.',
+        'Ornament has mordents, turns, trills, arpeggios, octave lines and jazz falls, doits, scoops and plops. Breath marks are in Marks, beside the fermata.',
         'An octave line runs to the next note, or over a selected passage. The notes still sound as written.',
       ],
     },
