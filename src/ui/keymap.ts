@@ -109,6 +109,8 @@ type LayerFns = Pick<
   | 'pasteAsCue'
   // Filters
   | 'openFilter'
+  // Find and replace
+  | 'openFindReplace'
   // Percussion
   | 'drumSound'
   // Lines and ornaments
@@ -223,6 +225,8 @@ export const COMMANDS: KeyCommand[] = [
     }),
   ),
   ...VALUES.map(([k, base, label]): KeyCommand => ({ id: `value.${base}`, label, group: 'Notes', family: 'values', keys: [{ key: k }], run: (c) => c.chooseBase(base) })),
+  // 64th notes: the key left of 1 (one shorter than the 32nd), so 1 to 6 stay as they were.
+  { id: 'value.64', label: '64th note', group: 'Notes', keys: [{ code: 'Backquote' }], run: (c) => c.chooseBase('64') },
   { id: 'dot', label: 'Dotted', group: 'Notes', keys: [{ key: '.' }], run: (c) => c.toggleDot() },
   { id: 'rest', label: 'Rest', group: 'Notes', keys: [{ key: '0' }], run: (c) => c.enterRest() },
   { id: 'natural', label: 'Natural', group: 'Notes', family: 'accidentals', keys: [{ key: '7' }], run: (c) => c.accidental(0) },
@@ -395,6 +399,8 @@ export const COMMANDS: KeyCommand[] = [
     run: (c) => c.resetPosition(),
   },
   { id: 'redo', label: 'Redo', group: 'Edit', keys: [{ key: 'y', ctrl: true }, { key: 'z', ctrl: true, shift: true }], run: (c) => c.redo() },
+  // Find and replace: Ctrl + H as in most editors; Ctrl + F too (on a Mac ⌘H hides the window, and the browser's own find cannot read a score).
+  { id: 'findReplace', label: 'Find and replace text: lyrics, chord symbols, text and titles', group: 'Edit', keys: [{ key: 'h', ctrl: true }, { key: 'f', ctrl: true }], strict: true, run: (c) => c.openFindReplace() },
   { id: 'addBar', label: 'Add a bar at the end', group: 'Edit', keys: [{ key: 'b', ctrl: true }], run: (c) => c.addBarAtEnd() },
   // Theory tools
   { id: 'respell', label: 'Respell: the selected notes (or passage) to their other spelling, C♯ to D♭', group: 'Edit', keys: [{ key: 'Enter', alt: true }, { code: 'NumpadEnter' }], strict: true, run: (c) => c.respell() },

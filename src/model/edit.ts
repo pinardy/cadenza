@@ -21,6 +21,8 @@ import {
   setTupletStack,
   tupletStack,
   tupletsFit,
+  tupletGrid,
+  canWrite,
   writtenTicks,
   type NoteValue,
 } from './durations';
@@ -554,7 +556,9 @@ function writeIntoTuplet(
   const capW = items.reduce((sum, i) => sum + i.len, 0);
   const startW = items.find((i) => !i.tuplet && group.start + real(i.start) === tick)?.start;
   if (startW === undefined) return null;
-  const endW = Math.min(startW + len, capW);
+  // 64th notes: where they would land between ticks, the shortest note in the tuplet is a 32nd.
+  const grid = tupletGrid(group.refs);
+  const endW = Math.min(startW + Math.max(grid, Math.floor(len / grid) * grid), capW);
   const fresh = pitches.length
     ? noteSegs(startW, endW - startW, pitches, tieOut, undefined, marks)
     : restSegs(startW, endW - startW, INSIDE_TUPLET, true);
@@ -581,7 +585,7 @@ function dissolveTuplet(measure: Measure, time: TimeSig, id: string): void {
 }
 
 /** Why a tuplet cannot be made at the cursor, or null when it can. */
-export type TupletProblem = 'fit' | 'deep' | 'ratio';
+export type TupletProblem = 'fit' | 'deep' | 'ratio' | 'short';
 
 /**
  * Make a tuplet inside the group the selected event is in (a triplet inside a quintuplet). The
@@ -609,8 +613,10 @@ function nestInGroup(
   const pitched = !isRest(loc.event);
   const base = pitched ? loc.event.base : value.base;
   const span = BASE_TICKS[base] * normal;
-  if (startW === undefined || startW % GRID !== 0 || startW + span > capW) return 'fit';
   const inner = [...stack, ref];
+  // 64th notes: in some tuplets they would land between ticks.
+  if (!tupletsFit(inner, base)) return 'short';
+  if (startW === undefined || startW % GRID !== 0 || startW + span > capW) return 'fit';
   const members = Array.from({ length: actual }, (_, i): Seg => {
     const ev: NoteEvent = { id: uid(), base, dots: 0, pitches: i === 0 && pitched ? clone(loc.event.pitches) : [] };
     setTupletStack(ev, inner);
@@ -662,7 +668,8 @@ export function buildMeasure(time: TimeSig, raw: RawNote[], tuplets: RawTuplet[]
     .map((n) => ({ start: n.start, len: n.len, note: n }));
   for (const t of tuplets) {
     const start = Math.round(t.start);
-    const onGrid = t.members.every((m) => durTicks(m.base, m.dots) % GRID === 0);
+    // On the grid as written, and on whole ticks as played (64ths are not in every tuplet).
+    const onGrid = t.members.every((m) => durTicks(m.base, m.dots) % GRID === 0 && Number.isInteger(scaleByTuplets(durTicks(m.base, m.dots), m.nest ? [t, m.nest] : [t])));
     // Nested tuplets: every nested size must nest, and each nested group must fill whole written values.
     const nests = new Map<number, number>();
     for (const m of t.members) if (m.nest) nests.set(m.nest.group, (nests.get(m.nest.group) ?? 0) + rawMemberLen(m));
@@ -849,6 +856,7 @@ export function enterNoteAt(
     if (!anchor) return null;
     return editInVoice(src, { partId, eventId: anchor.id }, (s) => enterNoteAt(s, partId, measureIdx, tick, pitches, value, advance));
   }
+  if (!canWrite(value)) return null;
   const score = clone(src);
   const partIdx = score.parts.findIndex((p) => p.id === partId);
   if (partIdx < 0 || measureIdx >= score.bars.length) return null;
@@ -861,7 +869,7 @@ export function enterNoteAt(
 
 export const enterRest = voiced(function enterRest(src: Score, sel: Selection, value: NoteValue): EditResult | null {
   const loc = locate(src, sel);
-  if (!loc) return null;
+  if (!loc || !canWrite(value)) return null;
   const score = clone(src);
   const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), []);
   return { score, selection: selectAt(score, loc.partIdx, res.next) };
@@ -874,6 +882,7 @@ export const toggleChordPitch = voiced(function toggleChordPitch(src: Score, sel
   const score = clone(src);
   const ev = score.parts[loc.partIdx].measures[loc.measureIdx].events[loc.eventIdx];
   if (isRest(ev)) {
+    if (!canWrite(value)) return null;
     const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), [pitch]);
     return { score, selection: { partId: sel.partId, eventId: res.firstId } };
   }
@@ -1035,7 +1044,11 @@ function tupletProblemInVoice(src: Score, sel: Selection, value: NoteValue, actu
   if (!loc || !TUPLET_RATIOS[actual]) return 'fit';
   if (isTremoloPair(loc.event)) return null;
   const stack = tupletStack(loc.event);
-  if (!stack.length) return makeTuplet(src, sel, loc, value, actual) ? null : 'fit';
+  if (!stack.length) {
+    const base = isRest(loc.event) ? value.base : loc.event.base;
+    if (!tupletsFit([{ actual, normal: TUPLET_RATIOS[actual] }], base)) return 'short';
+    return makeTuplet(src, sel, loc, value, actual) ? null : 'fit';
+  }
   if (!nest && stack.some((r) => r.actual === actual)) return null;
   const res = nestInGroup(clone(src), loc, value, actual);
   return typeof res === 'string' ? res : null;
@@ -1052,6 +1065,7 @@ function makeTuplet(src: Score, sel: Selection, loc: Located, value: NoteValue, 
   const span = BASE_TICKS[base] * normal;
   if (loc.tick % GRID !== 0 || loc.tick + span > cap) return null;
   const ref: TupletRef = { id: uid(), actual, normal };
+  if (!tupletsFit([ref], base)) return null;
   const kept = clearRange(measure, time, loc.tick, span);
   const members = Array.from({ length: actual }, (_, i): Seg => ({
     start: loc.tick + (i * span) / actual,
@@ -1087,6 +1101,7 @@ export const setValue = voiced(function setValue(src: Score, sel: Selection, val
   const loc = locate(src, sel);
   if (!loc || isRest(loc.event)) return null;
   if (loc.event.base === value.base && loc.event.dots === value.dots) return null;
+  if (!canWrite(value)) return null;
   const score = clone(src);
   const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), loc.event.pitches, !!loc.event.tie, marksOf(loc.event));
   return { score, selection: { partId: sel.partId, eventId: res.firstId } };

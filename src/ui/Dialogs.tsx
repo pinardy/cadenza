@@ -299,6 +299,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       points: [
         'Turn the MIDI keyboard on in Score setup, then play: each key writes a note at the cursor, and keys pressed together write a chord.',
         'Open file reads MIDI files, and the menu exports one. Voices, tempo changes, pickup and pedal are kept.',
+        'Copy link… in the menu packs the whole score into a link to send. Nothing is uploaded; whoever opens it gets a copy. Long scores are better sent as a file.',
       ],
     },
     {

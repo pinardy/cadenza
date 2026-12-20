@@ -12,7 +12,7 @@ import { clone, keyAt, lane, locate, uid } from './score';
 import type { DurationBase, GraceNote, Located, NoteEvent, Score, Selection } from './types';
 
 /** Values a grace note can have. */
-export const GRACE_BASES: readonly DurationBase[] = ['q', '8', '16', '32'];
+export const GRACE_BASES: readonly DurationBase[] = ['q', '8', '16', '32', '64'];
 
 export interface LocatedGrace {
   loc: Located;

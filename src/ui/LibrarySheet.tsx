@@ -23,6 +23,7 @@ import {
 } from '../state/scores';
 import { pickFile } from '../io/files';
 import { formatBytes, storageUse } from '../state/persistence';
+import { linkFolder, reconnectFolder, startFolderSync, syncFolderNow, unlinkFolder, useFolderStatus } from '../state/folderLink';
 import { store, useEditor } from '../state/store';
 import { Icon } from './icons';
 import { Modal } from './Modal';
@@ -243,6 +244,12 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
     void storageUse().then(setUse);
   }, [records]);
 
+  // --- The library kept in a folder (only where the browser can write to folders) ---
+  const folder = useFolderStatus();
+  useEffect(() => {
+    if (on) void startFolderSync();
+  }, [on]);
+
   // --- Backup and restore ---
   const [backupNote, setBackupNote] = useState<{ text: string; error?: boolean } | null>(null);
   const backup = async () => {
@@ -387,9 +394,22 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
       {on && (
         <footer className="lib-foot" aria-label="Storage and backup">
           <p className="lib-foot-note">
-            Kept in this browser only{use && <> · <span title="Scores, the offline app and sounds">{formatBytes(use.usage)} used</span></>}.{' '}
-            {use && !use.kept ? 'The browser may clear it when space runs low, so back up now and then.' : 'Back up to move scores to another device.'}
+            {folder.folder ? <>Kept in this browser and in the folder “{folder.folder}”</> : 'Kept in this browser only'}
+            {use && <> · <span title="Scores, the offline app and sounds">{formatBytes(use.usage)} used</span></>}.{' '}
+            {folder.folder
+              ? 'Deleting a score here leaves its file in the folder, and deleting a file leaves the score here.'
+              : use && !use.kept
+                ? 'The browser may clear it when space runs low, so back up now and then.'
+                : 'Back up to move scores to another device.'}
           </p>
+          {folder.supported && folder.folder && folder.needsPermission && (
+            <p className="lib-foot-note lib-foot-ask">
+              The browser needs your go-ahead to use the folder again.{' '}
+              <button type="button" className="btn btn-small" onClick={() => void reconnectFolder()}>
+                Reconnect folder
+              </button>
+            </p>
+          )}
           <div className="lib-foot-actions">
             {!embedded && (
               <button type="button" className="btn btn-small" onClick={() => void backup()}>
@@ -399,7 +419,29 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
             <button type="button" className="btn btn-small" onClick={() => void restore()}>
               Restore from backup
             </button>
+            {folder.supported && !embedded && !folder.folder && (
+              <button type="button" className="btn btn-small" title="One file per score, in a folder you choose (for example inside Dropbox or iCloud Drive)" onClick={() => void linkFolder()}>
+                Keep scores in a folder…
+              </button>
+            )}
+            {folder.supported && folder.folder && (
+              <>
+                {!folder.needsPermission && (
+                  <button type="button" className="btn btn-small" aria-busy={folder.busy} onClick={() => void syncFolderNow()}>
+                    Sync now
+                  </button>
+                )}
+                <button type="button" className="btn btn-small" onClick={() => void unlinkFolder()}>
+                  Stop using the folder
+                </button>
+              </>
+            )}
           </div>
+          {folder.note && (
+            <p className={folder.note.error ? 'form-error' : 'lib-foot-note'} role={folder.note.error ? 'alert' : 'status'}>
+              {folder.note.text}
+            </p>
+          )}
           {backupNote && (
             <p className={backupNote.error ? 'form-error' : 'lib-foot-note'} role={backupNote.error ? 'alert' : 'status'}>
               {backupNote.text}

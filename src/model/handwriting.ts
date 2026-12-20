@@ -33,7 +33,7 @@ export type Reading =
   | { kind: 'dot'; x: number; y: number }
   | { kind: 'unknown'; reason: string; x: number };
 
-const BASES: DurationBase[] = ['q', '8', '16', '32'];
+const BASES: DurationBase[] = ['q', '8', '16', '32', '64'];
 
 interface Shape {
   pts: InkPt[];
@@ -145,7 +145,8 @@ export function readGlyph(strokes: InkPt[][], staff: InkStaff): Reading {
   const up = heads.reduce((a, h) => a + h.cy, 0) / heads.length > stem.cy;
   const flags = rest.filter((s) => !heads.includes(s) && !dots.includes(s));
   // Flags and beams start at the far end of the stem and go right.
-  const flagCount = flags.filter((f) => f.maxX >= stem.cx - 0.3 && (up ? f.minY <= stem.minY + 1.8 : f.maxY >= stem.maxY - 1.8)).length;
+  // (Four flags, a 64th note, reach further down the stem than three.)
+  const flagCount = flags.filter((f) => f.maxX >= stem.cx - 0.3 && (up ? f.minY <= stem.minY + 2.6 : f.maxY >= stem.maxY - 2.6)).length;
   if (flagCount !== flags.length) return unknown("Couldn't read that: draw flags at the end of the stem.");
   const hollow = heads.some(isLoop);
   if (hollow && flagCount) return unknown("Couldn't read that: a hollow head has no flags.");

@@ -318,6 +318,23 @@ export async function exportScore(score: Score, kind: 'file' | 'musicxml'): Prom
   download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
 }
 
+// --- Folder sync: the library kept in a folder (folderLink.ts) ------------------------------------
+
+/** The library, for the folder sync (null with the library off). */
+export function openLibrary(): Library | null {
+  return library;
+}
+
+/** The folder sync changed these records: lists refresh, and the open score follows (or asks, with edits of its own). */
+export async function afterFolderSync(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  changed();
+  const open = store.get().scoreId;
+  if (!open || !ids.includes(open) || store.paused) return;
+  if (hasOwnEdits()) store.saveNow();
+  else await reloadOpen('Updated from the folder.');
+}
+
 // --- Backup: every score in one file, for moving to another device --------------------------------
 
 /** "Cadenza scores 2026-12-18.cadenza-library.json". */

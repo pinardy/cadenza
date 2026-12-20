@@ -3,9 +3,9 @@ import * as Commands from '../src/state/commands';
 import { COMMANDS } from '../src/ui/keymap';
 import { KEYPAD, allKeys, categoriesFor, keyCells, resolve, type KeyCtx, type KeyDef } from '../src/ui/keypadLayout';
 import { newScore } from '../src/model/score';
-import type { VoiceNo } from '../src/model/types';
+import type { DurationBase, VoiceNo } from '../src/model/types';
 
-const ctx = (voice: VoiceNo) => ({ voice }) as KeyCtx;
+const ctx = (voice: VoiceNo, base: DurationBase = 'q') => ({ voice, shown: { base, dots: 0 } }) as KeyCtx;
 const cells = (keys: KeyDef[], layout: 'phone' | 'desk' = 'phone') => keys.reduce((n, k) => n + keyCells(k, layout), 0);
 
 /** Rows the groups take when they flow over `cols` columns, one row of keys per group. */
@@ -50,6 +50,19 @@ describe('keypad layout', () => {
       if (key.hint === undefined) continue;
       for (const v of [1, 2, 3, 4] as VoiceNo[]) expect(known.has(resolve(key.hint, ctx(v))), `${key.id}: ${resolve(key.hint, ctx(v))}`).toBe(true);
     }
+  });
+
+  it('gives the 64th note on the 32nd key pressed again, so the value row stays eight cells', () => {
+    const key = allKeys().find(({ key }) => key.id === 'value.32')!.key;
+    const at = (base: DurationBase) => ({ args: resolve(key.args, ctx(1, base)), hint: resolve(key.hint, ctx(1, base)), label: resolve(key.label, ctx(1, base)), on: key.on?.(ctx(1, base)) });
+    expect(at('q')).toMatchObject({ args: ['32'], hint: 'value.32', on: false });
+    expect(at('32')).toMatchObject({ args: ['64'], hint: 'value.64', on: true });
+    expect(at('64')).toMatchObject({ args: ['32'], hint: 'value.32', on: true });
+    expect(at('q').label).toMatch(/32nd note.*64th/);
+    expect(at('64').label).toMatch(/^64th note/);
+    const values = KEYPAD.find((c) => c.id === 'notes')!.groups.find((g) => g.id === 'value')!;
+    expect(cells(values.keys)).toBe(8);
+    expect(cells(values.keys, 'desk')).toBe(8);
   });
 
   it('steps the voice key through the four voices', () => {
