@@ -254,17 +254,39 @@ export interface BankIO {
 /** How many files of a pack are fetched at once. */
 const PARALLEL = 6;
 
+/**
+ * How much decoded sound the bank holds before it lets go of packs nobody has used lately, in
+ * bytes. A decoded pack is 5 to 17 MB (mono, 32-bit, 44.1 kHz), so this is a dozen or so
+ * instruments; all forty would be about 365 MB.
+ */
+export const DECODED_BUDGET = 128 * 1024 * 1024;
+
+/** Bytes of sample data a decoded buffer holds. */
+function bufferBytes(buffer: AudioBuffer): number {
+  return buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT;
+}
+
 export class SampleBank {
   private status = new Map<string, PackStatus>();
   private recordings = new Map<string, Recording[]>();
   private pending = new Map<string, Promise<boolean>>();
   private listeners = new Set<() => void>();
+  // --- The decoded packs are a bounded cache: least recently used go first, the kept ones never ---
+  /** Decoded bytes per ready pack. */
+  private bytes = new Map<string, number>();
+  /** When each pack was last asked for (a counter, not a clock). */
+  private used = new Map<string, number>();
+  private clock = 0;
+  /** Packs that are never let go: what the score being played or exported needs. */
+  private kept = new Set<string>();
   /** Milliseconds spent decoding, per pack (for diagnostics). */
   readonly decodeMs = new Map<string, number>();
 
   constructor(
     readonly manifest: SoundManifest,
     private io: BankIO,
+    /** Decoded bytes to hold before letting go of unused packs (see DECODED_BUDGET). */
+    private budget = DECODED_BUDGET,
   ) {}
 
   pack(id: string): PackEntry | undefined {
@@ -308,6 +330,7 @@ export class SampleBank {
     const recs = this.recordings.get(id);
     const pack = this.pack(id);
     if (!recs || !pack) return null;
+    this.used.set(id, ++this.clock);
     const hit = nearestSample(recs, midi);
     return hit ? { recording: hit.sample, rate: hit.rate, kind: pack.kind } : null;
   }
@@ -354,9 +377,50 @@ export class SampleBank {
     }
     out.sort((a, b) => a.midi - b.midi);
     this.recordings.set(pack.id, out);
+    this.bytes.set(pack.id, out.reduce((sum, r) => sum + bufferBytes(r.buffer), 0));
+    this.used.set(pack.id, ++this.clock);
     this.decodeMs.set(pack.id, decodeMs);
     this.set(pack.id, { state: 'ready', loaded: total, cached: true });
+    this.trim(pack.id);
     return true;
+  }
+
+  // --- The bound on decoded sound ---
+
+  /** Bytes of decoded sound held now. */
+  decodedBytes(): number {
+    let sum = 0;
+    for (const n of this.bytes.values()) sum += n;
+    return sum;
+  }
+
+  /**
+   * The packs that must stay decoded whatever the budget: the ones the score being played or
+   * exported needs. Replaces the previous set, whose packs stay until room is needed.
+   */
+  keep(ids: string[]): void {
+    this.kept = new Set(ids);
+  }
+
+  /**
+   * Over budget: let go of decoded packs, least recently used first, sparing the kept ones and the
+   * one that just arrived. A pack let go is still downloaded; it decodes again when next needed
+   * (the synth covers meanwhile). Notes already sounding keep their own hold on the recording.
+   */
+  private trim(arrived: string): void {
+    let total = this.decodedBytes();
+    if (total <= this.budget) return;
+    const spare = [...this.bytes.keys()]
+      .filter((id) => id !== arrived && !this.kept.has(id))
+      .sort((a, b) => (this.used.get(a) ?? 0) - (this.used.get(b) ?? 0));
+    for (const id of spare) {
+      if (total <= this.budget) break;
+      total -= this.bytes.get(id) ?? 0;
+      this.recordings.delete(id);
+      this.bytes.delete(id);
+      this.used.delete(id);
+      this.set(id, { state: 'idle', cached: true });
+    }
   }
 
   /**

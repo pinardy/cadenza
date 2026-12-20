@@ -7,7 +7,7 @@ import { drumKit } from '../model/percussion';
 import type { Pitch, Score } from '../model/types';
 import { DEFAULT_PRACTICE, practicePlan, type PlayPlan, type PracticeSettings } from './practice';
 import { Synth, impulseResponse } from './synth';
-import { liveSampler, prepareInstrument, prepareScore } from './sounds';
+import { liveSampler, prepareCachedInstrument, prepareInstrument, prepareScore } from './sounds';
 import { MixGraph } from './mixer';
 import { DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, type ClickSound } from './clickSounds';
 import { soundingKey, type PlayPosition } from './timeline';
@@ -53,6 +53,27 @@ class Player {
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
     return { ctx: this.ctx, synth: this.synth as Synth };
+  }
+
+  /**
+   * Get ready to audition an instrument, at an idle moment rather than on the first keypress: build
+   * the audio graph (the reverb alone takes tens of milliseconds) and decode the instrument's sounds
+   * if they are already downloaded. Returns false when it is too early to (no click or key yet:
+   * browsers do not let audio start before one), so the caller can ask again later.
+   */
+  warm(instrumentId: string): boolean {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.userActivation?.hasBeenActive) return false;
+    const run = () => {
+      try {
+        this.ensure();
+        void prepareCachedInstrument(instrumentId).catch(() => undefined);
+      } catch {
+        // Audio is optional feedback.
+      }
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2000 });
+    else window.setTimeout(run, 200);
+    return true;
   }
 
   /** Sound a note or chord once, as feedback while writing. */
