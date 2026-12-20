@@ -117,6 +117,78 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M6.4 4.5h15.2" strokeWidth="2.6" />
     </g>
   ),
+  /* Score templates in the New score dialog, one per sort of line-up (templateKind). */
+  'tmpl-blank': (
+    <>
+      <rect x="4.5" y="3.5" width="15" height="17" rx="2" strokeDasharray="2.6 2.4" strokeWidth="1.5" />
+      <path d="M12 8.5v7M8.5 12h7" />
+    </>
+  ),
+  'tmpl-choir': (
+    <>
+      <circle cx="12" cy="7" r="2.6" />
+      <circle cx="5.5" cy="9" r="2.1" />
+      <circle cx="18.5" cy="9" r="2.1" />
+      <path d="M7 20c.3-3.6 2.3-5.8 5-5.8s4.7 2.2 5 5.8M1.8 18.5c.3-2.6 1.7-4 3.7-4 .8 0 1.5.2 2.1.6M22.2 18.5c-.3-2.6-1.7-4-3.7-4-.8 0-1.5.2-2.1.6" />
+    </>
+  ),
+  'tmpl-strings': (
+    <>
+      <path d="M12 9.2c-2.6 0-4.1 1.1-4.1 3 0 1.3 1 1.7 1 2.6s-1.4 1.3-1.4 3.2c0 2 1.9 3.3 4.5 3.3s4.5-1.3 4.5-3.3c0-1.9-1.4-2.3-1.4-3.2s1-1.3 1-2.6c0-1.9-1.5-3-4.1-3z" />
+      <path d="M12 2.5v15M10.3 17.5h3.4" strokeWidth="1.5" />
+    </>
+  ),
+  'tmpl-piano': <path d="M3.5 5.5h17v13h-17zM8 5.5v8M12 5.5v8M16 5.5v8M8 13.5v5M12 13.5v5M16 13.5v5" />,
+  'tmpl-solo': (
+    <>
+      <ellipse cx="6.5" cy="15" rx="2.8" ry="2.1" fill="currentColor" stroke="none" transform="rotate(-20 6.5 15)" />
+      <path d="M9 14.2V3.5c1.8 1.3 4.2 2 4.6 5" />
+      <path d="M12.5 13h8v7.5h-8zM15.2 13v4.5M17.8 13v4.5" strokeWidth="1.5" />
+    </>
+  ),
+  'tmpl-winds': (
+    <>
+      <rect x="2.5" y="9.8" width="19" height="4.4" rx="2.2" />
+      <circle cx="10" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="13.2" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="16.4" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <path d="M5.5 9.8v-2" />
+    </>
+  ),
+  'tmpl-brass': <path d="M2.5 12h10M12.5 12l8-5v10zM5.5 12V8.5M8 12V8.5M10.5 12V8.5M4 12v3.5h8.5V12" />,
+  'tmpl-band': (
+    <>
+      <ellipse cx="12" cy="11" rx="8" ry="2.8" />
+      <path d="M4 11v6.2c0 1.6 3.6 2.8 8 2.8s8-1.2 8-2.8V11M4.5 12.5 8 19.5 12 13.8l4 5.7 3.5-7" strokeWidth="1.5" />
+      <path d="M9.5 8.2 5 2.5M14.5 8.2 19 2.5" />
+    </>
+  ),
+  'tmpl-orchestra': (
+    <>
+      <path d="M4.5 19.5 16 8" />
+      <path d="M3 21l1-3 2.2 2.2z" fill="currentColor" />
+      <path d="M14.5 3.5c3 .3 5.7 2.9 6 6" strokeWidth="1.5" />
+      <path d="M12.5 6c1.8.3 5.3 3.4 5.5 5.5" strokeWidth="1.5" />
+    </>
+  ),
+  'tmpl-guitar': (
+    <>
+      <path d="M14.4 9.6 19.6 4.4M18.4 3.2l2.4 2.4" />
+      <path d="M14.3 9.7c-1-1-2.6-1.2-3.6-.2-.6.6-.6 1.4-1.4 1.8-.9.5-2.4.1-3.6 1.3-1.8 1.8-1.4 4.8.7 6.9s5.1 2.5 6.9.7c1.2-1.2.8-2.7 1.3-3.6.4-.8 1.2-.8 1.8-1.4 1-1 .8-2.6-.2-3.6z" />
+      <circle cx="11.3" cy="12.7" r="1.3" />
+    </>
+  ),
+  'tmpl-leadsheet': (
+    <>
+      <text x="3" y="9.5" fontSize="8.5" fontWeight="700" fontFamily="Georgia, 'Times New Roman', serif" fill="currentColor" stroke="none">
+        C7
+      </text>
+      <path d="M2.5 13h19M2.5 16h19M2.5 19h19" strokeWidth="1.2" />
+      <ellipse cx="16.5" cy="17.5" rx="2" ry="1.5" fill="currentColor" stroke="none" transform="rotate(-20 16.5 17.5)" />
+      <path d="M18.3 17V8.5" strokeWidth="1.4" />
+    </>
+  ),
+  'tmpl-mixed': <path d="M6 3h12a1.5 1.5 0 0 1 1.5 1.5v15A1.5 1.5 0 0 1 18 21H6a1.5 1.5 0 0 1-1.5-1.5v-15A1.5 1.5 0 0 1 6 3zM8 7.5h8M8 10h8M8 14h8M8 16.5h8" />,
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {

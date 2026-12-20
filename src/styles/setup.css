@@ -145,6 +145,130 @@ details:not([open]) > .setup-summary::after {
   }
 }
 
+/* Score setup's instrument rows: the name and clef on one line, and under them the actions as
+ * labelled buttons (icon and word) at every width, with room to tap. They wrap on narrow phones. */
+.part-list {
+  gap: 14px;
+}
+
+.part-list .part-row,
+.part-list .part-row.is-second {
+  grid-template-columns: minmax(0, 1fr) 128px;
+  gap: 8px;
+}
+
+.part-list .part-row:not(:last-child):not(:has(+ .is-second)) {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.part-list .part-actions {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 0;
+}
+
+.part-list .part-action {
+  flex: 1 1 auto;
+  flex-direction: row;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.part-list .part-action:disabled {
+  color: var(--muted);
+  opacity: 0.6;
+}
+
+.part-list .part-action.is-warn {
+  border-color: var(--danger);
+}
+
+.part-list .part-action-text {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .part-list .part-action {
+    min-height: 44px;
+  }
+}
+
+/* Narrow phones: the icon over its word, so all four fit on one line. */
+@media (max-width: 420px) {
+  .part-list .part-action {
+    flex-direction: column;
+    gap: 2px;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: 13px;
+  }
+}
+
+/* Key and time: the selected bar's key and time signature, read at a glance. */
+.keytime {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin: 0;
+}
+
+.keytime-item {
+  padding: 8px 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-sm);
+}
+
+.keytime dt {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.keytime-item {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 2px;
+}
+
+.keytime dd {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.keytime-change {
+  justify-self: start;
+  min-height: 36px;
+  padding: 0 14px;
+}
+
+.keytime-more {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.keytime-more .setup-note {
+  margin: 0;
+}
+
 /* --- Consistency pass: small fixes on the newer surfaces ------------------------------------------ */
 
 /* Bar structure is a sub-part of "Bar N onwards": a quieter heading than the section's. */
@@ -211,11 +335,6 @@ details:not([open]) > .setup-summary::after {
   margin: 0;
 }
 
-.chip-groups {
-  display: grid;
-  gap: 10px;
-}
-
 .chip-group {
   display: flex;
   flex-wrap: wrap;
@@ -223,14 +342,7 @@ details:not([open]) > .setup-summary::after {
   gap: 6px;
 }
 
-.chip-group-label {
-  flex: 0 0 100%;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.chip-groups .chip {
+.inst-picker .chip {
   min-height: 36px;
   padding: 0 12px;
   font-size: 14px;

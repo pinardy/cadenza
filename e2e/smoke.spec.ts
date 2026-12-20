@@ -66,6 +66,25 @@ test('opens the example score, plays and pauses with Space, exports a PDF', asyn
   expect(await firstBytes(await download)).toBe('%PDF');
 });
 
+test('Export: what to export, then a format that it can make', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  await menu(page, 'Export…');
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  const what = dialog.getByRole('group', { name: 'What to export' });
+  const format = dialog.getByRole('group', { name: 'Format' });
+  await expect(what.getByRole('radio', { name: 'Full score' })).toBeChecked();
+  for (const name of ['PDF', 'MusicXML', 'MIDI', 'Audio', 'Images', 'Cadenza file']) await expect(format.getByRole('radio', { name: new RegExp(`^${name}`) })).toBeVisible();
+  // Every part: a PDF, or a zip of files; the rest are of the full score.
+  await what.getByText('All parts', { exact: true }).click();
+  await expect(format.getByRole('radio')).toHaveCount(2);
+  await expect(format.getByRole('radio', { name: /^PDF/ })).toBeChecked();
+  await expect(format.getByRole('radio', { name: /^Zip of files/ })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  expect(await firstBytes(await download)).toBe('%PDF');
+});
+
 test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, KEYBOARD_ONLY);
   test.skip(browserName !== 'chromium', 'Ctrl + wheel may zoom the page itself in Firefox and WebKit');
@@ -278,6 +297,34 @@ test('desktop: the keypad is docked beside the score page, under a status bar', 
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeHidden();
   await page.getByRole('button', { name: 'Show the keypad panel' }).click();
   await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
+});
+
+test('desktop: the split between the keypad and Properties drags, folds and is remembered', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the desktop layout');
+  const split = page.getByRole('separator', { name: 'Keypad height' });
+  const props = page.getByRole('region', { name: 'Properties' });
+  const before = Number(await split.getAttribute('aria-valuenow'));
+  const box = (await split.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 120, { steps: 4 });
+  await page.mouse.up();
+  const dragged = Number(await split.getAttribute('aria-valuenow'));
+  expect(dragged).toBeLessThan(before - 100);
+  // The keys: an arrow moves the split (and not the score's selection).
+  await split.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(split).toHaveAttribute('aria-valuenow', String(dragged + 16));
+  // Folded, Properties has the panel; both choices survive a reload.
+  const propsTop = (await props.boundingBox())!.y;
+  await page.getByRole('button', { name: 'Fold the keypad' }).click();
+  await expect(page.getByRole('region', { name: 'Keypad' })).toBeHidden();
+  expect((await props.boundingBox())!.y).toBeLessThan(propsTop - 100);
+  await page.reload();
+  await expect(page.getByRole('region', { name: 'Keypad' })).toBeHidden();
+  await page.getByRole('button', { name: 'Keypad', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Keypad' })).toBeVisible();
+  await expect(split).toHaveAttribute('aria-valuenow', String(dragged + 16));
 });
 
 test('desktop status bar: zooms with the slider, goes to a page and switches the view', async ({ page, isMobile }) => {

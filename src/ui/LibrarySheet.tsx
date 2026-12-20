@@ -6,7 +6,7 @@ import { normalizeSpans } from '../model/spans';
 import type { Score } from '../model/types';
 import { engrave } from '../render/engrave';
 import { openExample, openFile } from '../state/commands';
-import { editedAgo, instrumentSummary, searchRecords, type ScoreRecord } from '../state/library';
+import { editedAgo, instrumentSummary, orderRecords, SCORE_SORTS, searchRecords, type ScoreRecord, type ScoreSort } from '../state/library';
 import {
   backupScores,
   deleteScore,
@@ -29,8 +29,8 @@ import { Modal } from './Modal';
 // Performance mode: setlists
 import { SetlistsTab } from './SetlistsTab';
 
-/** Show a search box once the list is longer than this. */
-const SEARCH_FROM = 8;
+/** Show search and sort above the list once it holds more scores than this. */
+const LIST_TOOLS_FROM = 6;
 const THUMB_BARS = 2;
 
 // --- Thumbnails: the first bars of the top instrument, drawn once per saved version -------------
@@ -223,6 +223,7 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
   const openScore = useEditor((s) => s.score);
   const [records, setRecords] = useState<ScoreRecord[] | null>(null);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ScoreSort>('recent');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [removed, setRemoved] = useState<Removed | null>(null);
   const on = libraryState === 'on';
@@ -284,7 +285,10 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
       ? null
       : { id: scoreId ?? 'open', title: openScore.title, composer: openScore.composer, createdAt: 0, updatedAt: 0, score: openScore };
   const listed = openRecord ? [openRecord, ...all] : all;
-  const shown = listed.length > SEARCH_FROM ? searchRecords(listed, query) : listed;
+  const tools = listed.length > LIST_TOOLS_FROM;
+  // The open score, before its first save, stays at the top whatever the order.
+  const ordered = tools && sort !== 'recent' ? (openRecord ? [openRecord, ...orderRecords(all, sort)] : orderRecords(all, sort)) : listed;
+  const shown = tools ? searchRecords(ordered, query) : ordered;
 
   return (
     <Modal title="Scores" onClose={onClose} kind="sheet">
@@ -311,15 +315,27 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
       {libraryState === 'off' && (
         <p className="setup-note lib-off">This browser is not keeping a score library here (a private window or an embedded page), so only the open score is kept.</p>
       )}
-      {listed.length > SEARCH_FROM && (
-        <input
-          className="field lib-search"
-          type="search"
-          placeholder="Search titles, composers, instruments"
-          aria-label="Search scores"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+      {tools && (
+        <div className="lib-tools" role="search">
+          <input
+            className="field lib-search"
+            type="search"
+            placeholder="Search scores"
+            aria-label="Search scores"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <label className="lib-sort">
+            <span className="visually-hidden">Sort scores</span>
+            <select className="field" value={sort} onChange={(e) => setSort(e.target.value as ScoreSort)}>
+              {SCORE_SORTS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       )}
       {records !== null && (
         <ul className="lib-list" aria-label="Your scores">
@@ -369,32 +385,27 @@ export function LibrarySheet({ onClose, onNew }: { onClose: () => void; onNew: (
         </p>
       )}
       {on && (
-        <div className="lib-backup">
-          <p className="setup-note">
-            Scores live in this browser only; there is no server. To move them to another device, back up here and restore the file there.
+        <footer className="lib-foot" aria-label="Storage and backup">
+          <p className="lib-foot-note">
+            Kept in this browser only{use && <> · <span title="Scores, the offline app and sounds">{formatBytes(use.usage)} used</span></>}.{' '}
+            {use && !use.kept ? 'The browser may clear it when space runs low, so back up now and then.' : 'Back up to move scores to another device.'}
           </p>
-          {use && (
-            <p className="setup-note lib-storage">
-              Cadenza uses {formatBytes(use.usage)} of this browser's storage (scores, the offline app and sounds).{' '}
-              {use.kept ? 'The browser keeps it when space runs low.' : 'The browser may clear it when space runs low, so back up now and then.'}
-            </p>
-          )}
-          <div className="row wrap">
+          <div className="lib-foot-actions">
             {!embedded && (
-              <button type="button" className="btn" onClick={() => void backup()}>
+              <button type="button" className="btn btn-small" onClick={() => void backup()}>
                 Back up all scores
               </button>
             )}
-            <button type="button" className="btn" onClick={() => void restore()}>
+            <button type="button" className="btn btn-small" onClick={() => void restore()}>
               Restore from backup
             </button>
           </div>
           {backupNote && (
-            <p className={backupNote.error ? 'form-error' : 'setup-note'} role={backupNote.error ? 'alert' : 'status'}>
+            <p className={backupNote.error ? 'form-error' : 'lib-foot-note'} role={backupNote.error ? 'alert' : 'status'}>
               {backupNote.text}
             </p>
           )}
-        </div>
+        </footer>
       )}
       {removed && (
         <div className="lib-toast" role="status">

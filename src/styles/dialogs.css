@@ -561,7 +561,49 @@ input[type='range'] {
   max-width: 220px;
 }
 
-/* --- Score templates: the picker in the New score dialog --- */
+/* --- New score: templates, names, instruments and a footer that stays in view --- */
+.modal-dialog:has(.new-score) {
+  width: min(760px, calc(100vw - 20px));
+}
+
+.modal-body:has(> .new-score) {
+  padding-bottom: 0;
+}
+
+.new-score {
+  gap: 20px;
+}
+
+.new-score-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 12px;
+}
+
+.new-score-grid {
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+}
+
+.new-score-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 8px;
+  margin: 0 -20px;
+  padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid var(--line-soft);
+}
+
+.new-score-foot .setup-note {
+  flex: 1 1 200px;
+  font-size: 13px;
+}
+
 .tmpl-picker {
   margin: 0;
   padding: 0;
@@ -569,7 +611,8 @@ input[type='range'] {
   min-width: 0;
 }
 
-.tmpl-picker legend {
+.tmpl-picker legend,
+.inst-picker legend {
   padding: 0 0 8px;
   font-size: 14px;
   font-weight: 600;
@@ -577,19 +620,15 @@ input[type='range'] {
 
 .tmpl-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 6px;
-  max-height: 252px;
-  overflow-y: auto;
-  padding: 2px;
-  overscroll-behavior: contain;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
 }
 
 .tmpl-heading {
   grid-column: 1 / -1;
-  margin: 6px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
 }
 
@@ -601,10 +640,10 @@ input[type='range'] {
 .tmpl-choose {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
   height: 100%;
-  padding: 6px 8px 6px 4px;
+  padding: 10px 12px 10px 10px;
   border: 1px solid var(--line);
   border-radius: var(--r);
   background: var(--surface);
@@ -619,91 +658,75 @@ input[type='range'] {
   border-color: var(--muted);
 }
 
+.tmpl-choose:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .tmpl-card.is-on .tmpl-choose {
   border-color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--ink);
   background: var(--surface-hover);
 }
 
-.tmpl-preview {
+.tmpl-icon {
   flex: 0 0 auto;
-  width: 44px;
-  height: 42px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
   border-radius: var(--r-sm);
-  background: var(--paper);
-  box-shadow: 0 0 0 1px var(--line-soft);
+  color: var(--link);
+  background: color-mix(in srgb, var(--link) 11%, transparent);
 }
 
-.tmpl-lines {
-  fill: none;
-  stroke: #5b6578;
-  stroke-width: 0.5;
-}
-
-.tmpl-bracket {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.6;
-}
-
-.tmpl-brace {
-  fill: none;
-  stroke: var(--ink);
-  stroke-width: 1.1;
-}
-
-.tmpl-blank {
-  fill: none;
-  stroke: var(--line);
-  stroke-dasharray: 2 2;
-}
-
-.tmpl-plus {
-  stroke: var(--muted);
-  stroke-width: 1.5;
+.tmpl-icon-blank {
+  color: var(--muted);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line-soft);
 }
 
 .tmpl-text {
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
 .tmpl-name {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
 }
 
 .tmpl-desc {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   color: var(--muted);
-  font-size: 11.5px;
-  line-height: 1.3;
+  font-size: 13px;
+  line-height: 1.35;
 }
 
 .tmpl-count {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
 .tmpl-delete {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 24px;
-  height: 24px;
+  top: 4px;
+  right: 4px;
+  width: 28px;
+  height: 28px;
   border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
+}
+
+.tmpl-card:has(.tmpl-delete) .tmpl-choose {
+  padding-right: 32px;
 }
 
 .tmpl-delete:hover {
@@ -712,7 +735,7 @@ input[type='range'] {
 }
 
 .tmpl-save {
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 13px;
 }
 
@@ -744,21 +767,212 @@ input[type='range'] {
   color: var(--muted);
 }
 
-@media (max-width: 420px) {
-  .tmpl-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-height: 220px;
+/* Phones: a one-column list, each template a compact row; the footer's buttons share one row. */
+@media (max-width: 480px) {
+  .new-score-foot {
+    padding-top: 8px;
   }
 
-  .tmpl-preview {
+  .new-score-foot .setup-note {
+    flex-basis: 100%;
+    font-size: 12.5px;
+  }
+
+  .new-score-foot .btn {
+    flex: 1 1 0;
+  }
+
+  .tmpl-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .tmpl-choose {
+    padding: 8px 10px 8px 8px;
+  }
+
+  .tmpl-icon {
     width: 36px;
-    height: 34px;
+    height: 36px;
+  }
+
+  .tmpl-text {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 8px;
+  }
+
+  .tmpl-name {
+    grid-column: 1;
+  }
+
+  .tmpl-count {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .tmpl-desc {
+    grid-column: 1 / -1;
   }
 }
 
 :where(:root[data-theme='dark']) .tmpl-card.is-on .tmpl-choose {
   border-color: var(--brass);
   box-shadow: inset 0 0 0 1px var(--brass);
+}
+
+/* Instruments: the chosen ones, a search field and folding families. */
+.inst-picker {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.inst-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 36px;
+  align-items: center;
+}
+
+.inst-chosen-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px 0 14px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.inst-chosen-chip:hover {
+  opacity: 0.88;
+}
+
+.inst-chosen-chip:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:where(:root[data-theme='dark']) .inst-chosen-chip {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.inst-chosen-none {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.inst-search {
+  position: relative;
+  display: block;
+}
+
+.inst-search .icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.inst-search .field {
+  width: 100%;
+  padding-left: 38px;
+  font-size: 15px;
+}
+
+.inst-families {
+  display: grid;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r);
+}
+
+.inst-family + .inst-family {
+  border-top: 1px solid var(--line-soft);
+}
+
+.inst-family-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+}
+
+button.inst-family-head {
+  cursor: pointer;
+  border-radius: var(--r);
+}
+
+button.inst-family-head:hover {
+  background: var(--surface-hover);
+}
+
+button.inst-family-head:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+button.inst-family-head::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 0;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform var(--ease);
+}
+
+button.inst-family-head[aria-expanded='true']::after {
+  margin-bottom: 4px;
+  transform: rotate(45deg);
+}
+
+.inst-family-label {
+  flex: 1 1 auto;
+}
+
+.inst-family-note {
+  display: inline-flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.inst-family-count {
+  color: var(--link);
+  font-weight: 600;
+}
+
+.inst-family .chip-group {
+  padding: 2px 12px 12px;
+}
+
+.inst-families > .setup-note {
+  padding: 12px;
 }
 
 /* --- Filters: the Filter dialog and the filtered selection --- */
@@ -808,5 +1022,96 @@ input[type='range'] {
   .engraving .in-filter path {
     fill: #000;
     stroke: #000;
+  }
+}
+
+/* --- Export dialog: the format cards (what to export is a row of chips above them) --- */
+.export-formats {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.export-formats legend {
+  padding: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.export-format-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.export-format {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--ease), border-color var(--ease);
+}
+
+.export-format:hover {
+  border-color: var(--muted);
+}
+
+.export-format input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.export-format-label {
+  font-weight: 600;
+}
+
+.export-format-detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.export-format.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.export-format.is-on .export-format-detail {
+  color: rgb(255 255 255 / 0.8);
+}
+
+:where(:root[data-theme='dark']) .export-format.is-on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+:where(:root[data-theme='dark']) .export-format.is-on .export-format-detail {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.export-format:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.export-elsewhere {
+  margin-top: -6px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .export-format-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

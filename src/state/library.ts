@@ -667,6 +667,34 @@ export function sortRecords(records: ScoreRecord[]): ScoreRecord[] {
   return [...records].sort((a, b) => b.updatedAt - a.updatedAt || a.title.localeCompare(b.title));
 }
 
+/** How the Scores sheet orders its list. */
+export type ScoreSort = 'recent' | 'title' | 'composer';
+
+export const SCORE_SORTS: { value: ScoreSort; label: string }[] = [
+  { value: 'recent', label: 'Recently edited' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'composer', label: 'Composer A–Z' },
+];
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** Untitled scores and scores without a composer sort after the named ones. */
+function byText(a: string, b: string): number {
+  const x = a.trim();
+  const y = b.trim();
+  if (!x || !y) return Number(!x) - Number(!y);
+  return collator.compare(x, y);
+}
+
+/** Records in the chosen order; ties fall back to title, then to the most recent edit. */
+export function orderRecords(records: ScoreRecord[], sort: ScoreSort): ScoreRecord[] {
+  if (sort === 'recent') return sortRecords(records);
+  return [...records].sort(
+    (a, b) =>
+      (sort === 'composer' ? byText(a.composer, b.composer) : 0) || byText(a.title, b.title) || b.updatedAt - a.updatedAt,
+  );
+}
+
 /** Instrument names, a piano's two staves counted once: "Violin, Cello and Piano", or "Violin, Viola and 3 more". */
 export function instrumentSummary(score: Score, max = 3): string {
   const names = score.parts.filter((_, i) => !isGroupEnd(score.parts, i)).map((p) => p.name || 'Instrument');
