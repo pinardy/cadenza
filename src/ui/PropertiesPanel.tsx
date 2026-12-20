@@ -19,6 +19,7 @@ import { canCross } from '../model/staves';
 import { rehearsalLabels } from '../model/textmarks';
 import { textAt } from '../model/text';
 import { partShift, toWritten } from '../model/written';
+import { canBeam, type BeamMode, type StemDir } from '../model/stems';
 import type { Articulation, DurationBase, Dynamic, NoteEvent, NoteHead, Offset, Pitch, Score, Selection } from '../model/types';
 import {
   accidental,
@@ -42,6 +43,8 @@ import {
   setItemDynamic,
   setItemOffset,
   setItemText,
+  setBeam,
+  setStem,
   setTempoAtBar,
   tie,
   toggleDot,
@@ -317,6 +320,18 @@ const ARTICULATIONS: { id: Articulation; label: string; sign: string }[] = [
   { id: 'downbow', label: 'Down bow', sign: '\uE610' },
 ];
 
+// Stems and beams
+const STEMS: { id: '' | StemDir; label: string }[] = [
+  { id: '', label: 'Automatic' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+];
+const BEAMS: { id: '' | BeamMode; label: string }[] = [
+  { id: '', label: 'Automatic' },
+  { id: 'break', label: 'Start a new beam' },
+  { id: 'join', label: 'Join to the beam before' },
+  { id: 'none', label: 'No beam' },
+];
 const DYNAMICS: Dynamic[] = ['pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'ffff', 'sf', 'sfz', 'rfz', 'fp'];
 
 function valueName(base: DurationBase, dots: number): string {
@@ -377,6 +392,8 @@ function NoteSection({ score, selection }: { score: Score; selection: Selection 
         options={[...(head === 'mixed' ? [{ id: 'mixed', label: 'Mixed', disabled: true }] : []), { id: '', label: 'Normal' }, ...NOTEHEADS]}
         onChange={(h) => notehead((h || null) as NoteHead | null)}
       />
+      <SelectRow label="Stem" value={ev.stem ?? ''} options={STEMS} onChange={(d) => setStem(d || null)} />
+      {(canBeam(ev) || ev.beam) && <SelectRow label="Beam" value={ev.beam ?? ''} options={BEAMS} onChange={(b) => setBeam(b || null)} />}
       <div className="props-row props-row-wide">
         <span className="props-label" id={`${ev.id}-artics`}>
           Articulations

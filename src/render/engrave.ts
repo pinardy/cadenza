@@ -48,6 +48,8 @@ import { shownFreeTexts } from '../model/freetext';
 import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PaginateOptions, type PageSizeId, type StaffSizeId } from '../model/pages';
 import { addStringMarks, dropDrawnMarks } from './stringmarks';
 import { rehearsalLabels } from '../model/textmarks';
+import { overrideBeams } from './beaming';
+import { hasEngraving, stemSign } from '../model/stems';
 import { drawTremoloBeams, tremoloBeams, tremoloEndpoint, tremoloPlan, unbeamPairs, type TremoloBeams } from './tremolo';
 import type { ViewLayout } from '../model/layouts';
 import { shortName, shownStaves } from '../model/staffHiding';
@@ -370,6 +372,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   const pairs = tremoloPlan(events, (i) => diatonic(clefCentre(clefs[i])), stem);
   // Percussion: a lone voice on a drum staff keeps its stems up.
   const up = !stem && isPercussion(part.instrument);
+  // Stems and beams: a note's own stem direction wins (not on a two-note tremolo or a slash).
+  const own = (i: number) => (events[i].stem && events[i].pitches.length && !pairs.members[i] && !look.slash ? stemSign(events[i].stem) : 0);
   const notes = events.map((ev, i) => {
     const clef = clefs[i];
     const centre = diatonic(clefCentre(clef));
@@ -383,8 +387,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
       dots: ev.dots,
       clef: vexClef(clef),
       octaveShift: clefShift(clef),
-      autoStem: !rest && !stem && !pairs.members[i] && !up,
-      ...(stem ? { stemDirection: stem } : pairs.members[i] ? { stemDirection: pairs.members[i].stem } : up ? { stemDirection: 1 } : {}),
+      autoStem: !rest && !stem && !pairs.members[i] && !up && !own(i),
+      ...(own(i) ? { stemDirection: own(i) } : stem ? { stemDirection: stem } : pairs.members[i] ? { stemDirection: pairs.members[i].stem } : up ? { stemDirection: 1 } : {}),
       alignCenter: !!ev.measureRest,
     };
     const full = pairs.members[i] ? tremoloEndpoint(struct, pairs.members[i].beams) : struct;
@@ -423,6 +427,7 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   tuplets.forEach((t, i) => tupletOwners.set(t, { ev: events[runs[i].first], kind: runs[i].depth === 0 ? 'tuplet' : 'tuplet2' }));
   const voice = new Voice({ numBeats: time.beats, beatValue: time.beatType }).setMode(Voice.Mode.SOFT);
   voice.addTickables(notes);
+  const ownStems = notes.map((n) => ({ dir: n.getStemDirection(), auto: n.isAutoStem() }));
   const beams = unbeamPairs(Beam.generateBeams(notes, { groups: beamGroups(time), ...(stem || up ? { stemDirection: stem || 1 } : {}) }), notes, pairs);
   // Nested tuplets: VexFlow's beat grouping leaves a nested group of short notes unbeamed when a longer
   // note follows it in the same beat; such a group gets a beam of its own.
@@ -432,6 +437,10 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
     if (!run.nested || run.notes.length < 2 || !short || run.notes.some((n) => n.hasBeam())) continue;
     if (runEvents[0].pitches.length === 0 || runEvents[runEvents.length - 1].pitches.length === 0) continue;
     beams.push(new Beam(run.notes, !stem));
+  }
+  // Stems and beams: beams broken, joined or left off by hand, and stems turned by hand, win.
+  if (hasEngraving(events) && !look.slash) {
+    beams.splice(0, beams.length, ...overrideBeams(beams, notes, events, ownStems, stem || (up ? 1 : 0), (i) => !pairs.members[i]));
   }
   // Staves: a beam joining notes on two staves runs between them.
   const cross = crossed.map((c) => c?.step ?? 0);

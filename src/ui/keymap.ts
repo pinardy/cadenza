@@ -122,6 +122,9 @@ type LayerFns = Pick<
   | 'guitarTech'
   // Drag items
   | 'resetPosition'
+  // Stems and beams
+  | 'flipStem'
+  | 'beam'
 > &
   // Review: versions, comments, timeline (src/state/review.ts)
   Pick<typeof Review, 'saveVersionPrompt' | 'addCommentHere' | 'toggleTimeline'> &
@@ -187,6 +190,8 @@ export const FAMILIES: Record<string, string> = {
   octaveLines: 'Octave line from the note to the next (over a passage when one is selected): 8va, 8vb, 15ma, 15mb. Again to remove it',
   mordents: 'Mordent or inverted mordent on the note; again to remove it',
   turns: 'Turn or inverted turn on the note; again to remove it',
+  // Stems and beams
+  beams: 'Start a new beam at the note, join it to the beam before, or no beam (on a passage: beam it as one group, or unbeam it); again for automatic',
   // Staves
   crossStaff: 'Move the note or passage to the other staff of a piano, or back to its own',
   drums: 'Drum staff: write that sound of the drum map (1 bass drum, 2 snare, 3 hi-hat, 4 open hi-hat, 5 crash, 6 ride, 7 to 9 toms, 0 hi-hat pedal)',
@@ -269,6 +274,11 @@ export const COMMANDS: KeyCommand[] = [
   // Guitar and rhythm section: slash notation over the bar or passage (Alt+S; Alt+Shift+S keeps the rhythm).
   { id: 'beatSlashes', label: 'Beat slashes: show the bar or passage as one slash a beat (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true }], strict: true, run: (c) => c.slashes('beat') },
   { id: 'rhythmSlashes', label: 'Rhythm slashes: show the bar or passage as its rhythm with slash heads (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true, shift: true }], strict: true, run: (c) => c.slashes('rhythm') },
+  // --- Stems and beams: X flips the stem (as in Sibelius); Alt + K starts a beam (Shift joins it), Alt + N takes it off.
+  { id: 'flipStem', label: 'Flip the stem: the other way from how it is drawn (with its beam); again for automatic. On a passage, every note flips', group: 'Notes', keys: [{ key: 'x' }], run: (c) => c.flipStem() },
+  { id: 'beamStart', label: 'Start a new beam at the note (on a passage: at its start); again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyK', alt: true }], strict: true, run: (c) => c.beam('break') },
+  { id: 'beamJoin', label: 'Join the note to the beam before it (on a passage: beam it as one group); again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyK', alt: true, shift: true }], run: (c) => c.beam('join') },
+  { id: 'beamNone', label: 'No beam: the note (or every note of the passage) gets its own flag; again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyN', alt: true }], strict: true, run: (c) => c.beam('none') },
   // --- Lines and ornaments: octave lines on Alt + 8 and 9 (Shift for below), ornaments on Alt + letters.
   { id: 'octave8va', label: '8va: an octave line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true }], strict: true, run: (c) => c.octaveLine('8va') },
   { id: 'octave8vb', label: '8vb: an octave-lower line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true, shift: true }], run: (c) => c.octaveLine('8vb') },

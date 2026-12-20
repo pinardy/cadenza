@@ -149,6 +149,9 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (e.altKey && !mod && e.code === 'KeyL') cmd.guitarTech(e.shiftKey ? 'slideInOut' : 'slide');
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyV') cmd.guitarTech('vibrato');
   else if (e.altKey && !mod && e.code === 'KeyU') cmd.guitarTech(e.shiftKey ? 'ring' : 'pm');
+  // Stems and beams (added with the stems and beams work).
+  else if (e.altKey && !mod && e.code === 'KeyK') cmd.beam(e.shiftKey ? 'join' : 'break');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyN') cmd.beam('none');
   // Percussion: Shift + a digit key writes a drum sound.
   else if (e.shiftKey && !mod && !e.altKey && /^Digit\d$/.test(e.code)) cmd.drumSound((Number(e.code.slice(5)) + 9) % 10);
   else if (mod || e.altKey) handled = false;
@@ -166,6 +169,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (lower === 'h') cmd.hairpin(e.shiftKey ? 'dim' : 'cresc');
   else if (lower === 'l') cmd.gliss(e.shiftKey ? 'wavy' : 'straight');
   else if (lower === 'n') cmd.togglePencil();
+  else if (lower === 'x') cmd.flipStem();
   else if (lower === 'r' && !e.shiftKey) cmd.repeatSelection();
   else if (key === 'Delete' || key === 'Backspace') cmd.deleteSelected();
   else if (key === ' ') cmd.togglePlayback();
@@ -309,6 +313,11 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Alt+V', () => press('v', { alt: true }, '√'), {}, ['guitarTech("vibrato")']],
   ['Alt+U', () => press('u', { alt: true }), {}, ['guitarTech("pm")']],
   ['Alt+Shift+U', () => press('u', { alt: true, shift: true }), {}, ['guitarTech("ring")']],
+  // Stems and beams
+  ['X', () => press('x'), {}, ['flipStem()']],
+  ['Alt+K', () => press('k', { alt: true }, '˚'), {}, ['beam("break")']],
+  ['Alt+Shift+K', () => press('k', { alt: true, shift: true }), {}, ['beam("join")']],
+  ['Alt+N', () => press('n', { alt: true }, 'Dead'), {}, ['beam("none")']],
   ['N', () => press('n'), {}, ['togglePencil()']],
   ['↑', () => press('ArrowUp'), {}, ['nudge(1)']],
   ['↓', () => press('ArrowDown'), {}, ['nudge(-1)']],
