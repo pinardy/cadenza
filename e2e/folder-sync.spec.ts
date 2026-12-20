@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The score library kept in a folder (Chrome and Edge). Playwright cannot drive the folder picker,
 // so it is replaced with one that answers with a real folder of the browser's own private file
-// system (OPFS): the same kind of handle, read and written the same way.
+// system (OPFS): the same kind of handle, read and written the same way. Only keeping the handle
+// in IndexedDB is stood in for (see the start of each test).
 
 const FOLDER = 'Music scores';
 
@@ -66,8 +67,25 @@ const putFile = (page: Page, file: string, text: string) =>
 test('keeps the library in a folder: writes each score, brings new files in, stays linked after a reload', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
   await page.addInitScript((name) => {
-    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
+    const folder = navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(name, { create: true }));
+    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = () => folder;
+    // The app keeps the folder's handle in IndexedDB. A handle of the private file system put there ends
+    // the page in headless Chromium on CI (a handle of a folder on disk does not), so a marker is kept
+    // in its place and the handle is given back when the marker is read.
+    let handle: FileSystemDirectoryHandle | undefined;
+    void folder.then((h) => (handle = h));
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      return put.call(this, value instanceof FileSystemDirectoryHandle ? { testFolder: true } : value, key);
+    };
+    const result = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!.get!;
+    Object.defineProperty(IDBRequest.prototype, 'result', {
+      configurable: true,
+      get(this: IDBRequest) {
+        const value: unknown = result.call(this);
+        return value && (value as { testFolder?: boolean }).testFolder ? handle : value;
+      },
+    });
   }, FOLDER);
   await start(page);
   await menu(page, 'Open the example score');
@@ -129,8 +147,25 @@ test('keeps the library in a folder: writes each score, brings new files in, sta
 test('after a reload that needs permission again, asks only once Reconnect folder is clicked', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', CHROMIUM_ONLY);
   await page.addInitScript((name) => {
-    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = async () =>
-      (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true });
+    const folder = navigator.storage.getDirectory().then((root) => root.getDirectoryHandle(name, { create: true }));
+    (window as unknown as { showDirectoryPicker: () => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker = () => folder;
+    // The app keeps the folder's handle in IndexedDB. A handle of the private file system put there ends
+    // the page in headless Chromium on CI (a handle of a folder on disk does not), so a marker is kept
+    // in its place and the handle is given back when the marker is read.
+    let handle: FileSystemDirectoryHandle | undefined;
+    void folder.then((h) => (handle = h));
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (value: unknown, key?: IDBValidKey) {
+      return put.call(this, value instanceof FileSystemDirectoryHandle ? { testFolder: true } : value, key);
+    };
+    const result = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'result')!.get!;
+    Object.defineProperty(IDBRequest.prototype, 'result', {
+      configurable: true,
+      get(this: IDBRequest) {
+        const value: unknown = result.call(this);
+        return value && (value as { testFolder?: boolean }).testFolder ? handle : value;
+      },
+    });
     // As Chrome does for a folder on disk after a restart: 'prompt' until asked from a click.
     if (sessionStorage.getItem('test:ask')) {
       const proto = FileSystemDirectoryHandle.prototype as unknown as { queryPermission(): Promise<string>; requestPermission(): Promise<string> };
