@@ -56,3 +56,43 @@ export async function shareOrDownload(f: ShareableFile, title?: string): Promise
   download(f.name, f.data, f.mime);
   return 'downloaded';
 }
+
+// --- Links (src/io/shareLink.ts makes them) ---
+
+/** Whether this browser has a share sheet that takes a link. */
+export function canShareLinks(): boolean {
+  return typeof nav()?.share === 'function';
+}
+
+/** Hand a link to the share sheet. Call it straight from a click. 'failed' when the sheet would not take it. */
+export async function shareLinkUrl(url: string, title?: string): Promise<'shared' | 'cancelled' | 'failed'> {
+  try {
+    await nav()?.share?.({ url, title });
+    return 'shared';
+  } catch (err) {
+    return (err as { name?: string } | null)?.name === 'AbortError' ? 'cancelled' : 'failed';
+  }
+}
+
+/** Copy text to the clipboard. Call it straight from a click. False when the browser would not. */
+export async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // No clipboard API (an insecure page, an old browser) or it was refused: the older way.
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand('copy');
+  } catch {
+    return false;
+  } finally {
+    area.remove();
+  }
+}
