@@ -10,7 +10,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 - 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
 - 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar, bass and ukulele tablature and techniques, cues and ossias.
-- ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, and drag any mark into place. Undo survives reloads.
+- ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, find and replace text (lyrics, chord symbols, text marks and titles), and drag any mark into place. Undo survives reloads.
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
 - 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part: one page per sheet, two side by side (2-up), or a booklet to print double-sided and fold.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
@@ -50,6 +50,7 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | `T` / `S` / `P` | Tie / slur / triplet |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
+| `Ctrl` + `H` (or `Ctrl` + `F`) | Find and replace text |
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
 | `Ctrl` + `=` / `-` / `0`, `Ctrl` + scroll | Zoom in / out / back to 100% |
 | `Ctrl` + `Alt` + `G` | Go to a bar number or rehearsal mark |

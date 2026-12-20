@@ -15,6 +15,7 @@ export * from './commands/items';
 export * from './commands/structure';
 export * from './commands/clipboard';
 export * from './commands/filters';
+export * from './commands/findReplace';
 export * from './commands/tools';
 export * from './commands/view';
 export * from './commands/playback';

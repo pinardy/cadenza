@@ -89,6 +89,9 @@ export interface EditorState {
   filterDialog: boolean;
   /** The Go to bar dialog is open. */
   goToBarDialog: boolean;
+  // --- Find and replace ---
+  /** The Find and replace panel is open (src/ui/FindReplacePanel.tsx). */
+  findReplace: boolean;
   // --- Desktop layout: the docked side panel (src/ui/SidePanel.tsx) ---
   /** The side panel (keypad, Properties) is shown on desktop. Kept in this browser. */
   sidePanel: boolean;
@@ -279,6 +282,7 @@ function initialState(): EditorState {
     filtered: null,
     filterDialog: false,
     goToBarDialog: false,
+    findReplace: false,
     sidePanel: prefs.sidePanel !== false,
     sidePanelWidth: clampPanelWidth(prefs.sidePanelWidth ?? SIDE_PANEL_WIDTH),
     keypadHeight: clampKeypadHeight(prefs.keypadHeight),

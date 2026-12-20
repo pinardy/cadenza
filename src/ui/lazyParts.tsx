@@ -20,6 +20,7 @@ const LazyFilterBar = preloadable(() => import('./FilterDialog').then((m) => m.F
 const LazyTimeline = preloadable(() => import('./Timeline').then((m) => m.Timeline));
 const LazyMovementSwitcher = preloadable(() => import('./MovementsControls').then((m) => m.MovementSwitcher));
 const LazyTextEntryInScore = preloadable(() => import('./TextEntry').then((m) => m.TextEntryInScore));
+const LazyFindReplacePanel = preloadable(() => import('./FindReplacePanel').then((m) => m.FindReplacePanel));
 const LazyTextEntryBar = preloadable(() => import('./TextEntry').then((m) => m.TextEntryBar));
 
 /** The part-writing check's panel, while a check is open. */
@@ -62,7 +63,12 @@ export function TextEntryBar() {
   return <LazyTextEntryBar />;
 }
 
-const ALL = [LazyCheckPanel, LazyCheckMarks, LazyFilterHost, LazyFilterBar, LazyTimeline, LazyMovementSwitcher, LazyTextEntryInScore, LazyTextEntryBar];
+/** Find and replace, beside the score while open. */
+export function FindReplacePanel() {
+  return useEditor((s) => s.findReplace) ? <LazyFindReplacePanel /> : null;
+}
+
+const ALL = [LazyCheckPanel, LazyCheckMarks, LazyFilterHost, LazyFilterBar, LazyTimeline, LazyMovementSwitcher, LazyTextEntryInScore, LazyTextEntryBar, LazyFindReplacePanel];
 
 /** Fetch every part above once the page has nothing else to do. */
 export function preloadOnIdle(): void {
