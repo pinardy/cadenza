@@ -22,6 +22,8 @@ import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands
 import { openFilter } from '../state/commands';
 // Go to bar
 import { openGoToBar } from '../state/commands';
+// Re-input pitches
+import { toggleReinput } from '../state/commands';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { realParts } from '../model/staves';
 import { embedded } from '../env';
@@ -106,6 +108,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
   // Staves: cross-staff notes, cues and ossias work on the selected note or passage.
   const hasTarget = useEditor((s) => !!s.selection || !!s.range);
   const hasClip = useEditor((s) => !!s.clipboard);
+  const reinputOn = useEditor((s) => !!s.reinput);
   // Pencil marks
   const pencilOn = usePencil((s) => s.on);
   const pencilHidden = usePencil((s) => s.hidden);
@@ -251,6 +254,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {item('Select all', selectAll, hint('selectAll'))}
               {onTranspose && item('Transpose…', onTranspose)}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
+              {(hasTarget || reinputOn) && item(reinputOn ? 'Stop re-input' : 'Re-input pitches', toggleReinput, hint('reinput'))}
               {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}
             </>
           ))}

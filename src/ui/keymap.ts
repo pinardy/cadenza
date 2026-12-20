@@ -69,6 +69,9 @@ type LayerFns = Pick<
   | 'rehearsalMark'
   | 'pedal'
   | 'togglePencil'
+  // Re-input pitches
+  | 'toggleReinput'
+  | 'stopReinput'
   | 'setVoice'
   | 'deleteSelected'
   | 'repeatSelection'
@@ -134,7 +137,7 @@ export interface CommandLayer extends LayerFns {
   toggleRecording(): void;
   /** Microphone input: start listening in the mode chosen, or stop (src/state/micInput.ts). */
   toggleMic(): void;
-  state(): { playing: boolean; range: unknown; pencil: boolean };
+  state(): { playing: boolean; range: unknown; pencil: boolean; reinput?: unknown };
   help(): void;
   /** Performance mode: the score full screen for reading on a stand (src/state/performance.ts). */
   perform(): void;
@@ -236,6 +239,8 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'appoggiatura', label: 'Appoggiatura: a grace note without a slash', group: 'Notes', keys: [{ code: 'Slash', alt: true }], run: (c) => c.addGrace(false) },
   { id: 'delete', label: 'Turn the note into a rest (or remove the grace note)', group: 'Notes', keys: [{ key: 'Delete' }, { key: 'Backspace' }], run: (c) => c.deleteSelected() },
   { id: 'pencil', label: 'Write mode: click the staff to place notes', group: 'Notes', keys: [{ key: 'n' }], run: (c) => c.togglePencil() },
+  // Re-input pitches: Ctrl + Shift + I, as in Sibelius (the page takes it before the browser's developer tools).
+  { id: 'reinput', label: 'Re-input pitches: keep the rhythm and type new pitches over the notes, from the selected note or passage. Esc stops', group: 'Notes', keys: [{ key: 'i', ctrl: true, shift: true }], run: (c) => c.toggleReinput() },
   // --- Percussion: Shift + 1 … Shift + 0 write the drum map's sounds in turn (the physical keys, whatever Shift types).
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
     (n): KeyCommand => ({
@@ -371,13 +376,14 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'microphone', label: 'Microphone: sing or play notes in, in the mode chosen under Practice (again or Esc stops)', group: 'Playback', keys: [{ code: 'KeyI', alt: true }], strict: true, run: (c) => c.toggleMic() },
   {
     id: 'escape',
-    label: 'Stop, clear the passage, leave Write mode, or clear the selection',
+    label: 'Stop, clear the passage, leave re-input or Write mode, or clear the selection',
     group: 'Playback',
     keys: [{ key: 'Escape' }],
     run: (c) => {
       const s = c.state();
       if (s.playing) c.stopPlayback();
       else if (s.range) c.clearRange();
+      else if (s.reinput) c.stopReinput();
       else if (s.pencil) c.togglePencil();
       else c.select(null);
     },

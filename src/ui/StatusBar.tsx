@@ -16,7 +16,7 @@ import { findOwner, ITEM_LABELS, parseItemKey } from '../model/offsets';
 import type { Score, Selection, VoiceNo } from '../model/types';
 import { nextVoice } from '../model/voices';
 import { displayShift } from '../model/written';
-import { openGoToBar, resetZoom, setPageSettings, setView, setVoice, setZoom, toggleConcertPitch, zoomIn, zoomOut } from '../state/commands';
+import { openGoToBar, resetZoom, stopReinput, setPageSettings, setView, setVoice, setZoom, toggleConcertPitch, zoomIn, zoomOut } from '../state/commands';
 import { useFileStatus, type FileStatus } from '../state/fileStatus';
 import { store, useEditor } from '../state/store';
 import { placeLabel, staffName, valueWords } from './describe';
@@ -34,6 +34,8 @@ export interface StatusState {
   zoom: number;
   playing: boolean;
   playhead: PlayPosition | null;
+  /** Re-input pitches is on. */
+  reinput?: boolean;
 }
 
 /** "Bar 5, beat 2 · F♯5 quarter note · Soprano", "Bars 3–6, 2 staves selected", "No selection". */
@@ -85,6 +87,8 @@ export function statusText(s: StatusState, page: PagePosition | null = null, fil
     page: page && page.of > 0 ? `Page ${page.at} of ${page.about ? 'about ' : ''}${page.of}` : null,
     zoom: `${Math.round(s.zoom * 100)}%`,
     file: file ? (file.edited ? 'Unsaved changes' : 'Saved') : null,
+    // Re-input pitches: the mode is on (the chip leaves it).
+    mode: s.reinput ? 'Re-input pitches' : null,
   };
 }
 
@@ -377,10 +381,11 @@ export function StatusBar() {
   const zoom = useEditor((s) => s.zoom);
   const playing = useEditor((s) => s.playing);
   const playhead = useEditor((s) => s.playhead);
+  const reinput = useEditor((s) => !!s.reinput);
   const pageView = useEditor((s) => s.page.pageView);
   const page = usePagePosition(pageView);
   const file = useFileStatus();
-  const t = statusText({ score, selection, range, item, view, concertPitch, zoom, playing, playhead }, page, file);
+  const t = statusText({ score, selection, range, item, view, concertPitch, zoom, playing, playhead, reinput }, page, file);
   const voice = playing ? null : selectedVoice({ score, selection, range, item });
 
   return (
@@ -392,6 +397,11 @@ export function StatusBar() {
       {voice && (
         <button type="button" className={`status-item status-voice in-voice${voice}`} title={`Writing in voice ${voice}. Click for voice ${nextVoice(voice)} (Alt + 1 to 4)`} onClick={() => setVoice(nextVoice(voice))}>
           Voice {voice}
+        </button>
+      )}
+      {t.mode && (
+        <button type="button" className="status-item is-on" title="Re-input pitches is on: type or play the new pitches. Click (or Esc) to stop" onClick={stopReinput}>
+          {t.mode}
         </button>
       )}
       <span className="status-gap" />

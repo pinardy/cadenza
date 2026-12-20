@@ -32,12 +32,13 @@ interface Ctx {
   range: boolean;
   pencil: boolean;
   embedded: boolean;
+  reinput?: boolean;
 }
 
 function stubLayer(ctx: Ctx, calls: string[], onHelp?: () => void): CommandLayer {
   const handler: ProxyHandler<object> = {
     get(_t, name: string) {
-      if (name === 'state') return () => ({ playing: ctx.playing, range: ctx.range ? {} : null, pencil: ctx.pencil });
+      if (name === 'state') return () => ({ playing: ctx.playing, range: ctx.range ? {} : null, pencil: ctx.pencil, reinput: ctx.reinput ? {} : null });
       if (name === 'embedded') return ctx.embedded;
       if (name === 'help') return () => (onHelp ? onHelp() : calls.push('help()'));
       if (name === 'then') return undefined;
@@ -100,6 +101,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && e.shiftKey && !e.altKey && lower === 'p') cmd.resetPosition();
   // Microphone input
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyI') cmd.toggleMic();
+  // Re-input pitches
+  else if (mod && e.shiftKey && !e.altKey && lower === 'i') cmd.toggleReinput();
   else if (mod && !e.altKey && lower === 'x') cmd.cutSelection();
   else if (mod && !e.altKey && lower === 'v') void cmd.paste();
   else if ((key === 'ArrowUp' || key === 'ArrowDown') && e.shiftKey && e.altKey) cmd.extendRangeStaff(key === 'ArrowUp' ? -1 : 1);
@@ -174,6 +177,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
     const s = store.get();
     if (s.playing) cmd.stopPlayback();
     else if (s.range) cmd.clearRange();
+    else if (s.reinput) cmd.stopReinput();
     else if (s.pencil) cmd.togglePencil();
     else cmd.select(null);
   } else handled = false;
@@ -366,6 +370,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Escape while playing', () => press('Escape'), { playing: true, range: true, pencil: true }, ['stopPlayback()']],
   ['Escape with a range', () => press('Escape'), { range: true, pencil: true }, ['clearRange()']],
   ['Escape in write mode', () => press('Escape'), { pencil: true }, ['togglePencil()']],
+  ['Escape in re-input', () => press('Escape'), { reinput: true, pencil: true }, ['stopReinput()']],
+  ['Ctrl+Shift+I', () => press('i', { ctrl: true, shift: true }), {}, ['toggleReinput()']],
   ['Escape otherwise', () => press('Escape'), {}, ['select(null)']],
   ['?', () => press('/', { shift: true }), {}, ['help()']],
   // Review: versions, comments, timeline

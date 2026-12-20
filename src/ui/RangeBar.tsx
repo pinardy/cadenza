@@ -7,6 +7,8 @@ import { ArrangeItems } from './ArrangeDialog';
 import { touch } from './guide';
 // Filters
 import { openFilter } from '../state/commands';
+// Re-input pitches
+import { startReinput } from '../state/commands';
 import { FilterBar } from './lazyParts';
 import { useMenuKeys } from './menuKeys';
 
@@ -88,6 +90,7 @@ export function RangeBar({ onTranspose }: { onTranspose: () => void }) {
       )}
       {button('Ossia', () => addOssia(true))}
       {button('Filter…', openFilter, hint('Ctrl Shift Alt F'))}
+      {button('Re-input', startReinput, hint('Ctrl Shift I'))}
       {piano && button('Staff ↑', () => crossStaff(-1), hint('Ctrl Shift ↑'))}
       {piano && button('Staff ↓', () => crossStaff(1), hint('Ctrl Shift ↓'))}
       {button('Delete', deleteRange, hint('Del'))}
