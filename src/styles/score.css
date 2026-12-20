@@ -176,14 +176,22 @@
   line-height: 1.6;
 }
 
+/* Key caps follow the theme (dimmed on the dark desk and in dark dialogs)... */
 kbd {
   font: inherit;
   font-size: 0.9em;
   font-weight: 600;
   padding: 1px 6px;
-  border: 1px solid #cfd5df;
+  border: 1px solid var(--line);
   border-bottom-width: 2px;
   border-radius: 5px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* ...except on the white paper (the start hint in continuous view), which stays light. */
+.paper:not(.is-pages) > .paper-hint kbd {
+  border-color: #cfd5df;
   background: #fff;
   color: #18202e;
 }
