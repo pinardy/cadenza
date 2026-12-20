@@ -630,7 +630,7 @@ input[type='range'] {
   width: 44px;
   height: 42px;
   border-radius: var(--r-sm);
-  background: var(--paper);
+  background: var(--paper-thumb);
   box-shadow: 0 0 0 1px var(--line-soft);
 }
 

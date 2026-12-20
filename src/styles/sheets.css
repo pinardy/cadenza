@@ -117,7 +117,7 @@
   overflow: hidden;
   border: 1px solid var(--line-soft);
   border-radius: 6px;
-  background: #fff;
+  background: var(--paper-thumb);
 }
 
 .lib-thumb svg {
