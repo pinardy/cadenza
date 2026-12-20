@@ -11,7 +11,7 @@ import type { EditResult } from './edit';
 import { fretEvent, fretOptions, isFretted, tuningOf, type Tuning } from './guitar';
 import { nextInVoice } from './gliss';
 import { midi } from './pitch';
-import { clone, lane, locate } from './score';
+import { clone, lane, locate, fork, ownMeasure } from './score';
 import type { GuitarTech, NoteEvent, Part, Score, Selection } from './types';
 
 /** What each guitar key does (and the argument of the guitarTech command). */
@@ -139,9 +139,9 @@ export function stepPosition(ev: NoteEvent, tuning: Tuning): void {
 export function toggleTech(src: Score, sel: Selection, key: GuitarKey): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || !loc.event.pitches.length) return null;
-  const score = clone(src);
+  const score = fork(src);
   const part = score.parts[loc.partIdx];
-  const ev = lane(part.measures[loc.measureIdx], loc.voice)[loc.eventIdx];
+  const ev = lane(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice)[loc.eventIdx];
   if (key === 'position') {
     if (!isFretted(part.instrument)) return null;
     const before = JSON.stringify(ev.gtr ?? null);

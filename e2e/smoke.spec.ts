@@ -7,8 +7,11 @@ import { expect, test, type Download, type Page } from '@playwright/test';
 const KEYBOARD_ONLY = 'keyboard shortcuts and a mouse wheel: not how a phone is used';
 
 let errors: string[] = [];
-/** Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint). */
-const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized/;
+/**
+ * Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint),
+ * and reports a download of an instrument's sounds cut short by a reload as failing "access control checks".
+ */
+const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized|\/sounds\/[\w-]+\/\d+\.mp3 due to access control checks/;
 
 test.beforeEach(async ({ page }) => {
   errors = [];
@@ -534,6 +537,9 @@ test('exports a PDF as a booklet and two-up: two pages on each landscape sheet',
   expect(pdfPageSizes(await pdfText(await download))).toEqual(Array(pages).fill([595, 842]));
 });
 
+/** The score has a selection and takes notes: wait for it before typing (WebKit can be a moment later than the Play button). */
+const readyToType = (page: Page) => expect(page.locator('.status-bar')).toContainText(/Bar \d/);
+
 test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed twice on the keypad', async ({ page, isMobile }) => {
   const heads = page.locator('.engraving .vf-notehead');
   const before = await heads.count();
@@ -548,6 +554,7 @@ test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed t
     await pad.getByRole('button', { name: 'Piano keys' }).click();
     for (const note of ['C5', 'D5', 'E5', 'F5']) await page.getByRole('button', { name: note, exact: true }).click();
   } else {
+    await readyToType(page);
     await page.keyboard.press('Backquote');
     for (const letter of 'cdef') await page.keyboard.press(letter);
   }
@@ -564,4 +571,27 @@ test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed t
     await page.keyboard.press('1');
     await expect(page.locator('.status-bar')).toContainText('32nd note');
   }
+});
+
+test('autosave: a note typed just before a reload is still there, with the score library and without it', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
+  /** The notes on the page, by where their heads are. */
+  const notes = () => page.locator('.engraving .vf-notehead').evaluateAll((heads) => heads.map((h) => Math.round(h.getBoundingClientRect().y)).join(' '));
+  const typeAndReload = async (key: string) => {
+    await readyToType(page);
+    const before = await notes();
+    await page.keyboard.press(key);
+    await expect.poll(notes).not.toBe(before);
+    const typed = await notes();
+    // Sooner than the autosave's pause: leaving the page saves.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
+    await expect.poll(notes).toBe(typed);
+  };
+  await typeAndReload('c');
+  // No IndexedDB (some private windows): the score is kept in localStorage alone.
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { configurable: true, get: () => undefined }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
+  await typeAndReload('g');
 });

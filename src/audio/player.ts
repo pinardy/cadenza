@@ -7,7 +7,7 @@ import { drumKit } from '../model/percussion';
 import type { Pitch, Score } from '../model/types';
 import { DEFAULT_PRACTICE, practicePlan, type PlayPlan, type PracticeSettings } from './practice';
 import { Synth, impulseResponse } from './synth';
-import { liveSampler, prepareInstrument, prepareScore } from './sounds';
+import { liveSampler, prepareCachedInstrument, prepareInstrument, prepareScore } from './sounds';
 import { MixGraph } from './mixer';
 import { DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, type ClickSound } from './clickSounds';
 import { soundingKey, type PlayPosition } from './timeline';
@@ -38,7 +38,8 @@ class Player {
   private raf: number | null = null;
   playing = false;
 
-  private ensure(): { ctx: AudioContext; synth: Synth } {
+  /** `wake`: resume a suspended context (only from a key press or click, where browsers allow it at once). */
+  private ensure(wake = true): { ctx: AudioContext; synth: Synth } {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctor();
@@ -51,8 +52,31 @@ class Player {
       this.synth = new Synth(this.ctx, this.master);
       this.synth.sampler = liveSampler();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // A resume browsers hold back (Firefox, outside a click) is rejected when the page goes away: not an error.
+    if (wake && this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
     return { ctx: this.ctx, synth: this.synth as Synth };
+  }
+
+  /**
+   * Get ready to audition an instrument, at an idle moment rather than on the first keypress: build
+   * the audio graph (the reverb alone takes tens of milliseconds) and decode the instrument's sounds
+   * if they are already downloaded. Returns false when it is too early to (no click or key yet:
+   * browsers do not let audio start before one), so the caller can ask again later.
+   */
+  warm(instrumentId: string): boolean {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.userActivation?.hasBeenActive) return false;
+    const run = () => {
+      try {
+        // Built but not resumed: the first note resumes it, from its key press.
+        this.ensure(false);
+        void prepareCachedInstrument(instrumentId).catch(() => undefined);
+      } catch {
+        // Audio is optional feedback.
+      }
+    };
+    if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2000 });
+    else window.setTimeout(run, 200);
+    return true;
   }
 
   /** Sound a note or chord once, as feedback while writing. */

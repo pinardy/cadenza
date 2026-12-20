@@ -76,12 +76,21 @@ function decode(data: ArrayBuffer): Promise<AudioBuffer> {
 }
 
 /** Fold a stereo recording to one channel: half the memory, and the reverb adds the space back. */
-function toMono(buffer: AudioBuffer): AudioBuffer {
+export function toMono(buffer: AudioBuffer): AudioBuffer {
   if (buffer.numberOfChannels < 2 || typeof AudioBuffer === 'undefined') return buffer;
   try {
     const mono = new AudioBuffer({ length: buffer.length, numberOfChannels: 1, sampleRate: buffer.sampleRate });
     const out = mono.getChannelData(0);
     const n = buffer.numberOfChannels;
+    if (n === 2) {
+      // Stereo, the usual case, in one pass. Same arithmetic as the general loop below, so the
+      // same samples to the last bit: half the left added to zero and rounded to 32 bits (the
+      // zero matters only to the sign of a silent sample), plus half the right.
+      const left = buffer.getChannelData(0);
+      const right = buffer.getChannelData(1);
+      for (let i = 0; i < out.length; i++) out[i] = Math.fround(0 + left[i] * 0.5) + right[i] * 0.5;
+      return mono;
+    }
     for (let ch = 0; ch < n; ch++) {
       const data = buffer.getChannelData(ch);
       for (let i = 0; i < data.length; i++) out[i] += data[i] / n;
@@ -100,13 +109,14 @@ const io: BankIO = {
 
 export const bank = new SampleBank(manifest, io);
 
-/** Look in the offline cache for packs that are already downloaded. */
-export async function refreshCached(): Promise<void> {
+/** Look in the offline cache for packs that are already downloaded (all of them, or just `only`). */
+export async function refreshCached(only?: string[]): Promise<void> {
   if (typeof caches === 'undefined') return;
   const cache = await caches.open(SOUND_CACHE).catch(() => null);
   if (!cache) return;
   const keys = new Set((await cache.keys()).map((r) => r.url));
-  const found = manifest.packs.filter((p) => p.samples.every((s) => keys.has(io.url(manifest.base + s.file)))).map((p) => p.id);
+  const packs = only ? manifest.packs.filter((p) => only.includes(p.id)) : manifest.packs;
+  const found = packs.filter((p) => p.samples.every((s) => keys.has(io.url(manifest.base + s.file)))).map((p) => p.id);
   bank.markCached(found);
 }
 
@@ -122,7 +132,11 @@ export function packsForScore(score: Score): string[] {
 
 /** Start downloading what a score needs, without waiting. */
 export function prepareScore(score: Score): void {
-  if (soundMode() === 'sampled') bank.ensure(packsForScore(score), true);
+  if (soundMode() !== 'sampled') return;
+  const ids = packsForScore(score);
+  // These stay decoded while other packs come and go (see SampleBank.keep).
+  bank.keep(ids);
+  bank.ensure(ids, true);
 }
 
 /** Start downloading one instrument's sounds (when it is auditioned). */
@@ -138,7 +152,22 @@ export function prepareInstrument(instrument: string): void {
  */
 export async function waitForScore(score: Score, wanted = bank): Promise<void> {
   if (soundMode() !== 'sampled') return;
-  await wanted.loadAll(packsForScore(score));
+  const ids = packsForScore(score);
+  wanted.keep(ids);
+  await wanted.loadAll(ids);
+}
+
+/**
+ * Get an instrument's sounds decoded ahead of the first note, when that costs no download: only if
+ * its pack is already in the offline cache. Otherwise nothing happens, and the pack downloads when
+ * the instrument is first heard, as before.
+ */
+export async function prepareCachedInstrument(instrument: string, source: SampleBank = bank, look: (ids: string[]) => Promise<void> = refreshCached): Promise<void> {
+  if (soundMode() !== 'sampled') return;
+  const id = packFor(instrument);
+  if (!id || !source.has(id) || source.statusOf(id).state !== 'idle') return;
+  if (!source.statusOf(id).cached) await look([id]);
+  if (source.statusOf(id).cached) source.ensure([id]);
 }
 
 // --- The sampler the synth asks --------------------------------------------------------------

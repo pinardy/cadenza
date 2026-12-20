@@ -3,15 +3,15 @@
  * numbers and rehearsal marks. (Tempo and expression text, fingering and verse 2 are typed: text.ts.)
  */
 import type { EditResult } from './edit';
-import { clone, lane, locate } from './score';
+import { clone, lane, locate, fork, ownMeasure } from './score';
 import type { NoteEvent, Score, Selection } from './types';
 import { stringCount } from './guitar';
 
 function editAt(src: Score, sel: Selection, change: (ev: NoteEvent) => void, notesOnly = true): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || (notesOnly && !loc.event.pitches.length)) return null;
-  const score = clone(src);
-  const ev = lane(score.parts[loc.partIdx].measures[loc.measureIdx], loc.voice)[loc.eventIdx];
+  const score = fork(src);
+  const ev = lane(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice)[loc.eventIdx];
   change(ev);
   return { score, selection: sel };
 }

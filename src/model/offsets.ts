@@ -11,9 +11,9 @@
  * items have more than one handle: a hairpin moves whole or by either end; a slur by either end or
  * by its arch. Items are named by a key, `group:owner` (owner: the event id, or `m<bar>` for a bar).
  */
-import { clone } from './score';
+import { clone, fork, ownBar, ownMeasure } from './score';
 import type { BarAttrs, ItemOffsets, NoteEvent, Offset, OffsetKind, Score } from './types';
-import { voicesOf } from './voices';
+import { allEvents, voicesOf } from './voices';
 
 export type { ItemOffsets, Offset, OffsetKind } from './types';
 
@@ -153,6 +153,15 @@ export function findOwner(score: Score, owner: string): ItemOwner | null {
   return null;
 }
 
+/** A score to edit (see `fork`) with its own copy of the owner's bar, and the owner in it. */
+function ownOwner(src: Score, found: ItemOwner): { score: Score; target: NoteEvent | BarAttrs } {
+  const score = fork(src);
+  if (found.kind === 'bar') return { score, target: ownBar(score, found.measureIdx) };
+  const partIdx = score.parts.findIndex((p) => p.id === found.partId);
+  const target = allEvents(ownMeasure(score, partIdx, found.measureIdx)).find((e) => e.id === found.ev.id) as NoteEvent;
+  return { score, target };
+}
+
 function offsetsOf(o: ItemOwner): ItemOffsets | undefined {
   return o.kind === 'event' ? o.ev.offsets : o.bar.offsets;
 }
@@ -236,9 +245,8 @@ export function setOffset(src: Score, kind: OffsetKind, owner: string, off: Offs
   const next = off ? tidy(kind, off) : null;
   const now = offsetsOf(found)?.[kind];
   if ((!now && !next) || (now && next && now.dx === next.dx && now.dy === next.dy)) return null;
-  const score = clone(src);
-  const o = findOwner(score, owner) as ItemOwner;
-  writeOffset(o.kind === 'event' ? o.ev : o.bar, kind, next);
+  const { score, target } = ownOwner(src, found);
+  writeOffset(target, kind, next);
   return score;
 }
 
@@ -253,9 +261,8 @@ export function resetItem(src: Score, group: ItemGroup, owner: string): Score | 
   const found = findOwner(src, owner);
   const has = found && GROUP_KINDS[group].some((k) => offsetsOf(found)?.[k]);
   if (!has) return null;
-  const score = clone(src);
-  const o = findOwner(score, owner) as ItemOwner;
-  for (const k of GROUP_KINDS[group]) writeOffset(o.kind === 'event' ? o.ev : o.bar, k, null);
+  const { score, target } = ownOwner(src, found as ItemOwner);
+  for (const k of GROUP_KINDS[group]) writeOffset(target, k, null);
   return score;
 }
 
