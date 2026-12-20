@@ -9,6 +9,7 @@ import {
   instrumentSummary,
   Library,
   memoryBackend,
+  orderRecords,
   searchRecords,
   sortRecords,
   startLibrary,
@@ -158,6 +159,14 @@ describe('sorting, search and labels', () => {
   it('sorts by last edited, newest first', () => {
     const sorted = sortRecords([rec('a', 1), rec('b', 3), rec('c', 2)]);
     expect(sorted.map((r) => r.title)).toEqual(['b', 'c', 'a']);
+  });
+
+  it('orders by title or composer, unnamed ones last', () => {
+    const r = (title: string, composer: string, updatedAt: number): ScoreRecord => ({ ...rec(title, updatedAt), composer });
+    const list = [r('beta', 'Mozart', 1), r('', 'Bach', 4), r('Alpha', '', 2), r('gamma', 'bach', 3)];
+    expect(orderRecords(list, 'title').map((x) => x.title)).toEqual(['Alpha', 'beta', 'gamma', '']);
+    expect(orderRecords(list, 'composer').map((x) => x.title)).toEqual(['gamma', '', 'beta', 'Alpha']);
+    expect(orderRecords(list, 'recent').map((x) => x.title)).toEqual(['', 'gamma', 'Alpha', 'beta']);
   });
 
   it('lists in last-edited order from the library', async () => {
