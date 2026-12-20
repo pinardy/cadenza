@@ -135,6 +135,9 @@ export interface NoteMarks {
   gtr?: GuitarTech;
   // --- Drag items: hand offsets of the marks above (see offsets.ts) ---
   offsets?: ItemOffsets;
+  // --- Stems and beams ---
+  stem?: 'up' | 'down';
+  beam?: 'break' | 'join' | 'none';
 }
 
 function marksOf(ev: NoteEvent): NoteMarks {
@@ -154,6 +157,9 @@ function marksOf(ev: NoteEvent): NoteMarks {
     ...(ev.gtr ? { gtr: ev.gtr } : {}),
     // Drag items: marks keep where they were dragged to.
     ...(ev.offsets ? { offsets: clone(ev.offsets) } : {}),
+    // Stems and beams.
+    ...(ev.stem ? { stem: ev.stem } : {}),
+    ...(ev.beam ? { beam: ev.beam } : {}),
   };
 }
 
@@ -221,7 +227,11 @@ function applyMarks(ev: NoteMarks, marks: NoteMarks, first: boolean, last: boole
     }
     // Drag items: hand offsets go with the marks (lines keep theirs on the note they start on).
     if (marks.offsets) ev.offsets = clone(marks.offsets);
+    // Stems and beams: how the note beams to the one before belongs to where it starts.
+    if (marks.beam) ev.beam = marks.beam;
   }
+  // Stems and beams: every tied piece keeps the stem direction.
+  if (marks.stem) ev.stem = marks.stem;
   if (last && marks.gtr && (marks.gtr.slide || marks.gtr.hopo || marks.gtr.slideOut)) {
     ev.gtr = { ...(ev.gtr ?? {}), ...(marks.gtr.slide ? { slide: marks.gtr.slide } : {}), ...(marks.gtr.hopo ? { hopo: true } : {}), ...(marks.gtr.slideOut ? { slideOut: marks.gtr.slideOut } : {}) };
   }
@@ -289,6 +299,9 @@ function clearMarks(ev: NoteEvent): void {
   delete ev.crossStaff;
   // Drag items
   delete ev.offsets;
+  // Stems and beams
+  delete ev.stem;
+  delete ev.beam;
 }
 
 function isRest(ev: NoteEvent): boolean {

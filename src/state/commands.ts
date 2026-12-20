@@ -20,3 +20,4 @@ export * from './commands/view';
 export * from './commands/playback';
 export * from './commands/files';
 export * from './commands/reinput';
+export * from './commands/stems';

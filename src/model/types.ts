@@ -183,6 +183,15 @@ export interface NoteEvent {
    * down positive), relative to their automatic place. Score-wide (every view). See offsets.ts.
    */
   offsets?: ItemOffsets;
+  // --- Stems and beams (see stems.ts) ---
+  /** The stem points this way whatever the voice or the notes; automatic when left out. A beam takes the first one set among its notes. */
+  stem?: 'up' | 'down';
+  /**
+   * How it beams to the event before it, over automatic beaming (left out): 'break' starts a new
+   * beam here, 'join' beams it to the event before (across a beat, or over a rest), 'none' leaves
+   * it unbeamed with a flag. Beams stay inside the bar.
+   */
+  beam?: 'break' | 'join' | 'none';
 }
 
 // --- Guitar techniques -------------------------------------------------------------------------------

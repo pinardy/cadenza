@@ -318,6 +318,15 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.ossiaRemove', 'Remove ossia', () => cmd.removeOssia(), { disabled: needSel, terms: 'ossia delete' }),
   k('beatSlashes', 'Beat slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
   k('rhythmSlashes', 'Rhythm slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
+  // Stems and beams
+  k('flipStem', 'Flip stem', { disabled: needSel, terms: 'stem direction up down' }),
+  a('stems.up', 'Stem up', () => cmd.setStem('up'), { disabled: needSel, terms: 'stem direction' }),
+  a('stems.down', 'Stem down', () => cmd.setStem('down'), { disabled: needSel, terms: 'stem direction' }),
+  a('stems.auto', 'Automatic stem', () => cmd.setStem(null), { disabled: needSel, terms: 'stem direction reset' }),
+  k('beamStart', 'Start a new beam', { disabled: needSel, terms: 'beam break group' }),
+  k('beamJoin', (c) => (c.s.range ? 'Beam as one group' : 'Join to the previous beam'), { disabled: needSel, terms: 'beam join group middle' }),
+  k('beamNone', (c) => (c.s.range ? 'Unbeam' : 'No beam'), { disabled: needSel, terms: 'beam flag unbeam' }),
+  a('beams.auto', 'Automatic beaming', () => cmd.beam(null), { disabled: needSel, terms: 'beam reset groups' }),
 
   // --- Notations ---
   k('tie', 'Tie', { disabled: needSel }),
@@ -546,6 +555,7 @@ export const MENUS: TopMenu[] = [
       'crossStaffDown',
       { sub: 'ossia', label: 'Ossia', items: ['notes.ossiaPassage', 'notes.ossiaEmpty', 'notes.ossiaRemove'] },
       { sub: 'slashes', label: 'Slashes', items: ['beatSlashes', 'rhythmSlashes'] },
+      { sub: 'stemsBeams', label: 'Stems and beams', items: ['flipStem', 'stems.up', 'stems.down', 'stems.auto', SEP, 'beamStart', 'beamJoin', 'beamNone', 'beams.auto'] },
     ],
   },
   {

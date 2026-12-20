@@ -24,6 +24,7 @@ import type { Offset } from '../model/types';
 import { drumKit, drumSoundFor, headOf, staffLines, type DrumKit } from '../model/percussion';
 import { VERSE_KINDS, verseLyric } from '../model/text';
 import { isTremoloPair } from '../model/tremolo';
+import { beamValues, laneRuns } from '../model/stems';
 // Theory tools: figured bass and Roman numerals.
 import { figuredBassXml, romanXml } from './theoryXml';
 
@@ -175,8 +176,12 @@ function noteXml(
   staff: number | null,
   lyric = '',
   perc: PercPart | null = null,
+  beams: string[] = [],
 ): string {
   const duration = eventTicks(ev, cap) / unit;
+  // Stems and beams: a stem turned by hand, and the beams of a score whose beaming was changed by hand.
+  const stemXml = ev.stem ? `<stem>${ev.stem}</stem>` : '';
+  const beamXml = beams.map((b, n) => `<beam number="${n + 1}">${b}</beam>`).join('');
   // Staves: cue notes are <cue/> notes with a cue-sized type (and no <tie>: <tied> shows their ties).
   const cue = ev.cue ? '<cue/>' : '';
   const lead = `<voice>${voice}</voice>` + (ev.measureRest ? '' : `<type${ev.cue ? ' size="cue"' : ''}>${TYPE_NAMES[ev.base]}</type>${'<dot/>'.repeat(ev.dots)}`);
@@ -199,7 +204,7 @@ function noteXml(
   if (!ev.pitches.length) {
     return (
       `      <note>${cue}<rest${ev.measureRest ? ' measure="yes"' : ''}/><duration>${duration}</duration>` +
-      `${lead}${timeMod}${staffXml}${wrap(tupletMarks)}</note>\n`
+      `${lead}${timeMod}${staffXml}${beamXml}${wrap(tupletMarks)}</note>\n`
     );
   }
   return ev.pitches
@@ -212,7 +217,7 @@ function noteXml(
       return (
         `      <note>${cue}${i > 0 ? '<chord/>' : ''}` +
         pitchXml(p, perc) +
-        `<duration>${duration}</duration>${ev.cue ? '' : ties}${noteInstrumentXml(p, ev, perc)}${lead}${acc}${timeMod}${guitarHeadXml(ev, noteheadXml(p, ev))}${staffXml}` +
+        `<duration>${duration}</duration>${ev.cue ? '' : ties}${noteInstrumentXml(p, ev, perc)}${lead}${acc}${timeMod}${stemXml}${guitarHeadXml(ev, noteheadXml(p, ev))}${staffXml}${i === 0 ? beamXml : ''}` +
         `${wrap(tied + (i === 0 ? slurMarks + glissMarks + tupletMarks + markingsXml(ev.artics ?? []) + tremoloPairXml(ev, prev, next) : '') + stringMarksXml(ev, i) + linesXml(ev, i) + guitarTechXml(ev, i, prev, next, tabFrets.has(ev.id)))}${i === 0 ? lyric : ''}</note>\n`
       );
     })
@@ -412,6 +417,7 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
   // Text leftovers: the same for verses 2 to 5, by verse.
   const joinedVerse = VERSE_KINDS.map(() => block.map(() => VOICES.map(() => false)));
   const rehearsals = rehearsalLabels(score);
+  const beamed = score.parts.some((p) => p.measures.some((mm) => VOICES.some((v) => voiceEvents(mm, v)?.some((e) => e.beam))));
   for (let m = 0; m < score.bars.length; m++) {
     const cap = capacityAt(score, m);
     // Bar structure: a pickup bar is measure 0, marked implicit (it does not count as a bar).
@@ -461,6 +467,8 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
         const accidentals = barAccidentals(events, displayKeyAt(score, part, m, false), before?.tie ? before.pitches : []);
         // Clef changes in the middle of the bar go in front of the note they stand before.
         const clefsBefore = midBarClefs(part, m, cap, VOICES[vi], staff);
+        // Stems and beams: once beaming is changed anywhere, every beam is written out.
+        const beams = beamed ? beamValues(events, laneRuns(score, m, events)) : [];
         let at = 0;
         events.forEach((ev, ei) => {
           xml += clefsBefore.get(at) ?? '';
@@ -493,7 +501,7 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
           if (ev.cueLabel) xml += `      <direction placement="above" id="${CUE_LABEL_PREFIX}${esc(ev.id)}"><direction-type><words font-size="8" font-style="italic">${esc(ev.cueLabel)}</words></direction-type>${staff ? `<staff>${staff}</staff>` : ''}</direction>\n`;
           // Lines and ornaments: an octave line starts before its first event and stops after its last.
           if (vi === 0 && ev.octave) xml += octaveShiftXml(ev.octave, staff, o.octave);
-          xml += noteXml(ev, cap, unit, lane[idx - 1], lane[idx + 1], accidentals[ei].note, si * 4 + vi + 1, crossStaffNumber(ev, staff, block.length), sung, perc);
+          xml += noteXml(ev, cap, unit, lane[idx - 1], lane[idx + 1], accidentals[ei].note, si * 4 + vi + 1, crossStaffNumber(ev, staff, block.length), sung, perc, beams[ei]);
           if (vi === 0 && ev.octaveEnd) xml += octaveStopXml(lane.slice(0, idx + 1), staff);
           if (ev.hairpinEnd) xml += direction(`<wedge type="stop" number="${closing}"${wedgeEnd[si][vi]}/>`);
         });

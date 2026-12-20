@@ -71,7 +71,7 @@ function sub(id: string): SubMenu {
 }
 
 const CLIPBOARD = ['cut', 'copy', 'paste', 'delete'];
-const NOTE = [...CLIPBOARD, SEP, 'tie', 'slur', sub('chordLetters'), 'reinput', 'edit.transpose', SEP, sub('accidentals'), sub('articulations')];
+const NOTE = [...CLIPBOARD, SEP, 'tie', 'slur', sub('chordLetters'), 'reinput', 'edit.transpose', SEP, sub('accidentals'), sub('articulations'), sub('stemsBeams')];
 
 /** The items for what was clicked, ending with Properties (left out off the desktop layout). */
 export function contextNodes(kind: ContextKind): MenuNode[] {
@@ -82,7 +82,7 @@ export function contextNodes(kind: ContextKind): MenuNode[] {
     bar: ['edit.insertBar', 'addBar', 'edit.insertBars', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
     mark: ['ctx.editText', 'resetPosition', 'delete'],
     text: ['ctx.editText', 'resetPosition', 'delete'],
-    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), SEP, 'edit.transpose', 'courtesyAccidental', sub('arrange'), 'reinput', 'resetPosition'],
+    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), sub('stemsBeams'), SEP, 'edit.transpose', 'courtesyAccidental', sub('arrange'), 'reinput', 'resetPosition'],
   };
   return [...body[kind], SEP, 'ctx.properties'];
 }
