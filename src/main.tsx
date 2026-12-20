@@ -32,6 +32,8 @@ if (!embedded) watchUpdates(registerSW, { busy: () => store.get().playing || isR
 const libraryReady = startScores();
 // The installed app: files opened with it, or shared to it, open once the library is ready.
 if (!embedded) watchLaunches(libraryReady);
+// The library kept in a folder (Chrome and Edge on a computer): only fetched where the browser can.
+if (!embedded && 'showDirectoryPicker' in window) void libraryReady.then(() => import('./state/folderLink')).then((m) => m.startFolderSync());
 // Media keys and the system's media controls follow playback.
 startMediaSession();
 
