@@ -12,7 +12,7 @@
  * The rhythm-changing tools copy the passage as a clip (range.ts), rewrite the clip and paste it
  * back, so bars stay exactly full and notes that now cross a barline are tied over it.
  */
-import { GRID, durTicks, scaleByTuplets } from './durations';
+import { BASES, GRID, durTicks, scaleByTuplets } from './durations';
 import { deleteBar, insertBar } from './edit';
 import { diatonic, fromDiatonic, keyAlter, midi, samePitch, sortPitches } from './pitch';
 import {
@@ -562,7 +562,6 @@ export function retrograde(src: Score, r: Range, rhythm: boolean): ArrangeResult
 
 // --- Double and halve note values -----------------------------------------------------------------
 
-const BASES: readonly DurationBase[] = ['w', 'h', 'q', '8', '16', '32'];
 
 function scaleBase(base: DurationBase, factor: 2 | 0.5): DurationBase | null {
   const i = BASES.indexOf(base) + (factor === 2 ? -1 : 1);
@@ -601,6 +600,8 @@ function scaleLane(notes: ClipNote[], factor: 2 | 0.5): ClipNote[] | null {
         const base = scaleBase(m.base, factor);
         if (!base) return null;
         m.base = base;
+        // 64th notes: not in every tuplet (in a quadruplet they would land between ticks).
+        if (!Number.isInteger(scaleByTuplets(durTicks(m.base, m.dots), [n.tuplet, ...(m.inner ?? [])]))) return null;
       }
       if (n.at % GRID !== 0 && factor === 0.5) return null;
     } else if (n.at % GRID !== 0 || n.len % GRID !== 0 || n.len <= 0) return null;
@@ -621,7 +622,7 @@ export function scaleValues(src: Score, r: Range, factor: 2 | 0.5): ArrangeResul
   const length = clip.length;
   const scaled = clip.staves.map((s) => s.lanes.map((l) => scaleLane(l.notes, factor)));
   if (scaled.some((s) => s.some((l) => !l)) || (factor === 0.5 && (length / 2) % GRID !== 0)) {
-    return factor === 2 ? 'Whole notes in a tuplet cannot be doubled.' : 'The passage has 32nd notes (or a rhythm on an off-beat 32nd), which cannot be halved.';
+    return factor === 2 ? 'Whole notes in a tuplet cannot be doubled.' : 'The passage has 64th notes (or a rhythm on an off-beat 64th), which cannot be halved.';
   }
   const endPos = endAt(src, end);
   const endBar = endPos.bar;

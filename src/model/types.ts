@@ -5,7 +5,7 @@ import type { PencilMark } from './pencil';
 import type { ChordPlay } from './chordplay';
 
 export type Step = 'C' | 'D' | 'E' | 'F' | 'G' | 'A' | 'B';
-export type DurationBase = 'w' | 'h' | 'q' | '8' | '16' | '32';
+export type DurationBase = 'w' | 'h' | 'q' | '8' | '16' | '32' | '64';
 export type Dots = 0 | 1 | 2;
 /** treble8vb: the treble clef with a small 8 under it (tenor voice), read an octave lower. */
 export type Clef = 'treble' | 'treble8vb' | 'bass' | 'alto' | 'tenor' | 'percussion';

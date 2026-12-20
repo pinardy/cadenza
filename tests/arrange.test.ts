@@ -469,9 +469,12 @@ describe('double and halve note values', () => {
     expect(v1(res.score, 0, 0)).toBe('8 C5(3) | 8 D5(3) | 8 E5(3) | q G5 | h -');
   });
 
-  it('refuses to halve 32nd notes', () => {
+  it('halves 32nd notes to 64ths, and refuses to halve 64th notes', () => {
     const s = score(['flute'], [[bar('32 C5 | 32 D5 | 16 E5 | q. - | h -')]]);
-    expect(scaleValues(s, range(s, [0], 0, 0), 0.5)).toMatch(/32nd/);
+    const res = ok(scaleValues(s, range(s, [0], 0, 0), 0.5));
+    expect(v1(res.score, 0, 0)).toMatch(/^64 C5 \| 64 D5 \| 32 E5 /);
+    const t = score(['flute'], [[bar('64 C5 | 64 D5 | 32 E5 | 16 - | q. - | h -')]]);
+    expect(scaleValues(t, range(t, [0], 0, 0), 0.5)).toMatch(/64th/);
   });
 
   it('keeps marks and lyrics on the notes', () => {

@@ -30,7 +30,7 @@ import {
   Voice,
   VoltaType,
 } from './vexflow';
-import { eventTicks, isCompound, tupletStack } from '../model/durations';
+import { BASE_TICKS, barTicks, eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
 import { guessSystems, SystemBreaker, type Sys } from './breaks';
 import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
@@ -428,7 +428,7 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   // note follows it in the same beat; such a group gets a beam of its own.
   for (const run of runs) {
     const runEvents = events.slice(run.first, run.first + run.notes.length);
-    const short = runEvents.every((ev) => ['8', '16', '32'].includes(ev.base));
+    const short = runEvents.every((ev) => ['8', '16', '32', '64'].includes(ev.base));
     if (!run.nested || run.notes.length < 2 || !short || run.notes.some((n) => n.hasBeam())) continue;
     if (runEvents[0].pitches.length === 0 || runEvents[runEvents.length - 1].pitches.length === 0) continue;
     beams.push(new Beam(run.notes, !stem));
@@ -436,6 +436,25 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   // Staves: a beam joining notes on two staves runs between them.
   const cross = crossed.map((c) => c?.step ?? 0);
   if (cross.some(Boolean)) beams.splice(0, beams.length, ...crossBeams(beams, (n) => cross[notes.indexOf(n)] ?? 0));
+  // 64th notes: four unbroken beams over a long run are hard to count, so in a beam that has 64ths the
+  // inner beams break at every eighth of the bar and between tuplets, and one beam carries on across.
+  // A break never leaves a note on its own: its beams would be stubs.
+  const lead = Math.max(0, barTicks(time) - cap);
+  for (const beam of beams) {
+    const at = beam.getNotes().map((n) => notes.indexOf(n as StaveNote));
+    if (at.includes(-1) || !at.some((i) => events[i].base === '64')) continue;
+    const breaks: number[] = [];
+    let from = 0;
+    at.forEach((i, k) => {
+      const next = events[at[k + 1]];
+      if (!next || k - from < 1 || at.length - 1 - k < 2) return;
+      const onEighth = (lead + starts[i] + eventTicks(events[i], cap)) % BASE_TICKS['8'] === 0;
+      if (!onEighth && events[i].tuplet?.id === next.tuplet?.id) return;
+      breaks.push(k);
+      from = k + 1;
+    });
+    if (breaks.length) beam.breakSecondaryAt(breaks);
+  }
   // A beam already groups the three notes; without one, a bracket has to.
   // Nested tuplets always get brackets, so it is clear which notes each number covers.
   tuplets.forEach((tuplet, i) => tuplet.setBracketed(runs[i].nested || !runs[i].notes.every((n) => n.hasBeam())).setRatioed(false));

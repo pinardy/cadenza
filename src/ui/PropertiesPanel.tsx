@@ -296,6 +296,7 @@ const VALUES: { id: DurationBase; label: string }[] = [
   { id: '8', label: 'Eighth' },
   { id: '16', label: '16th' },
   { id: '32', label: '32nd' },
+  { id: '64', label: '64th' },
 ];
 
 const ACCIDENTALS = [

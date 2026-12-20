@@ -20,6 +20,7 @@ const VALUE_NAMES: Record<NoteValue['base'], string> = {
   '8': 'eighth note',
   '16': '16th note',
   '32': '32nd note',
+  '64': '64th note',
 };
 
 function valueName(v: NoteValue): string {

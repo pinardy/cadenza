@@ -46,6 +46,7 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | --- | --- |
 | `A`–`G` / `Shift` + `A`–`G` | Write a note / add it to the chord |
 | `1`–`6`, `.`, `0` | 32nd to whole note, dot, rest |
+| `` ` `` | 64th note (the key left of `1`) |
 | `T` / `S` / `P` | Tie / slur / triplet |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
@@ -79,7 +80,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 ## 🚧 Known limits
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
-- Notes shorter than a 32nd, and tuplets nested more than two deep.
+- Notes shorter than a 64th, and tuplets nested more than two deep.
 - No syncing between devices without a backup file (there is no server).
 - Microphone input reads one line at a time.
 

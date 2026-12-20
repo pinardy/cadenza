@@ -466,3 +466,35 @@ test('Share… hands a PDF to the share sheet, and downloads a MIDI file the bro
   expect((await download).suggestedFilename()).toMatch(/^Ode[ _]to[ _]Joy\.mid$/);
   await expect(page.getByRole('status')).toContainText('cannot share MIDI files');
 });
+
+test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed twice on the keypad', async ({ page, isMobile }) => {
+  const heads = page.locator('.engraving .vf-notehead');
+  const before = await heads.count();
+  if (isMobile) {
+    const pad = page.getByRole('region', { name: 'Keypad' });
+    const key = pad.getByRole('button', { name: /^(32nd|64th) note/ });
+    await key.click();
+    await expect(key).toHaveAccessibleName(/^32nd note: press again for a 64th note/);
+    await key.click();
+    await expect(key).toHaveAccessibleName(/^64th note/);
+    await expect(key).toHaveAttribute('aria-pressed', 'true');
+    await pad.getByRole('button', { name: 'Piano keys' }).click();
+    for (const note of ['C5', 'D5', 'E5', 'F5']) await page.getByRole('button', { name: note, exact: true }).click();
+  } else {
+    await page.keyboard.press('Backquote');
+    for (const letter of 'cdef') await page.keyboard.press(letter);
+  }
+  // Four 64ths under one beam (four beams deep), and the rest of the beat filled with rests from a 16th up.
+  await expect(page.locator('.engraving .vf-beam')).toHaveCount(1);
+  await expect.poll(() => heads.count()).toBeGreaterThanOrEqual(before + 4);
+  if (!isMobile) {
+    await page.keyboard.press('ArrowLeft');
+    await expect(page.locator('.status-bar')).toContainText('64th note');
+    // A 64th takes no dot: the dot would be a 128th.
+    await page.keyboard.press('.');
+    await expect(page.getByRole('status')).toContainText('A 64th note cannot be dotted');
+    // 1 is still the 32nd note.
+    await page.keyboard.press('1');
+    await expect(page.locator('.status-bar')).toContainText('32nd note');
+  }
+});
