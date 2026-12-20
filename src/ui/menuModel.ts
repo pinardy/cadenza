@@ -212,6 +212,8 @@ export const ACTION_LIST: MenuAction[] = [
   a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav png jpg jpeg svg' }),
   // Share: only where this browser can share files.
   a('file.share', 'Share…', () => openShare(), { disabled: needFiles, hidden: () => !canShareFiles(), terms: 'send pdf musicxml midi mp3' }),
+  // Share link: the score itself in a link (src/io/shareLink.ts). Any browser can copy one.
+  a('file.copyLink', 'Copy link…', () => openShare(true, 'link'), { disabled: needFiles, terms: 'share link url send address web' }),
   k('exportPdf', (c) => (partView(c) ? 'Export part as PDF' : 'Export PDF'), { disabled: needFiles }),
   a('file.print', (c) => (partView(c) ? 'Print part…' : 'Print…'), () => cmd.printScore('view'), { disabled: needFiles, hintText: 'print', terms: 'save as pdf printer paper' }),
   a('file.printParts', 'Print all parts', () => cmd.printScore('parts'), { disabled: needFiles, hidden: (c) => instruments(c).length < 2 }),
@@ -441,7 +443,7 @@ export const MENUS: TopMenu[] = [
     id: 'file',
     label: 'File',
     access: 'F',
-    items: ['file.library', 'file.new', 'open', 'file.example', 'file.saveTemplate', SEP, 'save', 'saveAs', SEP, 'file.export', 'file.share', 'exportPdf', 'file.print', 'file.printParts'],
+    items: ['file.library', 'file.new', 'open', 'file.example', 'file.saveTemplate', SEP, 'save', 'saveAs', SEP, 'file.export', 'file.share', 'file.copyLink', 'exportPdf', 'file.print', 'file.printParts'],
   },
   {
     id: 'edit',

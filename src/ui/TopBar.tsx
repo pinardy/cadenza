@@ -240,6 +240,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {item('Export…', onExport)}
               {item(partView ? 'Export part as PDF' : 'Export PDF', exportPdfView, hint('exportPdf'))}
               {canShareFiles() && item('Share…', () => openShare())}
+              {item('Copy link…', () => openShare(true, 'link'))}
               {item(partView ? 'Print part…' : 'Print…', () => printScore('view'), PRINT_HINT)}
               {manyParts && item('Print all parts', () => printScore('parts'))}
             </>

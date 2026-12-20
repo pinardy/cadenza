@@ -1115,3 +1115,36 @@ button.inst-family-head[aria-expanded='true']::after {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Share → Link: the link to copy, and the warning when it is long. Not a .field: on a phone the
+ * dialog sits inside the top bar, whose fields are narrow and dark. */
+.share-link-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  /* 16px: iOS zooms the page when a smaller field takes focus. */
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+.share-link-field:focus-visible {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+}
+
+.share-link-warning {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--voice3);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 14px;
+}

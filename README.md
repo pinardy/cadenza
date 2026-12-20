@@ -15,6 +15,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
 - 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, and backups to move to another device.
+- 🔗 **Share by link:** `File` → `Copy link…` packs the whole score into a link (`#score=…`). Nothing is uploaded: the link itself holds the music, and whoever opens it gets a copy. Links over about 8,000 characters may be cut by some apps, and a score that needs more than 100,000 has to be sent as a file.
 - 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it.
 
 Press `?` in the app for a guide and every keyboard shortcut.
@@ -80,7 +81,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
 - Notes shorter than a 32nd, and tuplets nested more than two deep.
-- No syncing between devices without a backup file (there is no server).
+- No syncing between devices without a backup file (there is no server). A link can carry a small score to another device, as a copy.
 - Microphone input reads one line at a time.
 
 ## 🙏 Credits
