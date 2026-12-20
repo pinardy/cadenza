@@ -417,8 +417,9 @@ describe('theory keys and shortcuts', () => {
   it('has a Theory group in the Text category with figured bass and numeral keys', () => {
     const text = KEYPAD.find((c) => c.id === 'text')!;
     const group = text.groups.find((g) => g.id === 'theory')!;
-    expect(group.label).toBe('Theory');
-    expect(group.keys.map((k) => k.hint)).toEqual(['figuredBass', 'romanNumeral']);
+    // Shared with fingering and the rehearsal mark, so fingering fits in Text on a phone.
+    expect(group.label).toBe('Fingering, rehearsal, theory');
+    expect(group.keys.map((k) => k.hint)).toEqual(['fingering', 'rehearsalMark', 'figuredBass', 'romanNumeral']);
   });
 
   it('binds Ctrl+Alt+B, Ctrl+Alt+R, Alt+Enter (and keypad Enter) and Shift+Alt+Enter', () => {
