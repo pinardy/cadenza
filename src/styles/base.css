@@ -36,6 +36,8 @@
   --ink-deep: #0c1529;
   --on-ink: #eef1f7;
   --on-ink-dim: #a3b1cc;
+  /* Secondary text read all the time (the status bar): lighter than -dim, 10:1 on the ink. */
+  --on-ink-soft: #c5cfe2;
   --on-ink-off: #6b7ca3;
 
   /* Accent */

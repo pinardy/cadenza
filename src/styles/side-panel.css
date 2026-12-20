@@ -101,19 +101,15 @@
     margin-bottom: 6px;
   }
 
+  /* Six categories share one row at the panel's usual width; seven (strings and drums), or a
+   * narrowed panel, wrap to a second row rather than shrink the type below 14px. */
   .side-panel .keypad-tabs {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .side-panel .keypad-tab {
     flex: 1 1 auto;
-    padding: 0 3px;
-    font-size: 12.5px;
-  }
-
-  /* Seven categories (a score with strings and drums) need the smaller type to share the row. */
-  .side-panel .keypad-tabs:has(.keypad-tab:nth-child(7)) .keypad-tab {
-    font-size: 11.5px;
+    padding: 0 1px;
   }
 
   /* Drag the panel's left edge to resize it. */
@@ -168,12 +164,13 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    height: 26px;
+    height: 32px;
     padding: 0 6px;
     background: var(--ink);
-    color: var(--on-ink-dim);
+    /* Read constantly: 14px in a light grey that keeps well above AA (4.5:1) on the ink. */
+    color: var(--on-ink-soft);
     border-top: 1px solid var(--ink-deep);
-    font-size: 12px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
@@ -187,7 +184,7 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    height: 22px;
+    height: 26px;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;
@@ -211,7 +208,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 22px;
+    line-height: 26px;
     color: var(--on-ink);
   }
 
@@ -314,9 +311,9 @@
 
   .status-item.status-zoom-step {
     justify-content: center;
-    width: 22px;
+    width: 26px;
     padding: 0;
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1;
   }
 
@@ -333,7 +330,7 @@
 
   .status-item.status-zoom-value {
     justify-content: flex-end;
-    min-width: 46px;
+    min-width: 52px;
     padding: 0 6px;
   }
 
@@ -382,7 +379,7 @@
 .workspace.is-wide .side-panel .keypad-tab {
   height: 44px;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .workspace.is-wide .side-panel .keypad-help {
@@ -393,10 +390,10 @@
 /* --- Status bar: the voice chip (the voice of the selection, in its colour; click for the next voice) --- */
 @media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
   .status-item.status-voice {
-    height: 18px;
+    height: 22px;
     margin: 0 4px;
-    padding: 0 7px;
-    border-radius: 9px;
+    padding: 0 8px;
+    border-radius: 11px;
     font-weight: 600;
     color: #fff;
     background: var(--voice1);

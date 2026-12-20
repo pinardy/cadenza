@@ -94,7 +94,6 @@ function textGuide(kind: TextKind, touch: boolean): string {
 
 /** One short line that says where the cursor is and what the next tap or key press will do. */
 export function guideText(g: GuideState): string {
-  const tap = g.touch ? 'Tap' : 'Click';
   if (g.text) return textGuide(g.text, g.touch);
   // Drag items: a selected mark.
   const itemLine = g.item && !g.playing ? itemGuide(g.item, g) : null;
@@ -105,7 +104,8 @@ export function guideText(g: GuideState): string {
   if (g.pencil) return g.touch ? `Tap the staff to place a ${valueName(g.value)}. Write is on.` : `Write is on: click the staff to place a ${valueName(g.value)}.`;
 
   const loc = locate(g.score, g.selection);
-  if (!loc) return `${tap} a note or rest in the score to select it.`;
+  // On touch the line is short: keep it to one line where the words allow.
+  if (!loc) return g.touch ? 'Tap a note or rest to select it.' : 'Click a note or rest in the score to select it.';
 
   const time = barTimeAt(g.score, loc.measureIdx);
   // A pickup bar counts its beats from where it falls in a full bar.
