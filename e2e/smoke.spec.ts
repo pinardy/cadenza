@@ -466,3 +466,70 @@ test('Share… hands a PDF to the share sheet, and downloads a MIDI file the bro
   expect((await download).suggestedFilename()).toMatch(/^Ode[ _]to[ _]Joy\.mid$/);
   await expect(page.getByRole('status')).toContainText('cannot share MIDI files');
 });
+
+/** A downloaded PDF as text: jsPDF writes the page objects and font names uncompressed. */
+async function pdfText(download: Download): Promise<string> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Uint8Array);
+  const decoder = new TextDecoder('latin1');
+  return chunks.map((c) => decoder.decode(c, { stream: true })).join('');
+}
+
+/** The size in points of every page of a PDF. */
+const pdfPageSizes = (pdf: string) => [...pdf.matchAll(/\/Type \/Page\b(?!s)[^>]*?\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Math.round(Number(m[1])), Math.round(Number(m[2]))]);
+
+test('exports a PDF as a booklet and two-up: two pages on each landscape sheet', async ({ page, isMobile }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  // Five pages: a page break after each of bars 1 to 4. (A phone has no Layout menu: its one page.)
+  const pages = isMobile ? 1 : 5;
+  if (!isMobile) {
+    await menu(page, 'Page break', 'Layout');
+    for (const bar of ['2', '3', '4']) {
+      await menu(page, 'Go to bar…', 'Edit');
+      const go = page.getByRole('dialog', { name: 'Go to bar' });
+      await go.getByRole('textbox').fill(bar);
+      await go.getByRole('button', { name: 'Go', exact: true }).click();
+      await expect(go).toBeHidden();
+      await menu(page, 'Page break', 'Layout');
+    }
+    await expect(page.locator('svg.page')).toHaveCount(5);
+  }
+
+  await menu(page, 'Export…');
+  let dialog = page.getByRole('dialog', { name: 'Export' });
+  let layout = dialog.getByRole('group', { name: 'Page layout' });
+  await expect(layout.getByRole('radio', { name: 'One page per sheet' })).toBeChecked();
+  await expect(dialog.getByRole('group', { name: 'Sheet size' })).toHaveCount(0);
+  // A booklet goes on the score's own paper unless another is chosen.
+  await layout.getByText('Booklet', { exact: true }).click();
+  await expect(dialog.getByRole('group', { name: 'Sheet size' }).getByRole('radio', { name: 'Fit to the same paper size (A4)' })).toBeChecked();
+  await expect(dialog.getByText('Print double-sided, flip on the short edge, then fold.')).toBeVisible();
+  let download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  let pdf = await pdfText(await download);
+  expect(pdf.startsWith('%PDF')).toBe(true);
+  // Five pages pad to eight: two sheets, four sides of A4 turned on its side (842 × 595 pt). One page: one sheet.
+  expect(pdfPageSizes(pdf)).toEqual(Array(Math.ceil(pages / 4) * 2).fill([842, 595]));
+  expect(pdf).toContain('/BaseFont /CadenzaPDFMusic');
+
+  // The choice is kept; two pages side by side stay full size, on A3 (1191 × 842 pt).
+  await menu(page, 'Export…');
+  dialog = page.getByRole('dialog', { name: 'Export' });
+  layout = dialog.getByRole('group', { name: 'Page layout' });
+  await expect(layout.getByRole('radio', { name: 'Booklet' })).toBeChecked();
+  await layout.getByText('2-up', { exact: true }).click();
+  await expect(dialog.getByRole('group', { name: 'Sheet size' }).getByRole('radio', { name: 'Twice the page (A3)' })).toBeChecked();
+  download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  pdf = await pdfText(await download);
+  expect(pdfPageSizes(pdf)).toEqual(Array(Math.ceil(pages / 2)).fill([1191, 842]));
+
+  // One page per sheet is as before: upright A4 pages.
+  await menu(page, 'Export…');
+  dialog = page.getByRole('dialog', { name: 'Export' });
+  await dialog.getByRole('group', { name: 'Page layout' }).getByText('One page per sheet', { exact: true }).click();
+  download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  expect(pdfPageSizes(await pdfText(await download))).toEqual(Array(pages).fill([595, 842]));
+});

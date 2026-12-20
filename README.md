@@ -12,7 +12,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar, bass and ukulele tablature and techniques, cues and ossias.
 - ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, and drag any mark into place. Undo survives reloads.
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
-- 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.
+- 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part: one page per sheet, two side by side (2-up), or a booklet to print double-sided and fold.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
 - 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, and backups to move to another device.
 - 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it.
