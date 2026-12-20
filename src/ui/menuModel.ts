@@ -213,7 +213,7 @@ export const ACTION_LIST: MenuAction[] = [
   // Share: only where this browser can share files.
   a('file.share', 'Share…', () => openShare(), { disabled: needFiles, hidden: () => !canShareFiles(), terms: 'send pdf musicxml midi mp3' }),
   k('exportPdf', (c) => (partView(c) ? 'Export part as PDF' : 'Export PDF'), { disabled: needFiles }),
-  a('file.print', (c) => (partView(c) ? 'Print part or save as PDF' : 'Print or save as PDF'), () => cmd.printScore('view'), { disabled: needFiles, hintText: 'print' }),
+  a('file.print', (c) => (partView(c) ? 'Print part…' : 'Print…'), () => cmd.printScore('view'), { disabled: needFiles, hintText: 'print', terms: 'save as pdf printer paper' }),
   a('file.printParts', 'Print all parts', () => cmd.printScore('parts'), { disabled: needFiles, hidden: (c) => instruments(c).length < 2 }),
 
   // --- Edit ---

@@ -5,7 +5,13 @@ import { expect, test, type Page } from '@playwright/test';
 const desk = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--desk').trim());
 
 async function chooseTheme(page: Page, theme: string) {
-  await page.getByRole('button', { name: 'Score setup' }).click();
+  // Phones have Score setup in the File menu; wider screens have a button for it.
+  const button = page.getByRole('button', { name: 'Score setup' });
+  if (await button.isVisible()) await button.click();
+  else {
+    await page.getByRole('button', { name: 'File menu' }).click();
+    await page.getByRole('menuitem', { name: 'Score setup…' }).click();
+  }
   const field = page.getByRole('combobox', { name: 'Theme' });
   const section = page.getByRole('heading', { name: 'View', level: 3 });
   await expect(section).toBeVisible();

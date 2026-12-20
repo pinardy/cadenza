@@ -91,7 +91,7 @@
   }
 
   /*
-   * Every category gets the height of the tallest (Notes, six rows), so the category bar stays put
+   * Every category gets the height of the tallest (Notes, seven rows), so the category bar stays put
    * under the pointer when switching: the keypad is anchored at its foot.
    */
   .keys,
@@ -100,7 +100,7 @@
     column-gap: 6px;
     row-gap: 10px;
     height: auto;
-    min-height: calc(6 * var(--key) + 5 * 6px + 4 * 4px);
+    min-height: calc(7 * var(--key) + 6 * 6px + 4 * 4px);
   }
 
   .keys.is-dense .key-group:not([data-desk-start])::before {

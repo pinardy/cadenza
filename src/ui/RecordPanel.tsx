@@ -110,7 +110,7 @@ export function RecordButton() {
   return (
     <button
       type="button"
-      className={`tool tool-record wide-only${on ? ' is-on' : ''}`}
+      className={`tool tool-record${on ? ' is-on' : ''}`}
       aria-label={on ? 'Stop recording' : 'Record from the selected bar'}
       aria-pressed={on}
       title={on ? 'Stop recording (Space)' : `Record from the selected bar${hint ? ` (${hint})` : ''}`}

@@ -71,7 +71,8 @@ test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page, isMob
   test.skip(browserName !== 'chromium', 'Ctrl + wheel may zoom the page itself in Firefox and WebKit');
   await menu(page, 'Open the example score');
   await drawsNotes(page);
-  const value = page.locator('.zoom-value');
+  // Desktop: zoom shows in the status bar (the toolbar leaves it out).
+  const value = page.locator('.status-zoom-value');
   await page.keyboard.press('Control+Equal');
   await expect(value).toHaveText('110%');
   await page.keyboard.press('Control+Minus');
@@ -105,11 +106,11 @@ test('zoomed in, the view stays put: Ctrl + = keeps the middle of the screen, an
     });
   await page.keyboard.press('Control+Equal');
   await page.keyboard.press('Control+Equal');
-  await expect(page.locator('.zoom-value')).toHaveText('120%');
+  await expect(page.locator('.status-zoom-value')).toHaveText('120%');
   await desk.evaluate((d) => d.scrollTo(0, 500));
   const before = await middle();
   await page.keyboard.press('Control+Equal');
-  await expect(page.locator('.zoom-value')).toHaveText('130%');
+  await expect(page.locator('.status-zoom-value')).toHaveText('130%');
   expect(Math.abs((await middle()) - before)).toBeLessThan(10);
 
   await page.getByRole('button', { name: 'Pencil marks' }).first().click();
@@ -134,7 +135,7 @@ test('runs a command from the command search (Ctrl + /)', async ({ page, isMobil
   await expect(page.getByRole('option', { name: /^Zoom in/ })).toHaveAttribute('aria-selected', 'true');
   await search.press('Enter');
   await expect(search).toBeHidden();
-  await expect(page.locator('.zoom-value')).toHaveText('110%');
+  await expect(page.locator('.status-zoom-value')).toHaveText('110%');
 });
 
 test('goes to a bar number or rehearsal mark with Ctrl + Alt + G', async ({ page, isMobile }) => {

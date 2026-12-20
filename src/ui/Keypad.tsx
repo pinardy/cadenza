@@ -9,7 +9,7 @@ import { useEditor } from '../state/store';
 import { guideText, touch } from './guide';
 import { Icon } from './icons';
 import { ariaShortcutFor, hintFor, useBindings } from './keymapStore';
-import { KEYPAD, groupsFor, resolve, runKey, type Face, type KeyCtx, type KeyDef, type KeyGroup } from './keypadLayout';
+import { KEYPAD, categoriesFor, groupsFor, resolve, runKey, type Face, type KeyCtx, type KeyDef, type KeyGroup } from './keypadLayout';
 import { RangeBar } from './RangeBar';
 import { useShownScore } from './useShown';
 
@@ -48,11 +48,14 @@ function Key({ def, c, hint, shortcut }: { def: KeyDef; c: KeyCtx; hint?: string
   const on = def.on?.(c);
   const caption = resolve(def.caption, c);
   const extra = resolve(def.className, c);
+  // Spans as variables: the floating desktop keypad may give a key another width (keypad.css).
+  const spans = def.span || def.deskSpan ? ({ '--key-span': def.span ?? 1, '--key-desk-span': def.deskSpan ?? def.span ?? 1 } as CSSProperties) : undefined;
   return (
     <button
       type="button"
       className={`key${on ? ' is-on' : ''}${def.span ? ' is-wide' : ''}${extra ? ` ${extra}` : ''}`}
-      style={def.span ? { gridColumn: `span ${def.span}` } : undefined}
+      style={spans}
+      data-only={def.only}
       aria-label={label}
       aria-keyshortcuts={shortcut}
       aria-pressed={def.on ? !!on : undefined}
@@ -112,7 +115,10 @@ export function Keypad({
   // Drag items: a selected mark leads the guide line.
   const item = useEditor((s) => s.item);
   const [catId, setCatId] = useState(KEYPAD[0].id);
-  const cat = KEYPAD.find((k) => k.id === catId) ?? KEYPAD[0];
+  // Strings and Drums show only when the score has a part that uses them; a category that goes
+  // (its instrument removed) falls back to Notes.
+  const categories = categoriesFor(score);
+  const cat = categories.find((k) => k.id === catId) ?? categories[0];
   // The name of the key just pressed, shown briefly: on touch there is no hover to reveal it.
   const [flash, setFlash] = useState<string | null>(null);
 
@@ -178,7 +184,7 @@ export function Keypad({
         </p>
         {/* Previous and next note, for categories without arrow keys of their own. */}
         {cat.nav && (
-          <div className="keypad-nav" role="group" aria-label="Move the selection">
+          <div className={`keypad-nav${cat.nav === 'phone' ? ' is-phone-only' : ''}`} role="group" aria-label="Move the selection">
             <button type="button" className="keypad-round" aria-label="Previous note" title="Previous note (←)" onClick={() => move(-1)}>
               <Icon name="left" size={18} />
             </button>
@@ -206,7 +212,7 @@ export function Keypad({
       </div>
 
       <div className="keypad-tabs keypad-cats" role="tablist" aria-label="Keypad categories">
-        {KEYPAD.map((k) => (
+        {categories.map((k) => (
           <button
             key={k.id}
             type="button"
