@@ -534,6 +534,9 @@ test('exports a PDF as a booklet and two-up: two pages on each landscape sheet',
   expect(pdfPageSizes(await pdfText(await download))).toEqual(Array(pages).fill([595, 842]));
 });
 
+/** The score has a selection and takes notes: wait for it before typing (WebKit can be a moment later than the Play button). */
+const readyToType = (page: Page) => expect(page.locator('.status-bar')).toContainText(/Bar \d/);
+
 test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed twice on the keypad', async ({ page, isMobile }) => {
   const heads = page.locator('.engraving .vf-notehead');
   const before = await heads.count();
@@ -548,6 +551,7 @@ test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed t
     await pad.getByRole('button', { name: 'Piano keys' }).click();
     for (const note of ['C5', 'D5', 'E5', 'F5']) await page.getByRole('button', { name: note, exact: true }).click();
   } else {
+    await readyToType(page);
     await page.keyboard.press('Backquote');
     for (const letter of 'cdef') await page.keyboard.press(letter);
   }
@@ -571,6 +575,7 @@ test('autosave: a note typed just before a reload is still there, with the score
   /** The notes on the page, by where their heads are. */
   const notes = () => page.locator('.engraving .vf-notehead').evaluateAll((heads) => heads.map((h) => Math.round(h.getBoundingClientRect().y)).join(' '));
   const typeAndReload = async (key: string) => {
+    await readyToType(page);
     const before = await notes();
     await page.keyboard.press(key);
     await expect.poll(notes).not.toBe(before);

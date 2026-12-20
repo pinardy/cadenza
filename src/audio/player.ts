@@ -38,7 +38,8 @@ class Player {
   private raf: number | null = null;
   playing = false;
 
-  private ensure(): { ctx: AudioContext; synth: Synth } {
+  /** `wake`: resume a suspended context (only from a key press or click, where browsers allow it at once). */
+  private ensure(wake = true): { ctx: AudioContext; synth: Synth } {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       this.ctx = new Ctor();
@@ -51,7 +52,8 @@ class Player {
       this.synth = new Synth(this.ctx, this.master);
       this.synth.sampler = liveSampler();
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
+    // A resume browsers hold back (Firefox, outside a click) is rejected when the page goes away: not an error.
+    if (wake && this.ctx.state === 'suspended') this.ctx.resume().catch(() => undefined);
     return { ctx: this.ctx, synth: this.synth as Synth };
   }
 
@@ -65,7 +67,8 @@ class Player {
     if (typeof window === 'undefined' || typeof navigator === 'undefined' || !navigator.userActivation?.hasBeenActive) return false;
     const run = () => {
       try {
-        this.ensure();
+        // Built but not resumed: the first note resumes it, from its key press.
+        this.ensure(false);
         void prepareCachedInstrument(instrumentId).catch(() => undefined);
       } catch {
         // Audio is optional feedback.
