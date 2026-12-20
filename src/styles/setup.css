@@ -211,11 +211,6 @@ details:not([open]) > .setup-summary::after {
   margin: 0;
 }
 
-.chip-groups {
-  display: grid;
-  gap: 10px;
-}
-
 .chip-group {
   display: flex;
   flex-wrap: wrap;
@@ -223,14 +218,7 @@ details:not([open]) > .setup-summary::after {
   gap: 6px;
 }
 
-.chip-group-label {
-  flex: 0 0 100%;
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.chip-groups .chip {
+.inst-picker .chip {
   min-height: 36px;
   padding: 0 12px;
   font-size: 14px;
