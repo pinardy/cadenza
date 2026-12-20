@@ -94,6 +94,20 @@ export function select(selection: Selection | null): void {
 
 // --- Notes: auditioning and editing the selection ------------------------------------------------
 
+/**
+ * The instrument last made ready to audition. Whenever the selection lands on another one, the
+ * player builds its audio graph and decodes that instrument's sounds at an idle moment, so the first
+ * note typed does not pay for either.
+ */
+let warmedInstrument: string | null = null;
+
+store.subscribe(() => {
+  const { score, selection } = store.get();
+  if (!selection) return;
+  const instrument = score.parts.find((p) => p.id === selection.partId)?.instrument;
+  if (instrument && instrument !== warmedInstrument && player.warm(instrument)) warmedInstrument = instrument;
+});
+
 export function audition(pitches: Pitch[]): void {
   const { score, selection } = store.get();
   const part = score.parts.find((p) => p.id === selection?.partId);
