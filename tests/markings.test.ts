@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline } from '../src/audio/player';
+import { DETACHED, buildTimeline } from '../src/audio/player';
 import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { TICKS_PER_QUARTER as TPQ, type NoteValue } from '../src/model/durations';
@@ -231,7 +231,8 @@ describe('playback of markings', () => {
     s.at(0, 1).do(setDynamic(s.score, s.sel, 'sfz'));
     s.at(0, 3).do(toggleArticulation(s.score, s.sel, 'fermata'));
     const tl = buildTimeline(s.score);
-    expect(tl.notes.map((n) => Number(n.dur.toFixed(2)))).toEqual([0.45, 1, 1, 1.8]);
+    // A violin: unmarked notes are detached a little (DETACHED), the held one too.
+    expect(tl.notes.map((n) => Number(n.dur.toFixed(2)))).toEqual([0.45, DETACHED, DETACHED, Number((1.8 * DETACHED).toFixed(2))]);
     expect(tl.notes.map((n) => Number(n.gain.toFixed(2)))).toEqual([1, 1.35, 1, 1]);
     // Bar 1 lasts 4.8 seconds with the hold; typing the fourth note opened an empty bar 2 (4 more).
     expect(tl.total).toBeCloseTo(8.8, 5);

@@ -610,34 +610,35 @@ const text: KeyCategory = {
         },
       ],
     },
+    // Fingering is here, not in Strings, so every score has it (piano fingering above all). One cell
+    // a key, so it fits beside the rehearsal mark and the theory tools (figured bass and Roman
+    // numerals), as in the Text menu. The rehearsal mark sits between the two stacked-number faces.
     {
-      id: 'rehearsal',
-      label: 'Rehearsal',
-      // Theory tools: two cells, so the Theory group fits beside it on a phone row.
-      phone: 2,
+      id: 'theory',
+      label: 'Fingering, rehearsal, theory',
+      phone: 4,
       desk: 4,
       keys: [
+        {
+          id: 'fingering',
+          label: 'Fingering: 0 to 4 above the note',
+          face: { sample: '13', cls: 'key-sample-finger', stack: true },
+          cmd: 'startText',
+          args: ['finger'],
+          hint: 'fingering',
+          on: (c) => c.text === 'finger',
+          disabled: (c) => !textTarget(c.score, c.selection, 'finger'),
+          quiet: true,
+        },
         {
           id: 'rehearsalMark',
           label: 'Rehearsal mark: the next letter over this bar',
           face: { sample: 'A', cls: 'key-sample-reh' },
-          caption: 'Mark',
-          span: 2,
-          className: 'key-labelled',
           cmd: 'rehearsalMark',
           hint: 'rehearsalMark',
           on: (c) => !!c.loc && c.score.bars[c.loc.measureIdx]?.rehearsal !== undefined,
           disabled: needs.anyOrRange,
         },
-      ],
-    },
-    // --- Theory tools: figured bass and Roman numerals ---
-    {
-      id: 'theory',
-      label: 'Theory',
-      phone: 2,
-      desk: 4,
-      keys: [
         {
           id: 'figuredBass',
           label: 'Figured bass: 6/4, 7, 4-3 under the bass note',
@@ -867,8 +868,9 @@ const strings: KeyCategory = {
   title: 'Strings: bowing, pizz., harmonics, tremolo, fingering; guitar techniques on a guitar staff',
   guide: 'more',
   nav: true,
-  // Keyboards too: fingering is here, and piano fingering is common.
-  shows: (score) => score.parts.some((p) => ['strings', 'guitars', 'keyboards'].includes(instrumentById(p.instrument).family) || isFretted(p.instrument)),
+  // Bowed strings and harp (the strings family), guitars and other fretted instruments. Not keyboards:
+  // fingering is in Text, which every score shows.
+  shows: (score) => score.parts.some((p) => ['strings', 'guitars'].includes(instrumentById(p.instrument).family) || isFretted(p.instrument)),
   groups: [
     {
       id: 'bowing',
@@ -964,8 +966,9 @@ const strings: KeyCategory = {
       phone: 4,
       desk: 4,
       keys: [
+        // The same as Text's fingering key, beside the string numbers where string players look.
         {
-          id: 'fingering',
+          id: 'strings.fingering',
           label: 'Finger: fingering 0 to 4 above the note',
           face: { sample: '13', cls: 'key-sample-finger', stack: true },
           caption: 'Finger',

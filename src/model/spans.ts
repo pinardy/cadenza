@@ -112,6 +112,17 @@ export function slurRole(score: Score, sel: Selection | null): 'start' | 'middle
   return roleOf(score, sel, 'slur')?.role ?? null;
 }
 
+/**
+ * Playback: the notes of a voice that a slur joins to the note after them (every note of each slur
+ * but its last), by event id. One pass over the voice.
+ */
+export function slurredIds(part: Part, voice: VoiceNo): Set<string> {
+  const { notes, spans } = read(part, 'slur', voice);
+  const out = new Set<string>();
+  for (const s of spans) for (let i = s.from; i < s.to; i++) out.add(notes[i].id);
+  return out;
+}
+
 /** The kind of hairpin the selected note is under, if any. */
 export function hairpinAt(score: Score, sel: Selection | null): HairpinKind | null {
   return roleOf(score, sel, 'hairpin')?.first.hairpinStart ?? null;

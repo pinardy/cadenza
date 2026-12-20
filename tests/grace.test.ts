@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCIACCATURA_SECONDS, buildTimeline } from '../src/audio/player';
+import { ACCIACCATURA_SECONDS, DETACHED, buildTimeline } from '../src/audio/player';
 import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { stepSelection } from '../src/model/cursor';
@@ -175,7 +175,8 @@ describe('grace notes: playback', () => {
     expect(notes[0]).toMatchObject({ time: 0, midi: 72 });
     expect(notes[0].dur).toBeCloseTo(ACCIACCATURA_SECONDS);
     expect(notes[1].time).toBeCloseTo(ACCIACCATURA_SECONDS);
-    expect(notes[1].dur).toBeCloseTo(1 - ACCIACCATURA_SECONDS);
+    // The violin's unslurred main note is detached a little (DETACHED of what is left of it).
+    expect(notes[1].dur).toBeCloseTo((1 - ACCIACCATURA_SECONDS) * DETACHED);
     expect(notes[2].time).toBeCloseTo(1);
   });
 
@@ -188,11 +189,12 @@ describe('grace notes: playback', () => {
   it('gives an appoggiatura half the note, or two thirds of a dotted note', () => {
     const plain = buildTimeline(graced(false)).notes;
     expect(plain[0].dur).toBeCloseTo(0.5);
-    expect(plain[1]).toMatchObject({ time: 0.5, dur: 0.5 });
+    expect(plain[1].time).toBeCloseTo(0.5);
+    expect(plain[1].dur).toBeCloseTo(0.5 * DETACHED);
     const dotted = buildTimeline(graced(false, 1, 1)).notes;
     expect(dotted[0].dur).toBeCloseTo(1);
     expect(dotted[1].time).toBeCloseTo(1);
-    expect(dotted[1].dur).toBeCloseTo(0.5);
+    expect(dotted[1].dur).toBeCloseTo(0.5 * DETACHED);
   });
 
   it('plays at the main note dynamic', () => {
