@@ -20,6 +20,7 @@ import { noteNamesAsLyrics, respell, respellToKey, runCheck } from '../state/com
 import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
 // Filters and templates
 import { openFilter } from '../state/commands';
+import { openFindReplace } from '../state/commands';
 // Go to bar
 import { openGoToBar } from '../state/commands';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
@@ -250,6 +251,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
             <>
               {item('Select all', selectAll, hint('selectAll'))}
               {onTranspose && item('Transpose…', onTranspose)}
+              {item('Find and replace…', openFindReplace, hint('findReplace'))}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
               {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}
             </>

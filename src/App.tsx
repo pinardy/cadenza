@@ -15,6 +15,7 @@ import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
 import { CheckPanel } from './ui/lazyParts';
+import { FindReplacePanel } from './ui/lazyParts';
 import { RecordingBar } from './ui/RecordPanel';
 // Filters
 import { FilterHost } from './ui/lazyParts';
@@ -181,6 +182,7 @@ export function App() {
       <Notice />
       {/* Theory tools: the part-writing check, beside the score */}
       <CheckPanel />
+      <FindReplacePanel />
       <RecordingBar />
       {/* Microphone input */}
       <Suspense fallback={null}>

@@ -70,6 +70,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyM') cmd.toggleTimeline();
   // Go to bar
   else if (mod && e.altKey && !e.shiftKey && e.code === 'KeyG') cmd.openGoToBar();
+  // Find and replace
+  else if (mod && !e.altKey && !e.shiftKey && (lower === 'h' || lower === 'f')) cmd.openFindReplace();
   // Performance mode
   else if (mod && e.altKey && e.shiftKey && e.code === 'KeyP') cmd.perform();
   // Direct PDF export
@@ -349,6 +351,10 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Ctrl+-', () => press('-', { ctrl: true }), {}, ['zoomOut()']],
   ['Ctrl+0', () => press('0', { ctrl: true }), {}, ['resetZoom()']],
   ['Ctrl+Alt+G', () => press('g', { ctrl: true, alt: true }, '©'), {}, ['openGoToBar()']],
+  // Find and replace
+  ['Ctrl+H', () => press('h', { ctrl: true }), {}, ['openFindReplace()']],
+  ['Ctrl+F', () => press('f', { ctrl: true }), {}, ['openFindReplace()']],
+  ['Cmd+F', () => press('f', { meta: true }), {}, ['openFindReplace()']],
   // Command search
   ['Ctrl+/', () => press('/', { ctrl: true }), {}, ['commandSearch()']],
   ['Cmd+/', () => press('/', { meta: true }), {}, ['commandSearch()']],
