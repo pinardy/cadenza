@@ -565,3 +565,25 @@ test('writes 64th notes: the key left of 1 on a keyboard, the 32nd key pressed t
     await expect(page.locator('.status-bar')).toContainText('32nd note');
   }
 });
+
+test('autosave: a note typed just before a reload is still there, with the score library and without it', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
+  /** The notes on the page, by where their heads are. */
+  const notes = () => page.locator('.engraving .vf-notehead').evaluateAll((heads) => heads.map((h) => Math.round(h.getBoundingClientRect().y)).join(' '));
+  const typeAndReload = async (key: string) => {
+    const before = await notes();
+    await page.keyboard.press(key);
+    await expect.poll(notes).not.toBe(before);
+    const typed = await notes();
+    // Sooner than the autosave's pause: leaving the page saves.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
+    await expect.poll(notes).toBe(typed);
+  };
+  await typeAndReload('c');
+  // No IndexedDB (some private windows): the score is kept in localStorage alone.
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { configurable: true, get: () => undefined }));
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
+  await typeAndReload('g');
+});

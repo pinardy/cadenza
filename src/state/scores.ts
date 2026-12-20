@@ -107,6 +107,8 @@ function changed(): void {
 }
 
 function saveFailed(): void {
+  // The quick copy (localStorage) is the only copy now: written at once, and at every save until the library works again.
+  store.libraryFailed();
   store.set({ notice: { text: 'This score could not be saved in the browser. Save a file to keep it.', kind: 'error' } });
 }
 
@@ -116,6 +118,7 @@ function persist(id: string, score: Score): void {
   lib
     .saveChecked(id, score)
     .then((res) => {
+      store.libraryWorked();
       if ('conflict' in res) {
         if (id === store.get().scoreId) askAboutConflict(res.conflict);
       } else if (id === store.get().scoreId) synced = score;
@@ -513,7 +516,13 @@ function watchHistory(): void {
       historyTimer = setTimeout(whenIdle, HISTORY_DELAY);
     }
   });
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', flushHistory);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushHistory);
+    // A hidden page can be ended without a pagehide (phones): written when it is hidden, too.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushHistory();
+    });
+  }
 }
 
 function whenIdle(): void {

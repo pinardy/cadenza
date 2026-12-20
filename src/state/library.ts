@@ -32,7 +32,11 @@ export interface LibraryBackend {
 /** The small slice of localStorage the library uses (also injectable). */
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The open score, as the editor always saved it. Kept up to date as a quick, synchronous copy. */
+/**
+ * The open score, as the editor always saved it: a quick, synchronous copy in localStorage. With the
+ * library working it is written when the page is hidden or closed and when another score is opened
+ * (not at every edit: see Store.scheduleSave); with no library it is the only copy, written at every save.
+ */
 export const LEGACY_KEY = 'cadenza:score:v1';
 /** The library id of the open score. Its absence means the library has never run in this browser. */
 export const CURRENT_KEY = 'cadenza:library:current';
@@ -97,8 +101,13 @@ export async function indexedDbBackend(factory: IDBFactory | undefined = globalT
     get: (id) => run('readonly', (s) => s.get(id) as IDBRequest<ScoreRecord | undefined>),
     put: async (record) => {
       // Performance: copying a long score into the database takes a while: in a task of its own, not in the one that opened or edited it.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await run('readwrite', (s) => s.put(record));
+      // Not when the page is hidden or closing: timers are held back there, and the write must start while it still can.
+      if (globalThis.document?.visibilityState !== 'hidden') await new Promise((resolve) => setTimeout(resolve, 0));
+      const tx = db.transaction(STORE, 'readwrite');
+      const done = request(tx.objectStore(STORE).put(record));
+      // Commit at once rather than at the end of the task: a write made as the page goes away still lands.
+      tx.commit?.();
+      await done;
     },
     delete: async (id) => {
       await run('readwrite', (s) => s.delete(id));
