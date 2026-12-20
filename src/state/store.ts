@@ -94,6 +94,11 @@ export interface EditorState {
   sidePanel: boolean;
   /** Its width in CSS pixels, dragged at its edge. Kept in this browser. */
   sidePanelWidth: number;
+  /** The most room the keypad takes at the top of the side panel, in CSS pixels, dragged at the split
+   * between it and Properties; null for all it needs. Kept in this browser. */
+  keypadHeight: number | null;
+  /** The keypad is folded away, so Properties has the whole side panel. Kept in this browser. */
+  keypadFolded: boolean;
   // --- Properties panel ---
   /** The Properties panel is shown (desktop layout only; View → Properties). Kept in this browser. */
   properties: boolean;
@@ -106,6 +111,18 @@ export const SIDE_PANEL_WIDTH = 320;
 
 export function clampPanelWidth(w: number): number {
   return Math.round(Math.max(SIDE_PANEL_MIN, Math.min(SIDE_PANEL_MAX, Number.isFinite(w) ? w : SIDE_PANEL_WIDTH)));
+}
+
+/** The split between the keypad and Properties: each keeps at least this much of the side panel. */
+export const KEYPAD_HEIGHT_MIN = 120;
+export const PROPS_HEIGHT_MIN = 160;
+/** Taller than any keypad: a saved height is kept below this (the panel clamps it to what fits). */
+const KEYPAD_HEIGHT_MAX = 2000;
+
+/** A saved keypad height: null (all it needs) for anything missing or damaged. */
+export function clampKeypadHeight(h: unknown): number | null {
+  if (typeof h !== 'number' || !Number.isFinite(h)) return null;
+  return Math.round(Math.max(KEYPAD_HEIGHT_MIN, Math.min(KEYPAD_HEIGHT_MAX, h)));
 }
 
 /** A filtered selection: the filter, the passage it ran over, what it found and how to say it ("12 dynamics"). */
@@ -207,9 +224,9 @@ function loadStart(): { score: Score | null; origin: QuickOrigin } {
   }
 }
 
-function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> } {
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> } {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> };
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> };
   } catch {
     return {};
   }
@@ -264,6 +281,8 @@ function initialState(): EditorState {
     goToBarDialog: false,
     sidePanel: prefs.sidePanel !== false,
     sidePanelWidth: clampPanelWidth(prefs.sidePanelWidth ?? SIDE_PANEL_WIDTH),
+    keypadHeight: clampKeypadHeight(prefs.keypadHeight),
+    keypadFolded: prefs.keypadFolded === true,
     properties: prefs.properties !== false,
   };
 }
@@ -320,7 +339,7 @@ class Store {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();
     }
-    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.properties !== prev.properties) this.savePrefs();
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.keypadHeight !== prev.keypadHeight || this.state.keypadFolded !== prev.keypadFolded || this.state.properties !== prev.properties) this.savePrefs();
     if (this.state.practice !== prev.practice) this.savePractice();
     for (const l of this.listeners) l();
   };
@@ -361,7 +380,7 @@ class Store {
 
   private savePrefs(): void {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, properties: this.state.properties }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, keypadHeight: this.state.keypadHeight, keypadFolded: this.state.keypadFolded, properties: this.state.properties }));
     } catch {
       // Preferences are a convenience only.
     }
