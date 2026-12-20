@@ -44,6 +44,20 @@ async function menu(page: Page, item: string) {
 const noteheads = (page: Page) => page.locator('.engraving .vf-notehead').count();
 const drawsNotes = (page: Page) => expect.poll(() => noteheads(page)).toBeGreaterThan(20);
 
+/** The number of noteheads once the score has finished drawing: a phone draws it system by system. */
+async function settledNoteheads(page: Page): Promise<number> {
+  let last = -1;
+  await expect
+    .poll(async () => {
+      const now = await noteheads(page);
+      const same = now === last && now > 20;
+      last = now;
+      return same;
+    }, { intervals: [250] })
+    .toBe(true);
+  return last;
+}
+
 /** Copy the link of the open score, from File → Copy link…. */
 async function copyLink(page: Page): Promise<string> {
   await menu(page, 'Copy link…');
@@ -59,8 +73,7 @@ async function copyLink(page: Page): Promise<string> {
 
 test('a copied link opens the score in a browser that has never seen it', async ({ page, browser }, testInfo) => {
   await menu(page, 'Open the example score');
-  await drawsNotes(page);
-  const drawn = await noteheads(page);
+  const drawn = await settledNoteheads(page);
   const link = await copyLink(page);
   expect(link).toMatch(/^http:\/\/localhost:\d+\/#score=1\.[A-Za-z0-9_-]+$/);
   expect(link.length).toBeLessThan(8000);
