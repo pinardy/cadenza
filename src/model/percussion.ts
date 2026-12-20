@@ -14,7 +14,7 @@
  */
 import type { EditResult } from './edit';
 import { diatonic, fromDiatonic } from './pitch';
-import { clone, lane, locate } from './score';
+import { clone, fork, lane, locate, ownMeasure } from './score';
 import type { NoteEvent, NoteHead, Pitch, Score, Selection, Step } from './types';
 import { allEvents } from './voices';
 
@@ -273,20 +273,34 @@ export function applyHead(ev: NoteEvent, head: NoteHead | null, perNote = false)
   else delete ev.head;
 }
 
-/** Notes on a percussion staff after an edit moved them: no accidentals, and each with the notehead of the sound now under it. */
-export function fitDrumNotes(score: Score, partIds: string[]): Score {
-  for (const part of score.parts) {
+/**
+ * Notes on a percussion staff after an edit moved them: no accidentals, and each with the notehead
+ * of the sound now under it. Performance: only the bars this changes are copied; the rest of the
+ * score stays shared with `src` (see `fork`).
+ */
+export function fitDrumNotes(src: Score, partIds: string[]): Score {
+  let score = src;
+  src.parts.forEach((part, pi) => {
     const kit = partIds.includes(part.id) ? drumKit(part.instrument) : null;
-    if (!kit) continue;
-    for (const measure of part.measures) {
-      for (const ev of allEvents(measure)) {
-        const fit = (p: Pitch) => drumEntry(kit, { ...p, head: headOf(p, ev) });
-        if (!ev.pitches.length) continue;
-        ev.pitches = ev.pitches.map(fit);
+    if (!kit) return;
+    /** The event as it should be, or null when it is already so. */
+    const fitted = (ev: NoteEvent): Pick<NoteEvent, 'pitches' | 'graces'> | null => {
+      if (!ev.pitches.length) return null;
+      const pitches = ev.pitches.map((p) => drumEntry(kit, { ...p, head: headOf(p, ev) }));
+      const graces = ev.graces?.map((g) => ({ ...g, pitches: g.pitches.map((p) => drumEntry(kit, p)) }));
+      const same = ev.head === undefined && JSON.stringify([pitches, graces]) === JSON.stringify([ev.pitches, ev.graces]);
+      return same ? null : { pitches, ...(graces ? { graces } : {}) };
+    };
+    part.measures.forEach((measure, mi) => {
+      if (!allEvents(measure).some(fitted)) return;
+      if (score === src) score = fork(src);
+      for (const ev of allEvents(ownMeasure(score, pi, mi))) {
+        const fit = fitted(ev);
+        if (!fit) continue;
+        Object.assign(ev, fit);
         delete ev.head;
-        for (const g of ev.graces ?? []) g.pitches = g.pitches.map((p) => drumEntry(kit, p));
       }
-    }
-  }
+    });
+  });
   return score;
 }
