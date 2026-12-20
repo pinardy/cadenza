@@ -4,6 +4,8 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 **Try it:** https://pinardy.github.io/cadenza/
 
+![Cadenza on a computer: the example score, Ode to Joy for soprano and cello with lyrics, chord symbols and dynamics, beside the note keypad and the Properties panel for the selected note](docs/screenshot.png)
+
 ## ✨ Features
 
 - 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
@@ -73,10 +75,6 @@ tests/      Vitest tests
 ```
 
 A score is immutable JSON: every edit makes a new copy, so undo is a list of old scores.
-
-## 🤝 Contributing
-
-Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: add grace notes`), checked by commitlint. The pre-commit hook checks types and runs the tests; CI also lints, builds and runs the browser smoke tests (`e2e/`) on every pull request.
 
 ## 🚧 Known limits
 
