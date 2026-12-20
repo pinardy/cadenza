@@ -6,7 +6,7 @@
  */
 import type { EditResult } from './edit';
 import { eventTicks } from './durations';
-import { capacityAt, clone, lane, locate } from './score';
+import { capacityAt, clone, lane, locate, fork, ownMeasure } from './score';
 import type { NoteEvent, PedalMark, Score, Selection } from './types';
 
 /** The pedal key's cycle: none, Ped., *, * Ped. (change), none. */
@@ -18,8 +18,8 @@ export function nextPedal(p: PedalMark | undefined): PedalMark | undefined {
 export function cyclePedal(src: Score, sel: Selection): EditResult | null {
   const loc = locate(src, sel);
   if (!loc) return null;
-  const score = clone(src);
-  const ev = lane(score.parts[loc.partIdx].measures[loc.measureIdx], loc.voice)[loc.eventIdx];
+  const score = fork(src);
+  const ev = lane(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice)[loc.eventIdx];
   const next = nextPedal(ev.pedal);
   if (next) ev.pedal = next;
   else delete ev.pedal;

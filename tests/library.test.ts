@@ -247,6 +247,8 @@ describe('the editor and the library', () => {
     store.saveNow();
     expect((await lib.get(firstId))?.title).toBe('Legacy, edited');
     expect((await lib.get(secondId))?.title).toBe('Second');
+    // The localStorage copy follows when the page is hidden or closed (tests/autosave.test.ts), not at every save.
+    window.dispatchEvent(new Event('pagehide'));
     expect(JSON.parse(localStorage.getItem('cadenza:score:v1')!).title).toBe('Legacy, edited');
 
     // Deleting the open score opens the most recent other one; undo brings it back and reopens it.

@@ -4,7 +4,7 @@
  */
 import type { EditResult } from './edit';
 import { samePitch } from './pitch';
-import { clone, lane, locate } from './score';
+import { lane, locate, fork, ownMeasure } from './score';
 import type { Lyric, NoteEvent, Score, Selection } from './types';
 
 export type TextKind = 'lyric' | 'chord' | TextMarkKind | TheoryKind;
@@ -110,8 +110,8 @@ export function textAt(score: Score, sel: Selection | null, kind: TextKind): str
 function editEvent(src: Score, sel: Selection, change: (ev: NoteEvent) => void): EditResult | null {
   const loc = locate(src, sel);
   if (!loc) return null;
-  const score = clone(src);
-  const ev = lane(score.parts[loc.partIdx].measures[loc.measureIdx], loc.voice)[loc.eventIdx];
+  const score = fork(src);
+  const ev = lane(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice)[loc.eventIdx];
   const before = JSON.stringify(ev);
   change(ev);
   return JSON.stringify(ev) === before ? null : { score, selection: sel };

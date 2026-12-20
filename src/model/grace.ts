@@ -8,7 +8,7 @@
  */
 import type { EditResult } from './edit';
 import { diatonic, fromDiatonic, keyAlter } from './pitch';
-import { clone, keyAt, lane, locate, uid } from './score';
+import { clone, keyAt, lane, locate, uid, fork, ownMeasure } from './score';
 import type { DurationBase, GraceNote, Located, NoteEvent, Score, Selection } from './types';
 
 /** Values a grace note can have. */
@@ -35,8 +35,8 @@ export function mainOf(sel: Selection): Selection {
 
 /** A copy of the score and the (copied) main note that `loc` points at, ready to change. */
 function mutable(src: Score, loc: Located): { score: Score; ev: NoteEvent } {
-  const score = clone(src);
-  const ev = lane(score.parts[loc.partIdx].measures[loc.measureIdx], loc.voice)[loc.eventIdx];
+  const score = fork(src);
+  const ev = lane(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice)[loc.eventIdx];
   return { score, ev };
 }
 
