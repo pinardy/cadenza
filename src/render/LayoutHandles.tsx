@@ -1,8 +1,10 @@
 /**
  * Layout: hand adjustments. A small handle at the left margin of a system moves the system up or down
  * (extra room above it); a handle beside each lower staff moves that staff (extra room above it, on
- * every system of the layout). With a mouse the handles show for the system under the pointer; on touch,
- * for the system of the selected note, and a long press on a handle starts the drag. Each drag is one
+ * every system of the layout). The handles stay out of the way: with a mouse they show faintly for the
+ * system under the pointer and fully once the pointer is in the left margin; on touch they show for the
+ * system of the selected note, and a long press on a handle starts the drag. Otherwise the selected
+ * system's handles are there but invisible, so Tab still reaches them (focus shows them). Each drag is one
  * undo step. While dragging, the system itself moves (page and continuous view) and a guide line shows
  * where the top line of the staff will go.
  */
@@ -20,8 +22,10 @@ interface Props {
   host: RefObject<HTMLDivElement | null>;
   /** The element pointer hover is tracked on. */
   surface: RefObject<HTMLDivElement | null>;
-  /** On touch: the system of the selected note. */
+  /** The system of the selected note. */
   selectedSystem: number | null;
+  /** The last pointer was touch or a pen: the selected system's handles show (there is no hover). */
+  touch: boolean;
   hidden: boolean;
 }
 
@@ -40,13 +44,19 @@ interface Drag {
 const LONG_PRESS_MS = 420;
 /** Arrow keys on a focused handle move by this much (layout units: a staff space is 10). */
 const KEY_STEP = 10;
+/** The pointer counts as in the margin up to this far right of a system's start (layout units). */
+const NEAR_X = 30;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-export function LayoutHandles({ layout, view, zoom, host, surface, selectedSystem, hidden }: Props) {
+export function LayoutHandles({ layout, view, zoom, host, surface, selectedSystem, touch, hidden }: Props) {
   const [hover, setHover] = useState<number | null>(null);
+  /** The pointer is in the left margin of the hovered system (by the names and the handles). */
+  const [near, setNear] = useState(false);
+  /** A handle has keyboard focus: the system's other handles show too. */
+  const [focused, setFocused] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   dragRef.current = drag;
@@ -63,8 +73,13 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
       const x = (e.clientX - rect.left) / layout.zoom;
       const found = layout.systems.find((s) => y >= s.top - 70 && y <= s.bottom + 50 && x <= s.x + s.w + 20);
       setHover(found ? found.idx : null);
+      setNear(!!found && x <= found.x + NEAR_X);
     };
-    const onLeave = () => !dragRef.current && setHover(null);
+    const onLeave = () => {
+      if (dragRef.current) return;
+      setHover(null);
+      setNear(false);
+    };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerleave', onLeave);
     return () => {
@@ -72,6 +87,11 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
       el.removeEventListener('pointerleave', onLeave);
     };
   }, [layout, surface]);
+
+  // Hidden handles are unmounted without a blur.
+  useEffect(() => {
+    if (hidden) setFocused(false);
+  }, [hidden]);
 
   const active = drag?.target.sys ?? hover ?? selectedSystem;
   const sys = active !== null && active !== undefined ? layout.systems[active] : undefined;
@@ -180,8 +200,13 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
   }
 
   if (hidden || !sys) return null;
+  // How plainly the handles show: strong while used or with the pointer in the margin, faint for the
+  // hovered system (or the selected one on touch), invisible otherwise (until focused).
+  const shown = drag || focused || (hover === sys.idx && near) ? 'is-near' : hover === sys.idx || touch ? 'is-hint' : 'is-idle';
   // In the left margin, clear of the instrument names on the first system.
   const left = Math.max(0, Math.min(...layout.systems.map((t) => t.x)) * z - 30);
+  /** A handle's top edge: centred a little above the staff's top line, so it clears the name beside the staff. */
+  const above = (y: number) => y * z - Math.max(12 * z, 11) - 9;
   const moving = drag?.active ? drag : null;
   const staves = Array.from(new Set(layout.measures.filter((m) => m.systemIdx === sys.idx).map((m) => m.partId))).slice(1);
 
@@ -192,7 +217,7 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
       <button
         key={`${target.kind}-${target.kind === 'staff' ? target.partId : ''}`}
         type="button"
-        className={`layout-handle is-${kind}${isMoving ? ' is-moving' : ''}${drag && !drag.active && drag.target.kind === target.kind ? ' is-pressed' : ''}`}
+        className={`layout-handle is-${kind} ${shown}${isMoving ? ' is-moving' : ''}${drag && !drag.active && drag.target.kind === target.kind ? ' is-pressed' : ''}`}
         style={{ left, top: top + shift }}
         aria-label={label}
         title={`${label}: drag up or down (on touch, press and hold first). Arrow keys move it too.`}
@@ -205,6 +230,8 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
         onPointerCancel={() => end(false)}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => onKey(target, e)}
+        onFocus={(e) => setFocused(e.currentTarget.matches(':focus-visible'))}
+        onBlur={() => setFocused(false)}
         onContextMenu={(e) => e.preventDefault()}
       >
         <svg viewBox="0 0 12 16" aria-hidden="true">
@@ -235,12 +262,12 @@ export function LayoutHandles({ layout, view, zoom, host, surface, selectedSyste
           {guide.label && <span>{guide.label}</span>}
         </div>
       )}
-      {(!moving || moving.target.kind === 'system') && handle({ kind: 'system', sys: sys.idx }, sys.top * z - 9, `Move system ${sys.idx + 1}`, 'system')}
+      {(!moving || moving.target.kind === 'system') && handle({ kind: 'system', sys: sys.idx }, above(sys.top), `Move system ${sys.idx + 1}`, 'system')}
       {staves.map((partId) => {
         // While one handle moves, the others step aside (they would stay behind a moving system).
         if (moving && (moving.target.kind !== 'staff' || moving.target.partId !== partId)) return null;
         const top = staffTop(sys.idx, partId);
-        return top === undefined ? null : handle({ kind: 'staff', sys: sys.idx, partId }, top * z - 9, 'Move this staff', 'staff');
+        return top === undefined ? null : handle({ kind: 'staff', sys: sys.idx, partId }, above(top), 'Move this staff', 'staff');
       })}
     </>
   );

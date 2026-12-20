@@ -730,7 +730,8 @@ export function ScoreView() {
                 zoom={z}
                 host={hostRef}
                 surface={innerRef}
-                selectedSystem={lastPointer.current !== 'mouse' ? (selectedBox?.systemIdx ?? null) : null}
+                selectedSystem={selectedBox?.systemIdx ?? null}
+                touch={lastPointer.current !== 'mouse'}
                 hidden={!!playLine || !!range}
               />
             )}
