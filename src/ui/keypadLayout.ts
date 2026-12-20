@@ -162,6 +162,9 @@ export const needs = {
 
 const pizzOf = (c: KeyCtx) => (c.marked ?? c.loc?.event)?.pizz;
 
+/** The articulations with a keyboard shortcut: the command id in COMMANDS is the mark's name. */
+const KEYED_ARTICS: readonly Articulation[] = ['staccato', 'accent', 'tenuto', 'marcato'];
+
 /** A key that puts an articulation on the marked note (or every note of the passage), or takes it off. */
 const articulationKey = ([mark, label]: [Articulation, string]): KeyDef => ({
   id: `artic.${mark}`,
@@ -169,6 +172,7 @@ const articulationKey = ([mark, label]: [Articulation, string]): KeyDef => ({
   face: { glyph: ARTICULATION_GLYPHS[mark], cls: `glyph-artic glyph-${mark}` },
   cmd: 'articulation',
   args: [mark],
+  ...(KEYED_ARTICS.includes(mark) ? { hint: mark } : {}),
   on: (c) => !!c.marked?.artics?.includes(mark),
   disabled: needs.markOrRange,
 });

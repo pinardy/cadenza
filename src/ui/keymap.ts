@@ -122,6 +122,9 @@ type LayerFns = Pick<
   | 'guitarTech'
   // Drag items
   | 'resetPosition'
+  // Interval entry and articulation keys
+  | 'addInterval'
+  | 'articulation'
 > &
   // Review: versions, comments, timeline (src/state/review.ts)
   Pick<typeof Review, 'saveVersionPrompt' | 'addCommentHere' | 'toggleTimeline'> &
@@ -190,6 +193,9 @@ export const FAMILIES: Record<string, string> = {
   // Staves
   crossStaff: 'Move the note or passage to the other staff of a piano, or back to its own',
   drums: 'Drum staff: write that sound of the drum map (1 bass drum, 2 snare, 3 hi-hat, 4 open hi-hat, 5 crash, 6 ride, 7 to 9 toms, 0 hi-hat pedal)',
+  // Interval entry
+  intervals: 'Add a note a 2nd to a 9th (8: an octave) above the top note, in the key: on the note just written, the selected chord, or every note of a passage',
+  intervalsBelow: 'Add a note a 2nd to a 9th (8: an octave) below the bottom note, in the key',
 };
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
@@ -201,6 +207,7 @@ const VALUES = [
   ['5', 'h', 'Half note'],
   ['6', 'w', 'Whole note'],
 ] as const;
+const INTERVAL_NAMES: Record<number, string> = { 2: '2nd', 3: '3rd', 4: '4th', 5: '5th', 6: '6th', 7: '7th', 8: 'octave', 9: '9th' };
 const TUPLET_NAMES: Record<number, string> = { 2: 'Duplet', 3: 'Triplet', 4: 'Quadruplet', 5: 'Quintuplet', 6: 'Sextuplet', 7: 'Septuplet', 9: 'Nonuplet' };
 
 /**
@@ -236,6 +243,28 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'appoggiatura', label: 'Appoggiatura: a grace note without a slash', group: 'Notes', keys: [{ code: 'Slash', alt: true }], run: (c) => c.addGrace(false) },
   { id: 'delete', label: 'Turn the note into a rest (or remove the grace note)', group: 'Notes', keys: [{ key: 'Delete' }, { key: 'Backspace' }], run: (c) => c.deleteSelected() },
   { id: 'pencil', label: 'Write mode: click the staff to place notes', group: 'Notes', keys: [{ key: 'n' }], run: (c) => c.togglePencil() },
+  // Interval entry: Ctrl + Alt + 2 … 9 (⌥⌘ on a Mac) add a 2nd … 9th above, with Shift below. Plain, Shift, Ctrl and Alt + digits are taken.
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map(
+    (n): KeyCommand => ({
+      id: `interval.${n}`,
+      label: `Add ${n === 8 ? 'an' : 'a'} ${INTERVAL_NAMES[n]} above the note (the top note of a chord, or every note of a passage)`,
+      group: 'Notes',
+      family: 'intervals',
+      keys: [{ code: `Digit${n}`, ctrl: true, alt: true }],
+      strict: true,
+      run: (c) => c.addInterval(n, 1),
+    }),
+  ),
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map(
+    (n): KeyCommand => ({
+      id: `intervalBelow.${n}`,
+      label: `Add ${n === 8 ? 'an' : 'a'} ${INTERVAL_NAMES[n]} below the note (the bottom note of a chord, or every note of a passage)`,
+      group: 'Notes',
+      family: 'intervalsBelow',
+      keys: [{ code: `Digit${n}`, ctrl: true, alt: true, shift: true }],
+      run: (c) => c.addInterval(n, -1),
+    }),
+  ),
   // --- Percussion: Shift + 1 … Shift + 0 write the drum map's sounds in turn (the physical keys, whatever Shift types).
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
     (n): KeyCommand => ({
@@ -269,6 +298,11 @@ export const COMMANDS: KeyCommand[] = [
   // Guitar and rhythm section: slash notation over the bar or passage (Alt+S; Alt+Shift+S keeps the rhythm).
   { id: 'beatSlashes', label: 'Beat slashes: show the bar or passage as one slash a beat (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true }], strict: true, run: (c) => c.slashes('beat') },
   { id: 'rhythmSlashes', label: 'Rhythm slashes: show the bar or passage as its rhythm with slash heads (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true, shift: true }], strict: true, run: (c) => c.slashes('rhythm') },
+  // --- Articulations: Alt + the key that carries the mark's shape: . staccato, > (Shift + .) accent, - tenuto, ^ (6) marcato.
+  { id: 'staccato', label: 'Staccato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true }], strict: true, run: (c) => c.articulation('staccato') },
+  { id: 'accent', label: 'Accent on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true, shift: true }], run: (c) => c.articulation('accent') },
+  { id: 'tenuto', label: 'Tenuto on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Minus', alt: true }], strict: true, run: (c) => c.articulation('tenuto') },
+  { id: 'marcato', label: 'Marcato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Digit6', alt: true }], strict: true, run: (c) => c.articulation('marcato') },
   // --- Lines and ornaments: octave lines on Alt + 8 and 9 (Shift for below), ornaments on Alt + letters.
   { id: 'octave8va', label: '8va: an octave line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true }], strict: true, run: (c) => c.octaveLine('8va') },
   { id: 'octave8vb', label: '8vb: an octave-lower line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true, shift: true }], run: (c) => c.octaveLine('8vb') },

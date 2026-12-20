@@ -23,6 +23,7 @@ import { openMicPanel } from '../state/micInput';
 import { locate, isGroupEnd } from '../model/score';
 import { realParts } from '../model/staves';
 import { displayShift } from '../model/written';
+import { INTERVALS, intervalOrdinal } from '../model/intervals';
 import { layoutKeyOf, SCORE_LAYOUT, viewLayout } from '../model/layouts';
 import { STAFF_SIZES, type StaffSizeId } from '../model/pages';
 import { MARKER_LABELS, type BarlineKind } from '../model/structure';
@@ -277,6 +278,9 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.chord', 'Chord mode', () => cmd.toggleChord(), { checked: (c) => c.s.chord, terms: 'stack notes' }),
   ...LETTERS.map((L) => k(`note.${L.toLowerCase()}`, `${L}`, { terms: `write note ${L}` })),
   ...LETTERS.map((L) => k(`chord.${L.toLowerCase()}`, `Add ${L}`, { disabled: needSel, terms: `chord note ${L}` })),
+  // Interval entry
+  ...INTERVALS.map((n) => k(`interval.${n}`, `${intervalOrdinal(n).replace(/^o/, 'O')} above`, { disabled: needSel, terms: `interval chord harmony add note ${n} ${intervalOrdinal(n)}` })),
+  ...INTERVALS.map((n) => k(`intervalBelow.${n}`, `${intervalOrdinal(n).replace(/^o/, 'O')} below`, { disabled: needSel, terms: `interval chord harmony add note ${n} ${intervalOrdinal(n)}` })),
   k('value.w', 'Whole note', { terms: 'duration semibreve' }),
   k('value.h', 'Half note', { terms: 'duration minim' }),
   k('value.q', 'Quarter note', { terms: 'duration crotchet' }),
@@ -315,7 +319,10 @@ export const ACTION_LIST: MenuAction[] = [
   k('tie', 'Tie', { disabled: needSel }),
   k('slur', 'Slur', { disabled: needSel, terms: 'phrase legato' }),
   k('slurShorter', 'Shorten slur', { disabled: needSel }),
-  ...ARTICULATIONS.map(([mark, label]) => a(`artic.${mark}`, label, () => cmd.articulation(mark), { disabled: needSel, terms: 'articulation' })),
+  // Staccato, accent, tenuto and marcato run their keymap commands, so the menu shows their shortcuts.
+  ...ARTICULATIONS.map(([mark, label]) =>
+    COMMAND_BY_ID.has(mark) ? { ...k(mark, label, { disabled: needSel, terms: 'articulation' }), id: `artic.${mark}` } : a(`artic.${mark}`, label, () => cmd.articulation(mark), { disabled: needSel, terms: 'articulation' }),
+  ),
   ...DYNAMICS.map(([level, label]) => a(`dyn.${level}`, label, () => cmd.dynamic(level), { disabled: needSel, terms: 'dynamic loud soft volume' })),
   k('cresc', 'Crescendo hairpin', { disabled: needSel, terms: 'hairpin louder dynamics' }),
   k('dim', 'Diminuendo hairpin', { disabled: needSel, terms: 'hairpin decrescendo softer dynamics' }),
@@ -520,6 +527,7 @@ export const MENUS: TopMenu[] = [
       SEP,
       { sub: 'letters', label: 'Write note', items: ids('note.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
+      { sub: 'intervals', label: 'Add interval', items: [...ids('interval.', INTERVALS.map(String)), SEP, ...ids('intervalBelow.', INTERVALS.map(String))] },
       { sub: 'values', label: 'Duration', items: [...ids('value.', ['w', 'h', 'q', '8', '16', '32']), SEP, 'dot', 'rest'] },
       { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', SEP, 'semitoneUp', 'semitoneDown'] },
       { sub: 'pitch', label: 'Pitch', items: ['stepUp', 'stepDown', 'octaveUp', 'octaveDown'] },

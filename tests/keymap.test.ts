@@ -117,6 +117,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (key === 'ArrowDown') e.altKey ? cmd.moveStaff(1) : cmd.nudge(mod ? -7 : -1);
   else if (key === 'ArrowLeft') mod ? cmd.moveBar(-1) : cmd.move(-1);
   else if (key === 'ArrowRight') mod ? cmd.moveBar(1) : cmd.move(1);
+  // Interval entry (added with the interval entry work), ahead of the tuplets.
+  else if (mod && e.altKey && /^Digit[2-9]$/.test(e.code)) cmd.addInterval(Number(e.code.slice(5)), e.shiftKey ? -1 : 1);
   else if (mod && /^[2-9]$/.test(key) && key !== '8') cmd.tuplet(Number(key));
   else if (e.altKey && !mod && /^Digit[1-4]$/.test(e.code)) cmd.setVoice(Number(e.code.slice(5)) as 1 | 2 | 3 | 4);
   else if (e.altKey && !mod && (e.code === 'Slash' || e.code === 'NumpadDivide')) cmd.addGrace(false);
@@ -149,6 +151,10 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (e.altKey && !mod && e.code === 'KeyL') cmd.guitarTech(e.shiftKey ? 'slideInOut' : 'slide');
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyV') cmd.guitarTech('vibrato');
   else if (e.altKey && !mod && e.code === 'KeyU') cmd.guitarTech(e.shiftKey ? 'ring' : 'pm');
+  // Articulations (added with the interval entry work).
+  else if (e.altKey && !mod && e.code === 'Period') cmd.articulation(e.shiftKey ? 'accent' : 'staccato');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Minus') cmd.articulation('tenuto');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Digit6') cmd.articulation('marcato');
   // Percussion: Shift + a digit key writes a drum sound.
   else if (e.shiftKey && !mod && !e.altKey && /^Digit\d$/.test(e.code)) cmd.drumSound((Number(e.code.slice(5)) + 9) % 10);
   else if (mod || e.altKey) handled = false;
@@ -380,6 +386,15 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   // Performance mode
   ['Ctrl+Alt+Shift+P', () => press('p', { ctrl: true, alt: true, shift: true }, 'Π'), {}, ['perform()']],
   ...'1234567890'.split('').map((d, i): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Shift+${d} drum sound`, () => press(d, { shift: true }), {}, [`drumSound(${i})`]]),
+  // Interval entry: Ctrl + Alt + 2 … 9 above, with Shift below (⌥⌘ on a Mac, where Alt changes the character).
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Ctrl+Alt+${n}`, () => press(String(n), { ctrl: true, alt: true }), {}, [`addInterval(${n},1)`]]),
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Ctrl+Alt+Shift+${n}`, () => press(String(n), { ctrl: true, alt: true, shift: true }), {}, [`addInterval(${n},-1)`]]),
+  ['Cmd+Alt+3', () => press('3', { meta: true, alt: true }, '£'), { range: true }, ['addInterval(3,1)']],
+  // Articulations: Alt + . staccato, Alt + Shift + . accent, Alt + - tenuto, Alt + 6 marcato.
+  ['Alt+.', () => press('.', { alt: true }, '≥'), {}, ['articulation("staccato")']],
+  ['Alt+Shift+.', () => press('.', { alt: true, shift: true }, '˘'), {}, ['articulation("accent")']],
+  ['Alt+-', () => press('-', { alt: true, code: 'Minus' }, '–'), {}, ['articulation("tenuto")']],
+  ['Alt+6', () => press('6', { alt: true }, '§'), {}, ['articulation("marcato")']],
 ];
 
 describe('keymap dispatcher: every default shortcut', () => {
