@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { MP3_BITRATES, OPUS_BITRATES, opusMime } from '../audio/encodeAudio';
 import { isGroupEnd } from '../model/score';
 import { rangeLabel } from '../model/range';
@@ -14,7 +14,6 @@ import {
   exportPdf,
   mp3Available,
   type AudioFormat,
-  type ExportScope,
 } from '../state/exportCommands';
 import { useEditor } from '../state/store';
 import type { GraphicsWhat } from '../render/exportGraphics';
@@ -23,24 +22,36 @@ import type { PdfWhat } from '../io/exportPdfPlan';
 import { PAGE_SIZES } from '../model/pages';
 import { Modal } from './Modal';
 
-/** Export: every format in one dialog (replacing the list of export items in the File menu). */
-type Format = 'musicxml' | 'midi' | 'audio' | 'graphics' | 'pdf' | 'parts' | 'native';
+/**
+ * Export: every format in one dialog (replacing the list of export items in the File menu), as two
+ * choices: what to export (the full score, the part on screen, or every part) and its format. Formats
+ * that a choice of "what" cannot make are left out, with a note on where to find them.
+ */
+type Target = 'score' | 'part' | 'parts';
+type Format = 'pdf' | 'musicxml' | 'midi' | 'audio' | 'graphics' | 'native' | 'zip';
 
-const FORMATS: { id: Format; label: string }[] = [
-  { id: 'musicxml', label: 'MusicXML' },
-  { id: 'midi', label: 'MIDI' },
-  { id: 'audio', label: 'Audio' },
-  { id: 'graphics', label: 'Graphics' },
-  { id: 'pdf', label: 'PDF' },
-  { id: 'parts', label: 'All parts' },
-  { id: 'native', label: 'Cadenza file' },
+const FORMATS: { id: Format; label: string; detail: string }[] = [
+  { id: 'pdf', label: 'PDF', detail: 'To print or share' },
+  { id: 'musicxml', label: 'MusicXML', detail: 'For other notation apps' },
+  { id: 'midi', label: 'MIDI', detail: 'For sequencers and DAWs' },
+  { id: 'audio', label: 'Audio', detail: 'WAV, MP3 or WebM' },
+  { id: 'graphics', label: 'Images', detail: 'SVG, PNG or JPEG' },
+  { id: 'zip', label: 'Zip of files', detail: 'MusicXML, MIDI and SVG' },
+  { id: 'native', label: 'Cadenza file', detail: 'Opens again in Cadenza' },
 ];
+
+/** Which formats each choice of "what" can make. */
+const MAKES: Record<Target, readonly Format[]> = {
+  score: ['pdf', 'musicxml', 'midi', 'audio', 'graphics', 'native'],
+  part: ['pdf', 'musicxml', 'midi', 'graphics'],
+  parts: ['pdf', 'zip'],
+};
 
 /** The last choices, kept while the app is open. */
 const last = {
-  format: 'musicxml' as Format,
+  target: null as Target | null,
+  format: 'pdf' as Format,
   compressed: false,
-  scope: 'score' as ExportScope,
   audio: 'wav' as AudioFormat,
   mp3Kbps: 192,
   opusKbps: 128,
@@ -49,19 +60,40 @@ const last = {
   scale: 2 as 1 | 2 | 4,
   background: 'white' as Background,
   parts: { musicxml: true, midi: true, svg: true, full: true },
-  pdf: 'view' as PdfWhat,
+  partsPdf: 'parts-one' as 'parts-one' | 'parts-zip',
 };
 
 export function Choice<T extends string | number>({ legend, value, options, onChange }: { legend: string; value: T; options: { id: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
+  // One name for the group: the arrow keys move between its options, as in any radio group.
+  const name = useId();
   return (
     <fieldset className="chips">
       <legend>{legend}</legend>
       {options.map((o) => (
         <label key={String(o.id)} className={`chip${value === o.id ? ' is-on' : ''}${o.disabled ? ' is-disabled' : ''}`}>
-          <input type="radio" checked={value === o.id} disabled={o.disabled} onChange={() => onChange(o.id)} />
+          <input type="radio" name={name} checked={value === o.id} disabled={o.disabled} onChange={() => onChange(o.id)} />
           {o.label}
         </label>
       ))}
+    </fieldset>
+  );
+}
+
+/** The format: a grid of cards, each with a line on what it is for. */
+function FormatChoice({ value, options, onChange }: { value: Format; options: { id: Format; label: string; detail: string }[]; onChange: (v: Format) => void }) {
+  const name = useId();
+  return (
+    <fieldset className="export-formats">
+      <legend>Format</legend>
+      <div className="export-format-grid">
+        {options.map((o) => (
+          <label key={o.id} className={`export-format${value === o.id ? ' is-on' : ''}`}>
+            <input type="radio" name={name} checked={value === o.id} onChange={() => onChange(o.id)} />
+            <span className="export-format-label">{o.label}</span>
+            <span className="export-format-detail">{o.detail}</span>
+          </label>
+        ))}
+      </div>
     </fieldset>
   );
 }
@@ -76,15 +108,20 @@ function Check({ checked, onChange, children }: { checked: boolean; onChange: (v
 }
 
 export default function ExportPanel({ onClose }: { onClose: () => void }) {
-  const view = useEditor((s) => s.view);
   const range = useEditor((s) => s.range);
   const hasSelection = useEditor((s) => !!s.selection);
   const partName = useEditor((s) => (s.view === 'all' ? null : (s.score.parts.find((p) => p.id === s.view)?.name ?? null)));
   const instruments = useEditor((s) => s.score.parts.filter((_, i) => !isGroupEnd(s.score.parts, i)).length);
 
-  const [format, setFormat] = useState<Format>(last.format);
+  /** Whether `t` can be chosen now: a part must be on screen, and "All parts" needs instruments. */
+  const targetOk = (t: Target) => (t === 'part' ? !!partName : t === 'parts' ? instruments > 0 : true);
+  /** Whether `t` can make `f`. Pictures are of the view on screen: the part, or the full score. */
+  const makes = (t: Target, f: Format) => MAKES[t].includes(f) && !(f === 'graphics' && t === 'score' && partName);
+
+  // The last choice where it still can be made; at first, the part on screen, else the full score.
+  const [target, setTargetState] = useState<Target>(() => (last.target && targetOk(last.target) ? last.target : partName ? 'part' : 'score'));
+  const [format, setFormat] = useState<Format>(() => (makes(target, last.format) ? last.format : 'pdf'));
   const [compressed, setCompressed] = useState(last.compressed);
-  const [scope, setScope] = useState<ExportScope>(view === 'all' ? 'score' : last.scope);
   const [audio, setAudio] = useState<AudioFormat>(last.audio);
   const [mp3Kbps, setMp3Kbps] = useState(last.mp3Kbps);
   const [opusKbps, setOpusKbps] = useState(last.opusKbps);
@@ -93,8 +130,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const [scale, setScale] = useState(last.scale);
   const [background, setBackground] = useState<Background>(last.background);
   const [parts, setParts] = useState(last.parts);
-  // PDF: "score" is only a choice of its own while a part is shown.
-  const [pdf, setPdf] = useState<PdfWhat>(last.pdf === 'score' && view === 'all' ? 'view' : last.pdf);
+  const [partsPdf, setPartsPdf] = useState(last.partsPdf);
   const pageSize = useEditor((s) => PAGE_SIZES[s.page.pageSize].label);
   const [mp3, setMp3] = useState<boolean | null>(null);
   const opus = !!opusMime();
@@ -108,13 +144,21 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   }, []);
 
   // Keep the choices for next time.
-  Object.assign(last, { format, compressed, scope, audio, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, pdf });
+  Object.assign(last, { target, format, compressed, audio, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, partsPdf });
 
+  /** A new "what" keeps the format where it can, else goes to PDF, which every choice makes. */
+  function setTarget(t: Target) {
+    setTargetState(t);
+    if (!makes(t, format)) setFormat('pdf');
+  }
+
+  const scope = target === 'part' ? 'view' : 'score';
+  const pdf: PdfWhat = target === 'parts' ? partsPdf : target === 'part' || !partName ? 'view' : 'score';
   const audioOk = audio === 'wav' || (audio === 'mp3' ? mp3 === true : opus);
   const passageOk = !!range || hasSelection;
   const graphicsOk = what !== 'passage' || passageOk;
-  const pdfOk = (pdf !== 'parts-zip' && pdf !== 'parts-one') || instruments > 0;
   const partsOk = (parts.musicxml || parts.midi || parts.svg) && (instruments > 0 || parts.full);
+  const formatOk = makes(target, format);
 
   function run() {
     onClose();
@@ -129,24 +173,20 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
         return void exportGraphics({ what, format: image, scale, background: image === 'jpg' ? 'white' : background });
       case 'pdf':
         return void exportPdf({ what: pdf });
-      case 'parts':
+      case 'zip':
         return void exportPartsZip(parts);
       case 'native':
         return void exportNative();
     }
   }
 
-  const scopeChoice = partName && (
-    <Choice
-      legend="What to export"
-      value={scope}
-      onChange={setScope}
-      options={[
-        { id: 'score', label: 'Full score' },
-        { id: 'view', label: `${partName} part` },
-      ]}
-    />
-  );
+  // Formats this choice cannot make are left out: say where to find them.
+  const elsewhere =
+    target !== 'score'
+      ? 'Audio and the Cadenza file are of the whole score: choose Full score for them.'
+      : partName
+        ? `Images are of the view on screen: choose ${partName} part for them, or show the full score.`
+        : null;
 
   return (
     <Modal title="Export" onClose={onClose}>
@@ -157,11 +197,26 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
           run();
         }}
       >
-        <Choice legend="Format" value={format} onChange={setFormat} options={FORMATS} />
+        <Choice
+          legend="What to export"
+          value={target}
+          onChange={setTarget}
+          options={[
+            { id: 'score' as const, label: 'Full score' },
+            ...(partName ? [{ id: 'part' as const, label: `${partName} part` }] : []),
+            { id: 'parts' as const, label: 'All parts', disabled: instruments === 0 },
+          ]}
+        />
+
+        <FormatChoice
+          value={format}
+          onChange={setFormat}
+          options={FORMATS.filter((f) => makes(target, f.id))}
+        />
+        {elsewhere && <p className="setup-note export-elsewhere">{elsewhere}</p>}
 
         {format === 'musicxml' && (
           <>
-            {scopeChoice}
             <Choice
               legend="File"
               value={compressed ? 'mxl' : 'musicxml'}
@@ -175,12 +230,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {format === 'midi' && (
-          <>
-            {scopeChoice}
-            <p className="setup-note">For sequencers and DAWs: notes, tempo and pedalling, one track per staff.</p>
-          </>
-        )}
+        {format === 'midi' && <p className="setup-note">For sequencers and DAWs: notes, tempo and pedalling, one track per staff.</p>}
 
         {format === 'audio' && (
           <>
@@ -221,10 +271,10 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {format === 'graphics' && (
+        {format === 'graphics' && formatOk && (
           <>
             <Choice
-              legend="What to export"
+              legend="Pages"
               value={what}
               onChange={setWhat}
               options={[
@@ -279,17 +329,17 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
 
         {format === 'pdf' && (
           <>
-            <Choice
-              legend="What to export"
-              value={pdf}
-              onChange={setPdf}
-              options={[
-                { id: 'view', label: partName ? `${partName} part` : 'Full score' },
-                ...(partName ? [{ id: 'score' as const, label: 'Full score' }] : []),
-                { id: 'parts-one', label: 'All parts in one PDF', disabled: instruments === 0 },
-                { id: 'parts-zip', label: 'Each part as a PDF (zip)', disabled: instruments === 0 },
-              ]}
-            />
+            {target === 'parts' && (
+              <Choice
+                legend="Files"
+                value={partsPdf}
+                onChange={setPartsPdf}
+                options={[
+                  { id: 'parts-one', label: 'All parts in one PDF' },
+                  { id: 'parts-zip', label: 'Each part as a PDF (zip)' },
+                ]}
+              />
+            )}
             <p className="setup-note">
               {pdf === 'parts-one'
                 ? 'One file with a bookmark for each instrument. '
@@ -301,7 +351,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
           </>
         )}
 
-        {format === 'parts' && (
+        {format === 'zip' && (
           <>
             <fieldset className="chips">
               <legend>Files for each part</legend>
@@ -318,17 +368,15 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                 Full score too
               </Check>
             </fieldset>
-            <p className="setup-note">
-              One zip file. Each part uses its own layout; files are named “Title - Instrument”. For PDFs of the parts, choose PDF above.
-            </p>
+            <p className="setup-note">One zip file. Each part uses its own layout; files are named “Title - Instrument”.</p>
           </>
         )}
 
         {format === 'native' && <p className="setup-note">A copy of the score that Cadenza opens again, with everything kept. Your scores are also kept in this browser as you work.</p>}
 
-        {format === 'parts' && !partsOk && <p className="form-error">Choose at least one kind of file.</p>}
+        {format === 'zip' && !partsOk && <p className="form-error">Choose at least one kind of file.</p>}
         <div className="row end">
-          {format === 'graphics' && what !== 'all' && canCopyImage() && (
+          {format === 'graphics' && formatOk && what !== 'all' && canCopyImage() && (
             <button
               type="button"
               className="btn"
@@ -341,7 +389,11 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
               Copy as image
             </button>
           )}
-          <button type="submit" className="btn btn-primary" disabled={(format === 'audio' && !audioOk) || (format === 'graphics' && !graphicsOk) || (format === 'parts' && !partsOk) || (format === 'pdf' && !pdfOk)}>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={!formatOk || (format === 'audio' && !audioOk) || (format === 'graphics' && !graphicsOk) || (format === 'zip' && !partsOk)}
+          >
             {format === 'native' ? 'Save a copy' : 'Export'}
           </button>
         </div>
