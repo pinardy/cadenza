@@ -44,7 +44,9 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | --- | --- |
 | `A`–`G` / `Shift` + `A`–`G` | Write a note / add it to the chord |
 | `1`–`6`, `.`, `0` | 32nd to whole note, dot, rest |
+| `Ctrl` + `Alt` + `2`–`9` (`Shift` for below) | Add a note a 2nd to a 9th above the note, in the key |
 | `T` / `S` / `P` | Tie / slur / triplet |
+| `Alt` + `.` / `Alt` + `Shift` + `.` / `Alt` + `-` / `Alt` + `6` | Staccato / accent / tenuto / marcato |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |

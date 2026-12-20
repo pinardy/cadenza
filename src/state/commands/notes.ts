@@ -12,6 +12,7 @@ import { displayScore, editShown, partShift } from '../../model/written';
 import { applyHead, drumEntry, fitDrumNotes, gmSound, hasHead, setNotehead, soundPitch } from '../../model/percussion';
 import * as edit from '../../model/edit';
 import * as lines from '../../model/lines';
+import * as intervals from '../../model/intervals';
 import { deleteRange } from './clipboard';
 import { deleteFilteredSelection, nudgeFiltered } from './filters';
 import { apply, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
@@ -214,6 +215,37 @@ export function nudge(steps: number): void {
     return result && { ...result, score: fitDrumNotes(result.score, [sel.partId]) };
   };
   if (editSelectedShown(change, `nudge:${selection.grace ?? selection.eventId}`)) auditionSelected();
+}
+
+// --- Interval entry ------------------------------------------------------------------------------
+
+/**
+ * Interval keys: add a note a 2nd to a 9th above the top note of the selected note or chord (dir -1:
+ * below its bottom note), in the key, as in Sibelius. Straight after writing it goes on the note just
+ * written; on a passage, on every note of it. A transposing part counts on the staff as written.
+ */
+export function addInterval(n: number, dir: 1 | -1 = 1): void {
+  const s = store.get();
+  if (s.range) return editRange((score, r) => intervals.rangeInterval(score, r, n, dir));
+  const sel = s.selection;
+  const target = markTarget(s.score, sel);
+  if (!sel || !target) {
+    notify('Select a note to add an interval to.');
+    return;
+  }
+  if (kitOf(s.score, target.partId)) {
+    notify('Intervals are for pitched staves, not drum staves.');
+    return;
+  }
+  const result = editShown(s.score, target.partId, s.concertPitch, (shown) => intervals.addInterval(shown, target, n, dir));
+  // The cursor stays put, so writing carries on from there.
+  if (result) result.selection = sel;
+  if (!apply(result)) {
+    notify(`${n === 8 ? 'An' : 'A'} ${intervals.intervalOrdinal(n)} ${dir > 0 ? 'above' : 'below'} would be off the keyboard.`);
+    return;
+  }
+  const chord = locate(store.get().score, target)?.event.pitches;
+  if (chord) audition(chord);
 }
 
 // --- Grace notes -------------------------------------------------------------------------------
