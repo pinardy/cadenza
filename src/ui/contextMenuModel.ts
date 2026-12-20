@@ -82,7 +82,7 @@ export function contextNodes(kind: ContextKind): MenuNode[] {
     bar: ['edit.insertBar', 'addBar', 'edit.insertBars', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
     mark: ['ctx.editText', 'resetPosition', 'delete'],
     text: ['ctx.editText', 'resetPosition', 'delete'],
-    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), SEP, 'edit.transpose', sub('arrange'), 'resetPosition'],
+    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), SEP, 'edit.transpose', 'courtesyAccidental', sub('arrange'), 'resetPosition'],
   };
   return [...body[kind], SEP, 'ctx.properties'];
 }

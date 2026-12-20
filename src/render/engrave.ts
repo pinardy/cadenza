@@ -55,6 +55,7 @@ import { alignMarkLines, clearance, Skyline, type Box, type MarkItem } from './s
 import { houseFonts, houseFontsReady, houseOf, spacingFactor, swapFamily, useHouse } from './house';
 import { DYNAMIC_GLYPHS } from './glyphs';
 import { exprTextWidth } from './text';
+import { barReminders } from '../model/accidentals';
 // --- Guitar and rhythm section ---
 import type { SlashKind } from '../model/types';
 import { isFretted, showsDiagrams, tuningOf } from '../model/guitar';
@@ -563,7 +564,7 @@ function graceBox(grace: GraceNote, dy: number) {
   return { x: left - 3, y: top - 9, w: right - left + 6, h: bottom - top + 18 };
 }
 
-function buildBar(score: Score, part: Part, measureIdx: number, key: number, look: LaneLook = {}): BuiltLane[] {
+function buildBar(score: Score, part: Part, measureIdx: number, key: number, look: LaneLook = {}, reminders?: Set<string>): BuiltLane[] {
   // Staves: a voice holding only a cue is left out where cues are hidden.
   // Guitar and rhythm section: a bar shown as slashes (on a part shown as tablature only, low
   // enough to sit in the middle of the tab staff that stands in its place).
@@ -586,7 +587,33 @@ function buildBar(score: Score, part: Part, measureIdx: number, key: number, loo
     lanes.map((l) => l.voice),
     keyName(key),
   );
+  if (!isPercussion(part.instrument)) for (const lane of lanes) addCourtesy(lane, reminders);
   return lanes;
+}
+
+// --- Courtesy accidentals ------------------------------------------------------------------------
+
+/** VexFlow's accidental codes, by alteration. */
+const ACC_CODES: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': 'n', '1': '#', '2': '##' };
+
+/** Force the accidentals the bar rules leave out where a note asks (or a reminder is due), bracketed when asked. */
+function addCourtesy(lane: BuiltLane, reminders?: Set<string>): void {
+  const force = (note: StaveNote, id: string, pitches: Pitch[]) =>
+    pitches.forEach((p, i) => {
+      const how = p.courtesy ?? (reminders?.has(`${id}:${i}`) ? 'show' : undefined);
+      if (!how) return;
+      let acc = note.getModifiersByType(Accidental.CATEGORY).find((m) => m.getIndex() === i) as InstanceType<typeof Accidental> | undefined;
+      if (!acc) {
+        acc = new Accidental(ACC_CODES[String(p.alter)] ?? 'n');
+        note.addModifier(acc, i);
+      }
+      if (how === 'bracketed') acc.setAsCautionary();
+    });
+  lane.events.forEach((ev, i) => {
+    if (!ev.pitches.length) return;
+    force(lane.notes[i], ev.id, ev.pitches);
+    (ev.graces ?? []).forEach((g, gi) => lane.graces[i][gi] && force(lane.graces[i][gi], g.id, g.pitches));
+  });
 }
 
 // --- Guitar and rhythm section: slash bars ---------------------------------------------------------
@@ -802,6 +829,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     textCache.clear();
   }
   const density = spacingFactor(stored.engraving);
+  const reminders = !!stored.engraving?.reminders;
   const barCount = score.bars.length;
   const layout: Layout = { width: pageW, height: 0, zoom, events: [], measures: [], systems: [], textLines: [], freeTexts: [] };
   if (!parts.length || !barCount) {
@@ -857,6 +885,8 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     const k: unknown[] = [m, restRuns.has(m), m === 0 ? pickupTicks(score) : 0, timeSpec(timeAt(score, m)), capacityAt(score, m), contents.id(stored.bars[m])];
     for (const p of stored.parts) k.push(contents.id(p.measures[m]));
     parts.forEach((p, pi) => k.push(clefAt(p, m), partKey(p, m), JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= m && o.toBar >= m))));
+    // Courtesy accidentals: reminders depend on the bar before.
+    if (reminders && m > 0) for (const p of parts) k.push(contents.id(p.measures[m - 1]), partKey(p, m - 1));
     return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
   };
   const naturals = new Map<string, number>();
@@ -872,7 +902,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const formatters: Formatter[] = [];
   const natural: number[] = [];
   const buildAt = (m: number): number => {
-    const bars = parts.map((part, pi) => buildBar(score, part, m, partKey(part, m), lookFor(pi, m)));
+    // Courtesy accidentals: reminders after a bar that altered a note, when the house style asks.
+    const remindersOf = (part: Part) => (reminders && m > 0 ? barReminders(score, part, m, partKey(part, m - 1), partKey(part, m)) : undefined);
+    const bars = parts.map((part, pi) => buildBar(score, part, m, partKey(part, m), lookFor(pi, m), remindersOf(part)));
     // Staves: the ossias shown in this bar, formatted with the staves so their notes line up.
     const ossiaLanes = ossias.map((o) => (o.part.measures[m]?.ossia ? buildBar(score, o.drawn, m, partKey(parts[o.hostIdx], m), { scale: () => OSSIA_SCALE }) : null));
     ossiaBuilt[m] = ossiaLanes;

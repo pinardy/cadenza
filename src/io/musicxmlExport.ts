@@ -1,7 +1,7 @@
 /**
  * MusicXML export (score-partwise), the format Sibelius, MuseScore, Dorico and Finale all exchange.
  */
-import { printedAccidentals } from '../model/accidentals';
+import { accidentalName, printedAccidentals } from '../model/accidentals';
 import { eventTicks, TICKS_PER_QUARTER, tupletStack } from '../model/durations';
 import { kindOf, parseChord } from '../model/chords';
 import { samePitch, spellMidi } from '../model/pitch';
@@ -208,7 +208,7 @@ function noteXml(
       const start = !!ev.tie && !!next && next.pitches.some((q) => samePitch(p, q));
       const ties = (stop ? '<tie type="stop"/>' : '') + (start ? '<tie type="start"/>' : '');
       const tied = (stop ? '<tied type="stop"/>' : '') + (start ? '<tied type="start"/>' : '');
-      const acc = accidentals[i] ? `<accidental>${accidentals[i]}</accidental>` : '';
+      const acc = accidentalXml(p, accidentals[i]);
       return (
         `      <note>${cue}${i > 0 ? '<chord/>' : ''}` +
         pitchXml(p, perc) +
@@ -229,7 +229,7 @@ function gracesXml(graces: GraceNote[], accidentals: (string | null)[][], voice:
       const beam = !beamed ? '' : `<beam number="1">${gi === 0 ? 'begin' : gi === graces.length - 1 ? 'end' : 'continue'}</beam>`;
       return g.pitches
         .map((p, i) => {
-          const acc = accidentals[gi]?.[i] ? `<accidental>${accidentals[gi][i]}</accidental>` : '';
+          const acc = accidentalXml(p, accidentals[gi]?.[i] ?? null);
           return (
             `      <note><grace${g.slash ? ' slash="yes"' : ''}/>${i > 0 ? '<chord/>' : ''}` +
             pitchXml(p, perc) +
@@ -239,6 +239,12 @@ function gracesXml(graces: GraceNote[], accidentals: (string | null)[][], voice:
         .join('');
     })
     .join('');
+}
+
+/** A note's <accidental>: the one the bar rules print, or (courtesy accidentals) a forced one, cautionary or in parentheses. */
+function accidentalXml(p: Pitch, printed: string | null): string {
+  if (p.courtesy) return `<accidental ${p.courtesy === 'bracketed' ? 'parentheses' : 'cautionary'}="yes">${printed ?? accidentalName(p.alter)}</accidental>`;
+  return printed ? `<accidental>${printed}</accidental>` : '';
 }
 
 /** Accidentals for a bar's notes with their grace notes in playing order; grace rows come out separately. */

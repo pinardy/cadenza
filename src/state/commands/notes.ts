@@ -12,9 +12,10 @@ import { displayScore, editShown, partShift } from '../../model/written';
 import { applyHead, drumEntry, fitDrumNotes, gmSound, hasHead, setNotehead, soundPitch } from '../../model/percussion';
 import * as edit from '../../model/edit';
 import * as lines from '../../model/lines';
+import { cycleCourtesy, cycleCourtesyRange, type CourtesyChoice } from '../../model/accidentals';
 import { deleteRange } from './clipboard';
 import { deleteFilteredSelection, nudgeFiltered } from './filters';
-import { apply, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
+import { apply, applyRange, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
 import { deleteFreeText } from './text';
 
 // --- Notes -------------------------------------------------------------------------------------
@@ -129,6 +130,30 @@ export function accidental(alter: number): void {
     return;
   }
   if (editSelectedShown((score, sel) => (sel.grace ? setGraceAccidental(score, sel, alter) : edit.setAccidental(score, sel, alter)))) auditionSelected();
+}
+
+// --- Courtesy accidentals ---
+const COURTESY_NOTICE = { show: 'The accidental always shows.', bracketed: 'The accidental shows in brackets.', auto: 'The accidental shows only where the key and bar need it.' };
+
+/** Courtesy accidental: the selected note (or passage) cycles auto, show, bracketed, or takes the setting chosen. Display only. */
+export function courtesyAccidental(choice?: CourtesyChoice): void {
+  const { score, selection, range } = store.get();
+  if (range) {
+    const result = cycleCourtesyRange(score, range, choice);
+    if (!result || !applyRange(result.score, range)) notify('There are no notes in the selection to change.');
+    else notify(COURTESY_NOTICE[result.courtesy ?? 'auto']);
+    return;
+  }
+  if (selection && kitOf(score, selection.partId)) {
+    notify('Notes on a percussion staff have no sharps or flats.');
+    return;
+  }
+  const result = selection && cycleCourtesy(score, selection, choice);
+  if (!result) {
+    notify('Select a note to show its accidental.');
+    return;
+  }
+  if (apply(result)) notify(COURTESY_NOTICE[result.courtesy ?? 'auto']);
 }
 
 export function tie(): void {
