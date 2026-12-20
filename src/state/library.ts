@@ -227,6 +227,7 @@ export class Library {
   }
 
   private announce(change: Omit<SavedChange, 'tab'> | Omit<DeletedChange, 'tab'> | Omit<SetlistsChange, 'tab'>): void {
+    if (change.type !== 'setlists') this.localListeners.forEach((l) => l());
     try {
       this.channel?.postMessage({ ...change, tab: this.tab, source: CHANNEL_NAME });
     } catch {
@@ -305,6 +306,38 @@ export class Library {
       this.seen.set(record.id, record.updatedAt);
       this.announce({ type: 'saved', id: record.id, updatedAt: record.updatedAt });
     });
+  }
+
+  // --- Folder sync (folderSyncRun.ts) ---
+
+  /**
+   * Take a score read from the library's folder into record `id`, but only while the record is
+   * still at `expected` (its edit time; undefined: there is no record yet). Otherwise nothing is
+   * written and null comes back. With `keep`, the score the record held is first kept as a new
+   * record of that id and title (a conflict: both versions stay).
+   * Like another tab's save, this does not move the version this tab has seen: a tab showing the
+   * score reloads it, or asks when it has edits of its own.
+   */
+  takeOutside(id: string, score: Score, expected: number | undefined, keep?: { id: string; title: string }): Promise<{ record: ScoreRecord; kept?: ScoreRecord } | null> {
+    return this.run(async () => {
+      const old = await this.backend.get(id);
+      if (old?.updatedAt !== expected) return null;
+      const kept = old && keep ? await this.write(keep.id, { ...cloneScore(old.score), title: keep.title }) : undefined;
+      const t = old ? Math.max(this.now(), old.updatedAt + 1) : this.now();
+      const record: ScoreRecord = { id, title: score.title, composer: score.composer, createdAt: old?.createdAt ?? t, updatedAt: t, score };
+      if (old?.versions?.length) record.versions = old.versions;
+      await this.backend.put(record);
+      this.announce({ type: 'saved', id, updatedAt: t });
+      return { record, ...(kept ? { kept } : {}) };
+    });
+  }
+
+  private localListeners = new Set<() => void>();
+
+  /** Hear every change this tab makes to a score (a save, a rename, a delete), to write it to the folder. */
+  onLocalChange(listener: () => void): () => void {
+    this.localListeners.add(listener);
+    return () => this.localListeners.delete(listener);
   }
 
   // --- Review: versions -----------------------------------------------------------------------

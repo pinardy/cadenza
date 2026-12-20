@@ -46,6 +46,8 @@ export function parseNative(source: string): Score {
   }
   const problems = validate(score);
   if (problems.length) throw new Error(`This score file is damaged (${problems[0]}).`);
+  // A file from the library's folder says which score of the library it is (src/state/folderSync.ts): not part of the score.
+  delete (score as { library?: unknown }).library;
   // Layout: breaks kept on the bars by older versions move into the full score's layout.
   return migrateLayouts(score);
 }

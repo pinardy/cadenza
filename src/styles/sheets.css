@@ -288,6 +288,18 @@
   min-height: 36px;
 }
 
+/* Folder sync: the line asking to reconnect the folder, with its button. */
+.lib-foot-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lib-foot-ask .btn {
+  min-height: 36px;
+}
+
 .notice {
   flex-wrap: wrap;
 }

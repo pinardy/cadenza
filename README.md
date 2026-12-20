@@ -14,8 +14,8 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
 - 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
-- 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, and backups to move to another device.
-- 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it.
+- 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, backups to move to another device, and, in Chrome and Edge on a computer, the whole library kept in a folder you choose.
+- 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it. **Scores** → **Keep scores in a folder…** keeps one file per score in a folder (say one inside Dropbox or iCloud Drive) and brings in files that are new or newer there, so that service carries scores between devices. A score changed on two devices at once is kept twice (one as a “conflicted copy”); deleting on one side never deletes on the other.
 
 Press `?` in the app for a guide and every keyboard shortcut.
 
@@ -80,7 +80,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
 - Notes shorter than a 32nd, and tuplets nested more than two deep.
-- No syncing between devices without a backup file (there is no server).
+- No syncing between devices on its own (there is no server): move a backup file, or, in Chrome and Edge on a computer, keep the scores in a folder that a service such as Dropbox syncs. Folder sync does not carry deletions, setlists, named versions or undo history, and is only offered where the browser can write to folders (not Firefox, Safari or most phones).
 - Microphone input reads one line at a time.
 
 ## 🙏 Credits
