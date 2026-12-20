@@ -66,6 +66,25 @@ test('opens the example score, plays and pauses with Space, exports a PDF', asyn
   expect(await firstBytes(await download)).toBe('%PDF');
 });
 
+test('Export: what to export, then a format that it can make', async ({ page }) => {
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  await menu(page, 'Export…');
+  const dialog = page.getByRole('dialog', { name: 'Export' });
+  const what = dialog.getByRole('group', { name: 'What to export' });
+  const format = dialog.getByRole('group', { name: 'Format' });
+  await expect(what.getByRole('radio', { name: 'Full score' })).toBeChecked();
+  for (const name of ['PDF', 'MusicXML', 'MIDI', 'Audio', 'Images', 'Cadenza file']) await expect(format.getByRole('radio', { name: new RegExp(`^${name}`) })).toBeVisible();
+  // Every part: a PDF, or a zip of files; the rest are of the full score.
+  await what.getByText('All parts', { exact: true }).click();
+  await expect(format.getByRole('radio')).toHaveCount(2);
+  await expect(format.getByRole('radio', { name: /^PDF/ })).toBeChecked();
+  await expect(format.getByRole('radio', { name: /^Zip of files/ })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Export', exact: true }).click();
+  expect(await firstBytes(await download)).toBe('%PDF');
+});
+
 test('zooms with Ctrl + = / - / 0 and Ctrl + scroll wheel', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile, KEYBOARD_ONLY);
   test.skip(browserName !== 'chromium', 'Ctrl + wheel may zoom the page itself in Firefox and WebKit');

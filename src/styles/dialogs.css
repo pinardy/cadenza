@@ -810,3 +810,94 @@ input[type='range'] {
     stroke: #000;
   }
 }
+
+/* --- Export dialog: the format cards (what to export is a row of chips above them) --- */
+.export-formats {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.export-formats legend {
+  padding: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.export-format-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.export-format {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--ease), border-color var(--ease);
+}
+
+.export-format:hover {
+  border-color: var(--muted);
+}
+
+.export-format input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.export-format-label {
+  font-weight: 600;
+}
+
+.export-format-detail {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.export-format.is-on {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+
+.export-format.is-on .export-format-detail {
+  color: rgb(255 255 255 / 0.8);
+}
+
+:where(:root[data-theme='dark']) .export-format.is-on {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+:where(:root[data-theme='dark']) .export-format.is-on .export-format-detail {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.export-format:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.export-elsewhere {
+  margin-top: -6px;
+  font-size: 13px;
+}
+
+@media (max-width: 480px) {
+  .export-format-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
