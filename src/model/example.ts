@@ -1,5 +1,5 @@
 import { addInstrument, enterNote, type EditResult } from './edit';
-import { firstSelection, newScore } from './score';
+import { clone, firstSelection, newScore } from './score';
 import type { DurationBase, Dots, NoteEvent, Pitch, Score, Selection, Step } from './types';
 
 type Token = [note: string, base: DurationBase, dots?: Dots];
@@ -79,7 +79,8 @@ export function exampleScore(): Score {
     h('A2'), h('D3'), h('A2'), h('D3'), h('A2'), h('C#3'), h('D3'), h('A2'),
     ...cadence,
   ]);
-  // Writing the last note moved the cursor into a fresh bar; trim back.
+  // Writing the last note moved the cursor into a fresh bar; trim back. (A copy first: edits share bars with the scores they came from.)
+  score = clone(score);
   score.bars.length = BARS;
   for (const part of score.parts) part.measures.length = BARS;
 

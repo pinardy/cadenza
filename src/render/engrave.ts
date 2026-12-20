@@ -33,7 +33,7 @@ import {
 import { BASE_TICKS, barTicks, eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
 import { guessSystems, SystemBreaker, type Sys } from './breaks';
-import { barNumber, capacityAt, clefAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
+import { barNumber, capacityAt, clefAt, keyAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
 import type { Articulation, Clef, NoteEvent, NoteHead, Part, Pitch, Score, TimeSig, TupletRef, VoiceNo } from '../model/types';
 import { headOf, isPercussion, staffLines } from '../model/percussion';
@@ -807,7 +807,16 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   drawnBefore.delete(container);
   if (!before) container.replaceChildren();
   const concert = !!opts.concertPitch;
-  const partKey = (part: Part, m: number) => displayKeyAt(score, part, m, concert);
+  // Performance: a staff's key signature depends only on the concert key, so it is worked out once per key.
+  const shownKeys = new Map<Part, Map<number, number>>();
+  const partKey = (part: Part, m: number): number => {
+    const concertKey = keyAt(score, m);
+    let known = shownKeys.get(part);
+    if (!known) shownKeys.set(part, (known = new Map()));
+    let key = known.get(concertKey);
+    if (key === undefined) known.set(concertKey, (key = displayKeyAt(score, part, m, concert)));
+    return key;
+  };
   // Page layout: on pages the systems are drawn at their real size and the pages scaled for display.
   const paged = opts.page ? pageGeometry(opts.page.size, opts.page.staff) : null;
   const zoom = paged ? 1 : opts.zoom;
@@ -871,12 +880,25 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   // Lines and ornaments: each staff's octave lines, found once.
   const spansOf = parts.map((p) => octaveSpans(score, p));
   const spansFor = (part: Part) => spansOf[parts.indexOf(part)] ?? octaveSpans(score, part);
-  /** What a bar's notes are built from: its content and what is in force there. */
+  // Performance: the octave lines over each bar of each staff, written out once (most bars have none).
+  const spanKeys: (string | undefined)[][] = spansOf.map((spans) => {
+    const byBar: (string | undefined)[] = [];
+    for (const o of spans) {
+      const text = JSON.stringify(o);
+      for (let m = o.fromBar; m <= o.toBar; m++) byBar[m] = (byBar[m] ?? '') + text;
+    }
+    return byBar;
+  });
+  const pickup = pickupTicks(score) ?? 0;
+  /**
+   * What a bar's notes are built from: its content and what is in force there. Performance: this is
+   * asked of every bar at every engraving, so it only joins short ids (see `Contents`).
+   */
   const barKey = (m: number): string => {
-    const k: unknown[] = [m, restRuns.has(m), m === 0 ? pickupTicks(score) : 0, timeSpec(timeAt(score, m)), capacityAt(score, m), contents.id(stored.bars[m])];
-    for (const p of stored.parts) k.push(contents.id(p.measures[m]));
-    parts.forEach((p, pi) => k.push(clefAt(p, m), partKey(p, m), JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= m && o.toBar >= m))));
-    return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
+    let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}`;
+    for (const p of stored.parts) k += `|${contents.id(p.measures[m])}`;
+    for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}`;
+    return k;
   };
   const naturals = new Map<string, number>();
   // What an engraving stopped half-way leaves for the next: the widths and systems known before, and its own.
@@ -1053,7 +1075,8 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     }
     parts.forEach((p, pi) => {
       k.push(clefAt(p, sys.first), partKey(p, sys.first), sys.first > 0 ? partKey(p, sys.first - 1) : '', clefAt(p, sys.last + 1));
-      k.push(JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= sys.last + 1 && o.toBar >= sys.first - 1)));
+      // Performance: most staves have no octave line.
+      k.push(spansOf[pi].length ? JSON.stringify(spansOf[pi].filter((o) => o.fromBar <= sys.last + 1 && o.toBar >= sys.first - 1)) : '[]');
     });
     return k.map((v) => (typeof v === 'number' ? String(v) : JSON.stringify(v) ?? '')).join('|');
   };
@@ -2443,34 +2466,47 @@ const drawnBefore = new WeakMap<HTMLElement, Drawn>();
 
 let nextContentId = 1;
 
+/** The id of a bar's or measure's content: `text` is what the keys hold, `json` the content it stands for. */
+interface ContentId {
+  text: string;
+  json: string;
+}
+
 /**
- * Short ids for the content of bars and measures, for the systems' keys. Edits copy the whole score,
- * so a measure is known by what it holds, not by the object: the same content keeps its id from one
- * engraving to the next.
+ * Performance: the id each bar and measure object was given. Scores are never changed in place and
+ * an edit copies only the measures it changes (see `fork` in model/score.ts), so nearly every
+ * object an engraving meets was met by the one before, and is not written out again.
+ */
+const idOf = new WeakMap<object, ContentId>();
+
+/**
+ * Short ids for the content of bars and measures, for the bars' and systems' keys. An object met
+ * before keeps its id; a new object (an edited measure, or every measure after an edit that copied
+ * the whole score) is known by what it holds: the same content keeps its id from one engraving to
+ * the next.
  */
 class Contents {
-  readonly ids = new Map<string, number>();
-  private seen = new Map<object, string>();
+  readonly ids = new Map<string, ContentId>();
 
   constructor(private before?: Contents) {}
 
   /** Done engraving: let go of the ids of the engraving before (which would otherwise chain back to the first). */
   done(): void {
     this.before = undefined;
-    this.seen = new Map();
   }
 
   id(o: unknown): string {
     if (o === undefined) return 'u';
     if (o === null || typeof o !== 'object') return JSON.stringify(o);
-    let id = this.seen.get(o);
-    if (id !== undefined) return id;
-    const json = JSON.stringify(o);
-    const n = this.ids.get(json) ?? this.before?.ids.get(json) ?? nextContentId++;
-    this.ids.set(json, n);
-    id = `#${n}`;
-    this.seen.set(o, id);
-    return id;
+    let known = idOf.get(o);
+    if (!known) {
+      const json = JSON.stringify(o);
+      known = this.ids.get(json) ?? this.before?.ids.get(json) ?? { text: `#${nextContentId++}`, json };
+      idOf.set(o, known);
+    }
+    // Kept for the next engraving, where a copy of this content takes the same id.
+    this.ids.set(known.json, known);
+    return known.text;
   }
 }
 

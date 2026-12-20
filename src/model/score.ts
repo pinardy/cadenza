@@ -1,7 +1,7 @@
 import { barTicks, eventTicks, type BarTime } from './durations';
 import { instrumentById } from './instruments';
-import type { Clef, Located, Measure, NoteEvent, Part, Score, Selection, TimeSig, VoiceNo } from './types';
-import { EXTRA_VOICES, setVoiceEvents, VOICES, voiceEvents, voicesOf } from './voices';
+import type { BarAttrs, Clef, Located, Measure, NoteEvent, Part, Score, Selection, TimeSig, VoiceNo } from './types';
+import { EXTRA_VOICES, hasExtraVoices, setVoiceEvents, VOICES, voiceEvents, voicesOf } from './voices';
 
 export function uid(): string {
   return Math.random().toString(36).slice(2, 10);
@@ -9,6 +9,125 @@ export function uid(): string {
 
 export function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+// --- Performance: edits copy only what they change -------------------------------------------------
+//
+// `fork` gives an edit a score of its own that shares every part, bar and measure with the score it
+// came from. Before the edit changes one of those it takes its own copy (`ownPart`, `ownMeasure`,
+// `ownBars`, `ownBar`), so the cost of an edit does not grow with the score, and whatever draws or
+// saves the score can tell an untouched measure by its being the same object. The score an edit
+// starts from is never changed (undo keeps it), so nothing that is still shared may be written to.
+// A score made with `clone` owns everything; the `own…` calls then hand back what is there.
+
+/** What a forked score has copies of its own of. */
+const ownedBy = new WeakMap<Score, Set<object>>();
+
+let checkingSharing = false;
+
+/**
+ * Development check, for unit tests: while on, every score an edit starts from (and every score made
+ * for showing) is frozen all through, so a write to anything a new score still shares with an old
+ * one throws instead of quietly changing the undo history.
+ */
+export function checkSharing(on: boolean): void {
+  checkingSharing = on;
+}
+
+function deepFreeze(value: unknown): void {
+  if (value === null || typeof value !== 'object' || Object.isFrozen(value)) return;
+  Object.freeze(value);
+  for (const v of Object.values(value)) deepFreeze(v);
+}
+
+/** Development check (see checkSharing): a score that is only for reading, such as the score as shown. */
+export function readOnly(score: Score): Score {
+  if (checkingSharing) deepFreeze(score);
+  return score;
+}
+
+/**
+ * A score to edit that shares its parts, bars and measures with `src`. Take a copy of whatever the
+ * edit changes with `ownPart`, `ownMeasure`, `ownBars` or `ownBar` first; fields of the score itself
+ * (title, tempo, the list of parts) can be set freely, but what they hold is still `src`'s.
+ */
+export function fork(src: Score): Score {
+  if (checkingSharing) deepFreeze(src);
+  const score: Score = { ...src, parts: [...src.parts] };
+  ownedBy.set(score, new Set<object>([score.parts]));
+  return score;
+}
+
+/** A part of a score being edited, safe to change: its own fields and its list of measures (not the measures). */
+export function ownPart(score: Score, partIdx: number): Part {
+  const owned = ownedBy.get(score);
+  const part = score.parts[partIdx];
+  if (!owned || !part || owned.has(part)) return part;
+  if (!owned.has(score.parts)) {
+    score.parts = [...score.parts];
+    owned.add(score.parts);
+  }
+  const copy: Part = { ...part, measures: [...part.measures] };
+  owned.add(copy);
+  score.parts[partIdx] = copy;
+  return copy;
+}
+
+/** A measure of a score being edited, safe to change all through. */
+export function ownMeasure(score: Score, partIdx: number, measureIdx: number): Measure {
+  const owned = ownedBy.get(score);
+  const measure = score.parts[partIdx]?.measures[measureIdx];
+  if (!owned || !measure || owned.has(measure)) return measure;
+  const copy = clone(measure);
+  owned.add(copy);
+  ownPart(score, partIdx).measures[measureIdx] = copy;
+  return copy;
+}
+
+/** Every part of a score being edited, safe to add bars to or take bars from (see ownPart). */
+export function ownParts(score: Score): Part[] {
+  score.parts.forEach((_, i) => ownPart(score, i));
+  return score.parts;
+}
+
+/** The list of bars of a score being edited, safe to add to, cut from or reorder (the bars in it are still shared). */
+export function ownBars(score: Score): BarAttrs[] {
+  const owned = ownedBy.get(score);
+  if (!owned || owned.has(score.bars)) return score.bars;
+  score.bars = [...score.bars];
+  owned.add(score.bars);
+  return score.bars;
+}
+
+/** The attributes of one bar of a score being edited, safe to change. */
+export function ownBar(score: Score, measureIdx: number): BarAttrs {
+  const owned = ownedBy.get(score);
+  const bar = score.bars[measureIdx];
+  if (!owned || !bar || owned.has(bar)) return bar;
+  const copy = clone(bar);
+  owned.add(copy);
+  ownBars(score)[measureIdx] = copy;
+  return copy;
+}
+
+/** Tell a score being edited that a measure put into it is new (not shared), so `ownMeasure` need not copy it. */
+export function adopt<T extends object>(score: Score, fresh: T): T {
+  ownedBy.get(score)?.add(fresh);
+  return fresh;
+}
+
+/**
+ * Performance: a yes or no worked out from a measure, or from a part, remembered by the object.
+ * Sound because a measure or part that is in a score is never changed (an edit makes its own copy),
+ * so passes over the whole score at every edit only look the answer up for all but the edited bars.
+ */
+export function remembered<T extends object>(test: (o: T) => boolean): (o: T) => boolean {
+  const known = new WeakMap<T, boolean>();
+  return (o) => {
+    let answer = known.get(o);
+    if (answer === undefined) known.set(o, (answer = test(o)));
+    return answer;
+  };
 }
 
 export function measureRest(): NoteEvent {
@@ -247,29 +366,68 @@ export function eventAtTick(score: Score, partIdx: number, measureIdx: number, t
   return events[events.length - 1];
 }
 
+// --- Voices 2 to 4: an edit sees the cursor's voice in the place of voice 1 ---
+//
+// Performance: a bar with its voices exchanged is made once and remembered, and a bar the edit left
+// alone goes back to the very bar it came from. So an edit in voice 2 costs what one in voice 1
+// does, and the bars it did not touch stay the same objects.
+
+/** Bars with voice 1 and another voice exchanged, by the bar they were made from. */
+const exchanged = new WeakMap<Measure, Partial<Record<VoiceNo, Measure>>>();
+/** For a bar in `exchanged`: the bar it was made from, and with which voice. */
+const exchangedFrom = new WeakMap<Measure, { measure: Measure; voice: VoiceNo }>();
+
+/** A bar with voice 1 and voice `v` exchanged. A bar without voice `v` gets an empty one, so voice-1 edits can run on any voice unchanged. */
+function exchange(measure: Measure, v: VoiceNo): Measure {
+  const known = exchanged.get(measure)?.[v];
+  if (known) return known;
+  const out: Measure = { ...measure, events: voiceEvents(measure, v) ?? [measureRest()] };
+  setVoiceEvents(out, v, measure.events);
+  exchanged.set(measure, { ...exchanged.get(measure), [v]: out });
+  exchangedFrom.set(out, { measure, voice: v });
+  return out;
+}
+
+/** Exchange voice 1 and voice `v` in every bar of a part of a score being edited. */
+function swapVoices(score: Score, partIdx: number, v: VoiceNo): void {
+  const part = ownPart(score, partIdx);
+  part.measures = part.measures.map((m) => exchange(m, v));
+}
+
 /**
- * Exchange voice 1 and voice `v` of a part in place. Bars without voice `v` get an empty one, so
- * voice-1 edits can run on any voice unchanged. Swapping twice restores the part.
+ * The reverse of swapVoices, after an edit. A bar the edit left alone becomes the bar it was made
+ * from again; where that bar had no voice `v`, the empty one it was lent stays only if the cursor
+ * (`keep`) is on it, as pruneVoices would leave it.
  */
-function swapVoices(part: Part, v: VoiceNo): void {
-  if (v === 1) return;
-  for (const m of part.measures) {
-    const other = voiceEvents(m, v) ?? [measureRest()];
-    setVoiceEvents(m, v, m.events);
-    m.events = other;
-  }
+function swapVoicesBack(score: Score, partIdx: number, v: VoiceNo, keep: Selection | null): void {
+  const part = ownPart(score, partIdx);
+  part.measures = part.measures.map((m) => {
+    const from = exchangedFrom.get(m);
+    if (from?.voice !== v) return exchange(m, v);
+    if (voiceEvents(from.measure, v) || !m.events.some((e) => e.id === keep?.eventId)) return from.measure;
+    const out: Measure = { ...from.measure };
+    setVoiceEvents(out, v, m.events);
+    return out;
+  });
 }
 
 /** Drops each extra voice (2 to 4) that holds no notes, except the one the cursor is in (just switched to, not yet written). */
-export function pruneVoices(score: Score, keep?: Selection | null): Score {
+export function pruneVoices(src: Score, keep?: Selection | null): Score {
   const idle = (m: Measure, v: VoiceNo) => {
     const events = voiceEvents(m, v);
     return !!events && events.every((e) => !e.pitches.length && e.id !== keep?.eventId);
   };
-  if (!score.parts.some((p) => p.measures.some((m) => EXTRA_VOICES.some((v) => idle(m, v))))) return score;
-  const out = clone(score);
-  for (const part of out.parts) for (const m of part.measures) for (const v of EXTRA_VOICES) if (idle(m, v)) setVoiceEvents(m, v, undefined);
-  return out;
+  let score = src;
+  src.parts.forEach((part, pi) =>
+    part.measures.forEach((m, mi) => {
+      // Performance: nearly every bar has voice 1 only.
+      if (!hasExtraVoices(m) || !EXTRA_VOICES.some((v) => idle(m, v))) return;
+      if (score === src) score = fork(src);
+      const own = ownMeasure(score, pi, mi);
+      for (const v of EXTRA_VOICES) if (idle(own, v)) setVoiceEvents(own, v, undefined);
+    }),
+  );
+  return score;
 }
 
 /**
@@ -283,12 +441,12 @@ export function editInVoice<R extends { score: Score; selection: Selection | nul
 ): R | null {
   const loc = locate(src, sel);
   if (!loc || loc.voice === 1) return edit(src);
-  const swapped = clone(src);
-  swapVoices(swapped.parts[loc.partIdx], loc.voice);
+  const swapped = fork(src);
+  swapVoices(swapped, loc.partIdx, loc.voice);
   const res = edit(swapped);
   if (!res) return null;
-  const score = clone(res.score);
-  swapVoices(score.parts[loc.partIdx], loc.voice);
+  const score = fork(res.score);
+  swapVoicesBack(score, loc.partIdx, loc.voice, res.selection);
   return { ...res, score: pruneVoices(score, res.selection) };
 }
 

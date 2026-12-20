@@ -10,12 +10,12 @@
 import type { EditResult } from './edit';
 import { instrumentById, type Transposition } from './instruments';
 import { midi, spellMidi } from './pitch';
-import { clone, keyAt } from './score';
+import { clone, fork, keyAt, ownBar, ownBars, ownPart, readOnly } from './score';
 import { shiftPitch, transposeChordSymbol, transposeKey } from './transpose';
 import { tidyClefs } from './structure';
-import type { Clef, Part, Pitch, Score } from './types';
+import type { BarAttrs, Clef, Measure, NoteEvent, Part, Pitch, Score } from './types';
 import { isPercussion } from './percussion';
-import { allEvents } from './voices';
+import { allEvents, setVoiceEvents, voicesOf } from './voices';
 import { hasOctaveLines, hideOctaves, showOctaves, shownOctaves } from './lines';
 
 /** The part's transposition, written to sounding, or null for a part written at concert pitch. */
@@ -124,19 +124,84 @@ function mapPart(
  */
 export function displayScore(score: Score, concert: boolean): Score {
   // Lines and ornaments: notes under octave lines are shown an octave (or two) away as well.
-  return shownOctaves(displayTransposed(score, concert));
+  return readOnly(shownOctaves(displayTransposed(score, concert)));
+}
+
+// --- Performance: bars at another pitch, made once -------------------------------------------------
+//
+// Showing or editing a transposing part needs its bars at written pitch. Each bar is turned once and
+// remembered by the bar it was made from, so a pass over a part costs a lookup per bar, and a bar
+// that was not edited goes back to the very bar it came from.
+
+interface Turned {
+  /** What the bar was turned by: the use, the transposition and the concert key in force. */
+  tag: string;
+  measure: Measure;
+}
+
+/** Bars turned to written pitch, by the sounding bar they were made from. */
+const turned = new WeakMap<Measure, Turned[]>();
+/** For a bar in `turned`: the sounding bar it was made from. */
+const turnedFrom = new WeakMap<Measure, Turned>();
+
+/** A copy of a bar with every pitch (grace notes too) and chord symbol mapped. */
+function mapMeasure(measure: Measure, pitch: (p: Pitch) => Pitch, chord: (text: string) => string): Measure {
+  const out: Measure = { ...measure };
+  for (const { voice, events } of voicesOf(measure)) {
+    setVoiceEvents(
+      out,
+      voice,
+      events.map((ev): NoteEvent => {
+        const copy: NoteEvent = { ...ev };
+        if (ev.pitches.length) copy.pitches = ev.pitches.map(pitch);
+        if (ev.graces) copy.graces = ev.graces.map((g) => ({ ...g, pitches: g.pitches.map(pitch) }));
+        if (ev.chordSymbol) copy.chordSymbol = chord(ev.chordSymbol);
+        return copy;
+      }),
+    );
+  }
+  return out;
+}
+
+/** The bar as written for transposition `t` in concert key `key` (`chords`: chord symbols too, as for display). */
+function writtenMeasure(measure: Measure, t: Transposition, key: number, chords: boolean): Measure {
+  const tag = `${chords ? 'show' : 'edit'}:${t.steps}:${t.semitones}:${key}`;
+  const known = turned.get(measure)?.find((k) => k.tag === tag);
+  if (known) return known.measure;
+  const out = mapMeasure(measure, (p) => toWritten(p, t, key), (c) => (chords ? writtenChordSymbol(c, t, key) : c));
+  turned.set(measure, [...(turned.get(measure) ?? []).slice(-3), { tag, measure: out }]);
+  turnedFrom.set(out, { tag, measure });
+  return out;
+}
+
+/** The concert key in force at each bar. */
+function keysByBar(score: Pick<Score, 'bars'>): number[] {
+  let key = 0;
+  return score.bars.map((bar) => (key = bar.key ?? key));
 }
 
 function displayTransposed(score: Score, concert: boolean): Score {
   if (!score.parts.some((p) => displayShift(p.instrument, concert) || concertClefFor(p.instrument, concert))) return score;
-  const out = clone(score);
-  for (const part of out.parts) {
-    const t = displayShift(part.instrument, concert);
-    if (t) mapPart(out, part, (p, key) => toWritten(p, t, key), (c, key) => writtenChordSymbol(c, t, key));
+  const out = fork(score);
+  const keys = keysByBar(score);
+  out.parts.forEach((shared, i) => {
+    const t = displayShift(shared.instrument, concert);
     // Concert clefs: at concert pitch a bass clarinet or baritone sax reads in the bass clef.
-    const swap = concertClefFor(part.instrument, concert);
-    if (swap) useConcertClef(part, swap.written, swap.concert);
-  }
+    const swap = concertClefFor(shared.instrument, concert);
+    if (!t && !swap) return;
+    if (swap) {
+      // Clefs are tidied over the whole staff, so this staff is copied whole.
+      const part = clone(shared);
+      out.parts[i] = part;
+      if (t) mapPart(out, part, (p, key) => toWritten(p, t, key), (c, key) => writtenChordSymbol(c, t, key));
+      useConcertClef(part, swap.written, swap.concert);
+      return;
+    }
+    if (t) {
+      const part = ownPart(out, i);
+      part.measures = part.measures.map((m, mi) => writtenMeasure(m, t, keys[mi] ?? 0, true));
+    }
+  });
   return out;
 }
 
@@ -182,36 +247,63 @@ export function editShown(score: Score, partId: string, concert: boolean, change
   // Lines and ornaments: under an octave line too, the edit works on the notes as shown.
   const lined = score.parts.find((p) => p.id === partId);
   if (!lined || !hasOctaveLines(lined)) return editTransposed(score, partId, concert, change);
-  const shown = clone(score);
+  const shown = fork(score);
   showOctaves(shown, shown.parts.find((p) => p.id === partId) as Part);
   const result = editTransposed(shown, partId, concert, change);
-  const edited = result?.score.parts.find((p) => p.id === partId);
-  if (result && edited) hideOctaves(result.score, edited);
-  return result;
+  if (!result) return null;
+  const out = fork(result.score);
+  const edited = out.parts.find((p) => p.id === partId);
+  if (edited) hideOctaves(out, edited);
+  return { ...result, score: out };
 }
 
 function editTransposed(score: Score, partId: string, concert: boolean, change: (shown: Score) => EditResult | null): EditResult | null {
   const t = partShift(score, partId, concert);
   if (!t) return change(score);
-  const shown = clone(score);
-  const part = shown.parts.find((p) => p.id === partId);
-  if (!part) return change(score);
-  mapPart(shown, part, (p, key) => toWritten(p, t, key), (c) => c);
-  shown.bars.forEach((bar) => {
-    if (bar.key !== undefined) bar.key = writtenKey(bar.key, t).key;
+  const partIdx = score.parts.findIndex((p) => p.id === partId);
+  if (partIdx < 0) return change(score);
+  const shown = fork(score);
+  const keys = keysByBar(score);
+  const part = ownPart(shown, partIdx);
+  part.measures = part.measures.map((m, mi) => writtenMeasure(m, t, keys[mi] ?? 0, false));
+  // Performance: a bar given its written key remembers the bar it stands for, to go back to it unless the edit changes it.
+  const stoodFor = new Map<BarAttrs, BarAttrs>();
+  shown.bars.forEach((bar, i) => {
+    if (bar.key === undefined) return;
+    const written = writtenKey(bar.key, t).key;
+    if (written === bar.key) return;
+    const copy = ownBar(shown, i);
+    copy.key = written;
+    stoodFor.set(copy, bar);
   });
   const result = change(shown);
   if (!result) return null;
-  const out = result.score;
+  const out = fork(result.score);
   // Concert keys back: unchanged bars keep theirs exactly, a key set during the edit is worked back.
   out.bars.forEach((bar, i) => {
     if (bar.key === undefined) return;
+    const stood = stoodFor.get(bar);
+    if (stood && stood === score.bars[i]) {
+      ownBars(out)[i] = stood;
+      return;
+    }
     const before = score.bars[i]?.key;
-    bar.key = before !== undefined && writtenKey(before, t).key === bar.key ? before : concertKeyOf(bar.key, t);
+    const sounding = before !== undefined && writtenKey(before, t).key === bar.key ? before : concertKeyOf(bar.key, t);
+    if (sounding !== bar.key) ownBar(out, i).key = sounding;
   });
-  const edited = out.parts.find((p) => p.id === partId);
-  if (edited) mapPart(out, edited, (p, key) => toConcert(p, t, key), (c) => c);
-  return result;
+  const editedIdx = out.parts.findIndex((p) => p.id === partId);
+  if (editedIdx >= 0) {
+    const keysNow = keysByBar(out);
+    const edited = ownPart(out, editedIdx);
+    edited.measures = edited.measures.map((m, mi) => {
+      const key = keysNow[Math.min(mi, keysNow.length - 1)] ?? 0;
+      // Performance: a bar the edit left alone is the sounding bar it was made from.
+      const from = turnedFrom.get(m);
+      if (from && from.tag === `edit:${t.steps}:${t.semitones}:${key}`) return from.measure;
+      return mapMeasure(m, (p) => toConcert(p, t, key), (c) => c);
+    });
+  }
+  return { ...result, score: out };
 }
 
 const ORDINALS = ['unison', '2nd', '3rd', '4th', '5th', '6th', '7th', 'octave', '9th', '10th', '11th', '12th', '13th'];
