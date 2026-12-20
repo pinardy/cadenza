@@ -305,6 +305,14 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       ],
     },
     {
+      title: 'Re-input pitches',
+      points: [
+        `Keep a rhythm and give it new notes: select a note or passage, then Re-input pitches${touch ? ' in the menu' : keyOf('reinput')}.`,
+        touch ? 'Each piano key changes the next note; rests are skipped.' : 'Each letter, piano key or MIDI key changes the next note; rests are skipped. Keys played together make a chord.',
+        touch ? 'Tied notes change together. Tap the score to stop.' : 'Tied notes change together. Shift + letter, sharps, flats and ↑ ↓ change the note just re-input. Esc stops.',
+      ],
+    },
+    {
       title: 'MIDI keyboard and files',
       points: [
         'Turn the MIDI keyboard on in Score setup, then play: each key writes a note at the cursor, and keys pressed together write a chord.',

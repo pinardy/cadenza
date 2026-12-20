@@ -276,6 +276,8 @@ export const ACTION_LIST: MenuAction[] = [
   // --- Notes ---
   k('pencil', 'Write mode', { checked: (c) => c.s.pencil, terms: 'pencil click place notes input mouse' }),
   a('notes.chord', 'Chord mode', () => cmd.toggleChord(), { checked: (c) => c.s.chord, terms: 'stack notes' }),
+  // Re-input pitches
+  k('reinput', 'Re-input pitches', { checked: (c) => !!c.s.reinput, disabled: (c) => (c.s.reinput ? null : needSel(c)), terms: 're-input reinput repitch pitch over rhythm retype replace notes keep rhythm' }),
   ...LETTERS.map((L) => k(`note.${L.toLowerCase()}`, `${L}`, { terms: `write note ${L}` })),
   ...LETTERS.map((L) => k(`chord.${L.toLowerCase()}`, `Add ${L}`, { disabled: needSel, terms: `chord note ${L}` })),
   // Interval entry
@@ -524,6 +526,7 @@ export const MENUS: TopMenu[] = [
     items: [
       'pencil',
       'notes.chord',
+      'reinput',
       SEP,
       { sub: 'letters', label: 'Write note', items: ids('note.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },

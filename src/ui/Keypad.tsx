@@ -105,6 +105,7 @@ export function Keypad({
   const selection = useEditor((s) => s.selection);
   const value = useEditor((s) => s.value);
   const pencil = useEditor((s) => s.pencil);
+  const reinput = useEditor((s) => !!s.reinput);
   const chord = useEditor((s) => s.chord);
   const showPiano = useEditor((s) => s.showPiano);
   const playing = useEditor((s) => s.playing);
@@ -142,7 +143,7 @@ export function Keypad({
     if (key?.ariaLabel && key.disabled) setFlash(`${key.ariaLabel}: select a note first.`);
   };
 
-  const guide = flash ?? guideText({ score, selection, value, pencil, playing, showPiano, tab: cat.guide, touch, text: textEntry?.kind, range, item });
+  const guide = flash ?? guideText({ score, selection, value, pencil, playing, showPiano, tab: cat.guide, touch, text: textEntry?.kind, range, item, reinput });
 
   const loc = locate(score, selection);
   const note = loc && loc.event.pitches.length ? loc.event : null;
