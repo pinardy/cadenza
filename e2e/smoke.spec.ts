@@ -7,8 +7,11 @@ import { expect, test, type Download, type Page } from '@playwright/test';
 const KEYBOARD_ONLY = 'keyboard shortcuts and a mouse wheel: not how a phone is used';
 
 let errors: string[] = [];
-/** Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint). */
-const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized/;
+/**
+ * Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint),
+ * and reports a download of an instrument's sounds cut short by a reload as failing "access control checks".
+ */
+const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized|\/sounds\/[\w-]+\/\d+\.mp3 due to access control checks\.$/;
 
 test.beforeEach(async ({ page }) => {
   errors = [];
