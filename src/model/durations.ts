@@ -3,10 +3,17 @@ import type { Dots, DurationBase, NoteEvent, TimeSig, TupletRef } from './types'
 /**
  * Time is counted in ticks. 10080 per quarter note makes a 32nd note 1260 ticks, which divides
  * evenly by 2, 3, 4, 5, 6, 7 and 9, so every note of every tuplet lands on a whole tick.
+ *
+ * A 64th note is 630 = 2 · 3² · 5 · 7 ticks: still whole, as are its triplets, quintuplets,
+ * sextuplets, septuplets and nonuplets, so 64ths needed no finer resolution and saved scores read
+ * as they are. Only a 64th in a quadruplet (4 in 3) or in a few nested tuplets lands on a half or
+ * quarter tick. Those are binary fractions, which arithmetic keeps exact, so bars still add up.
  */
 export const TICKS_PER_QUARTER = 10080;
-/** Smallest step everything outside a tuplet snaps to: a 32nd note. */
-export const GRID = TICKS_PER_QUARTER / 8;
+/** Smallest step everything outside a tuplet snaps to: a 64th note. */
+export const GRID = TICKS_PER_QUARTER / 16;
+/** The shortest note value there is. */
+export const SHORTEST: DurationBase = '64';
 
 export const BASE_TICKS: Record<DurationBase, number> = {
   w: TICKS_PER_QUARTER * 4,
@@ -15,12 +22,14 @@ export const BASE_TICKS: Record<DurationBase, number> = {
   '8': TICKS_PER_QUARTER / 2,
   '16': TICKS_PER_QUARTER / 4,
   '32': TICKS_PER_QUARTER / 8,
+  '64': TICKS_PER_QUARTER / 16,
 };
 
 /** Tuplets on offer: how many notes, and how many ordinary notes' worth of time they take. */
 export const TUPLET_RATIOS: Record<number, number> = { 2: 3, 3: 2, 4: 3, 5: 4, 6: 4, 7: 4, 9: 8 };
 
-const BASES: readonly DurationBase[] = ['w', 'h', 'q', '8', '16', '32'];
+/** Every note value, longest first. */
+export const BASES: readonly DurationBase[] = ['w', 'h', 'q', '8', '16', '32', '64'];
 
 export interface NoteValue {
   base: DurationBase;
@@ -96,12 +105,26 @@ export function scaleByTuplets(ticks: number, stack: readonly Pick<TupletRef, 'a
 }
 
 /**
- * Whether notes under this stack of tuplets still land on whole ticks. 10080 ticks a quarter make
- * a 32nd note 1260 = 2² · 3² · 5 · 7 ticks, which covers one tuplet of any size on offer and most
- * pairs; a pair whose counts need more factors than that (5 in 5, 7 in 7, 9 with 3) is refused.
+ * Whether notes under this stack of tuplets land on whole ticks. 10080 ticks a quarter make a 32nd
+ * note 1260 = 2² · 3² · 5 · 7 ticks, which covers one tuplet of any size on offer and most pairs; a
+ * pair whose counts need more factors than that (5 in 5, 7 in 7, 9 with 3) is refused.
+ *
+ * That is asked of 32nd notes, so the answer is the same for every longer value. A 64th note has
+ * one factor of 2 fewer: pass `base` '64' to ask whether 64ths fit too (not in a quadruplet, 4 in 3).
  */
-export function tupletsFit(stack: readonly Pick<TupletRef, 'actual' | 'normal'>[]): boolean {
-  return stack.length <= MAX_TUPLET_DEPTH && Number.isInteger(scaleByTuplets(GRID, stack));
+export function tupletsFit(stack: readonly Pick<TupletRef, 'actual' | 'normal'>[], base: DurationBase = '32'): boolean {
+  const unit = Math.min(BASE_TICKS[base], BASE_TICKS['32']);
+  return stack.length <= MAX_TUPLET_DEPTH && Number.isInteger(scaleByTuplets(unit, stack));
+}
+
+/** The shortest value that can be written inside this stack of tuplets, in ticks as written: a 64th where 64ths fit, else a 32nd. */
+export function tupletGrid(stack: readonly Pick<TupletRef, 'actual' | 'normal'>[]): number {
+  return Number.isInteger(scaleByTuplets(GRID, stack)) ? GRID : BASE_TICKS['32'];
+}
+
+/** Whether a value can be written: it has to land on the 64th grid, so a 64th takes no dot (the dot is a 128th). */
+export function canWrite(value: NoteValue): boolean {
+  return durTicks(value.base, value.dots) % GRID === 0;
 }
 
 /** The pairs (outer, inner) of offered tuplets that cannot nest, for the message that refuses them. */
@@ -118,7 +141,7 @@ export function snap(ticks: number): number {
   return Math.round(ticks / GRID) * GRID;
 }
 
-/** Every value that lands on the 32nd grid, longest first. */
+/** Every value that lands on the 64th grid, longest first (so no dotted 64th: its dot is a 128th). */
 const VALUES: (NoteValue & { ticks: number })[] = BASES.flatMap((base) =>
   ([0, 1, 2] as Dots[])
     .map((dots) => ({ base, dots, ticks: durTicks(base, dots) }))
@@ -167,7 +190,7 @@ export function fillRests(start: number, len: number, time: TimeSig): NoteValue[
       chosen = v;
       break;
     }
-    if (!chosen) chosen = { base: '32', dots: 0, ticks: GRID };
+    if (!chosen) chosen = { base: SHORTEST, dots: 0, ticks: GRID };
     out.push({ base: chosen.base, dots: chosen.dots });
     pos += chosen.ticks;
     rest -= chosen.ticks;

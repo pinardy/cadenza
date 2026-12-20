@@ -47,6 +47,7 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | --- | --- |
 | `A`–`G` / `Shift` + `A`–`G` | Write a note / add it to the chord |
 | `1`–`6`, `.`, `0` | 32nd to whole note, dot, rest |
+| `` ` `` | 64th note (the key left of `1`) |
 | `T` / `S` / `P` | Tie / slur / triplet |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
@@ -81,7 +82,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 ## 🚧 Known limits
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
-- Notes shorter than a 32nd, and tuplets nested more than two deep.
+- Notes shorter than a 64th, and tuplets nested more than two deep.
 - No syncing between devices on its own (there is no server): move a backup file, or, in Chrome and Edge on a computer, keep the scores in a folder that a service such as Dropbox syncs. Folder sync does not carry deletions, setlists, named versions or undo history, and is only offered where the browser can write to folders (not Firefox, Safari or most phones). A link can carry a small score to another device, as a copy.
 - Microphone input reads one line at a time.
 

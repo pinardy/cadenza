@@ -55,11 +55,20 @@ describe('notation extras', () => {
     expect(timeId(parseTimeId('¢')!)).toBe('¢');
   });
 
-  it('rounds 64ths to 32nds with a warning, without making chords', () => {
+  it('reads 64ths as they are, without a warning', () => {
     const { score: s, warnings } = fromMusicXml(xmlScore('CDEFGABC'.split('').map((p) => note(p, '64th', 1)).join('') + note('C', 'eighth', 8)));
     const events = s.parts[0].measures[0].events;
+    expect(events.map((e) => e.base)).toEqual(['64', '64', '64', '64', '64', '64', '64', '64', '8']);
+    expect(events.map((e) => e.pitches[0].step).join('')).toBe('CDEFGABCC');
+    expect(warnings).toEqual([]);
+  });
+
+  it('rounds 128ths to 64ths with a warning, without making chords', () => {
+    const xml = xmlScore('CDEFGABC'.split('').map((p) => note(p, '128th', 1)).join('') + note('C', 'eighth', 16) + note('D', '16th', 8)).replace('<divisions>16<', '<divisions>32<');
+    const { score: s, warnings } = fromMusicXml(xml);
+    const events = s.parts[0].measures[0].events;
     expect(events.every((e) => e.pitches.length === 1)).toBe(true);
-    expect(events.map((e) => e.base)).toEqual(['32', '32', '32', '32', '8']);
-    expect(warnings.join(' ')).toMatch(/8 notes finer than a 32nd .* 4 of them .* left out/);
+    expect(events.map((e) => e.base)).toEqual(['64', '64', '64', '64', '8', '16']);
+    expect(warnings.join(' ')).toMatch(/8 notes finer than a 64th .* 4 of them .* left out/);
   });
 });

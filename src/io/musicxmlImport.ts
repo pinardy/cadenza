@@ -483,6 +483,8 @@ function finishTuplet(open: OpenTuplet): RawTuplet | null {
   const written = raw.members.reduce((sum, m) => sum + scaleByTuplets(durTicks(m.base, m.dots), m.nest ? [m.nest] : []), 0);
   const real = scaleByTuplets(written, [raw]);
   if (real % GRID !== 0 || Math.abs(real - open.real) > raw.members.length) return null;
+  // 64th notes: in a quadruplet (and a few nested tuplets) they would land between ticks.
+  if (!raw.members.every((m) => Number.isInteger(scaleByTuplets(durTicks(m.base, m.dots), m.nest ? [raw, m.nest] : [raw])))) return null;
   return raw;
 }
 
@@ -494,7 +496,7 @@ interface Dropped {
   clefs: number;
   /** Dynamics read as the nearest one the app has (sffz as sfz...). */
   dynamics: number;
-  /** Notes in values finer than the 32nd grid, rounded to it; and those of them left out. */
+  /** Notes in values finer than the 64th grid, rounded to it; and those of them left out. */
   short: number;
   shortLeftOut: number;
 }
@@ -938,9 +940,9 @@ function readPart(
           lastNote[li] = undefined;
           continue;
         }
-        // Values finer than the 32nd grid (64ths, 128ths, dotted 32nds) are rounded to it. A note that
+        // Values finer than the 64th grid (128ths, 256ths, dotted 64ths) are rounded to it. A note that
         // then starts with the one before it in its voice is left out, not made into a chord with it.
-        // Such a note off the grid goes back to the grid line before it, so a pair of 64ths keeps its first.
+        // Such a note off the grid goes back to the grid line before it, so a pair of 128ths keeps its first.
         let at = start;
         if (!mod && Math.abs(len - snap(len)) > 0.5) {
           counts.short += 1;
@@ -1123,7 +1125,7 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   if (counts.dynamics) warnings.push(`${counts.dynamics} dynamics were read as the nearest one the app has (sffz as sfz, rf as rfz...).`);
   if (counts.short) {
     const out = counts.shortLeftOut ? `, and ${counts.shortLeftOut} of them that then fell on the note before were left out` : '';
-    warnings.push(`${counts.short} notes finer than a 32nd (64ths, 128ths, dotted 32nds) were rounded to 32nds${out}.`);
+    warnings.push(`${counts.short} notes finer than a 64th (128ths, 256ths, dotted 64ths) were rounded to 64ths${out}.`);
   }
 
   const score: Score = {

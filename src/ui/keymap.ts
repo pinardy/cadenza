@@ -225,6 +225,8 @@ export const COMMANDS: KeyCommand[] = [
     }),
   ),
   ...VALUES.map(([k, base, label]): KeyCommand => ({ id: `value.${base}`, label, group: 'Notes', family: 'values', keys: [{ key: k }], run: (c) => c.chooseBase(base) })),
+  // 64th notes: the key left of 1 (one shorter than the 32nd), so 1 to 6 stay as they were.
+  { id: 'value.64', label: '64th note', group: 'Notes', keys: [{ code: 'Backquote' }], run: (c) => c.chooseBase('64') },
   { id: 'dot', label: 'Dotted', group: 'Notes', keys: [{ key: '.' }], run: (c) => c.toggleDot() },
   { id: 'rest', label: 'Rest', group: 'Notes', keys: [{ key: '0' }], run: (c) => c.enterRest() },
   { id: 'natural', label: 'Natural', group: 'Notes', family: 'accidentals', keys: [{ key: '7' }], run: (c) => c.accidental(0) },

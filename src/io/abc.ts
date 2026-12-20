@@ -703,7 +703,7 @@ export function fromAbc(text: string, options: AbcOptions = {}): AbcResult {
       return;
     }
 
-    // Snap lengths outside tuplets to the 32nd grid; check each tuplet fits.
+    // Snap lengths outside tuplets to the 64th grid; check each tuplet fits.
     const items = b.items.map((it) => ({ ...it }));
     for (const it of items) {
       if (!it.tuplet && it.ticks % GRID !== 0) {
@@ -739,7 +739,7 @@ export function fromAbc(text: string, options: AbcOptions = {}): AbcResult {
         const group = [it];
         while (items[n + 1]?.tuplet?.id === it.tuplet.id) group.push(items[++n]);
         const len = group.reduce((t, g) => t + g.ticks, 0);
-        const plain = group.every((g) => g.written) && TUPLET_NORMAL[it.tuplet.actual] === it.tuplet.normal && Number.isInteger(len) && len % GRID === 0;
+        const plain = group.every((g) => g.written) && TUPLET_NORMAL[it.tuplet.actual] === it.tuplet.normal && Number.isInteger(len) && len % GRID === 0 && group.every((g) => Number.isInteger(g.ticks));
         if (pos >= barCap) flush(false);
         if (plain && pos + len <= barCap) {
           for (const g of group) events.push(eventOf(g, g.written!, !!g.tie, true, true, g.tuplet));
@@ -774,7 +774,7 @@ export function fromAbc(text: string, options: AbcOptions = {}): AbcResult {
   });
 
   if (shortBars.length) warnings.push(`Bar${shortBars.length > 1 ? 's' : ''} ${joinList(shortBars.map(String))} ${shortBars.length > 1 ? 'were' : 'was'} short, so rests were added.`);
-  if (rounded) warnings.push('Notes shorter than a 32nd were rounded.');
+  if (rounded) warnings.push('Notes shorter than a 64th were rounded.');
   if (brokenTuplet) warnings.push('A tuplet that did not fit was written as plain notes.');
 
   const inst = tune.clef === 'bass' ? 'cello' : tune.clef === 'alto' ? 'viola' : 'violin';

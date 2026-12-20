@@ -1,5 +1,5 @@
 /** Note entry and editing: pitches, rests, note values, ties, slurs, tuplets, voices, grace notes, drum sounds. */
-import { barTicks, durTicks, type NoteValue, tupletStack, unsupportedNestings } from '../../model/durations';
+import { barTicks, canWrite, durTicks, type NoteValue, tupletStack, unsupportedNestings } from '../../model/durations';
 import { markTarget, referencePitch } from '../../model/cursor';
 import { fromDiatonic, nearestStep, spellMidi } from '../../model/pitch';
 import { capacityAt, locate, timeAt } from '../../model/score';
@@ -113,13 +113,16 @@ export function toggleDot(): void {
   const s = store.get();
   if (s.selection?.grace) return;
   const loc = locate(s.score, s.selection);
-  if (loc && s.selection && loc.event.pitches.length) {
-    const value: NoteValue = { base: loc.event.base, dots: loc.event.dots ? 0 : 1 };
-    store.set({ value });
-    apply(edit.setValue(s.score, s.selection, value));
-  } else {
-    store.set({ value: { base: s.value.base, dots: s.value.dots ? 0 : 1 } });
+  const onNote = !!loc && !!s.selection && loc.event.pitches.length > 0;
+  const from = onNote && loc ? loc.event : s.value;
+  const value: NoteValue = { base: from.base, dots: from.dots ? 0 : 1 };
+  // 64th notes: the dot would be a 128th, shorter than any note there is.
+  if (!canWrite(value)) {
+    notify('A 64th note cannot be dotted: the dot would be worth a 128th note, and the shortest note is a 64th.');
+    return;
   }
+  store.set({ value });
+  if (onNote && s.selection) apply(edit.setValue(s.score, s.selection, value));
 }
 
 export function accidental(alter: number): void {
@@ -185,6 +188,7 @@ function tupletMessage(problem: edit.TupletProblem | null, actual: number, stack
     const pairs = unsupportedNestings().map(([outer, inner]) => `${inner} in ${outer}`);
     return `A ${actual} cannot go inside a ${stack[stack.length - 1]?.actual ?? actual}: its notes would not land on exact ticks. Pairs that cannot nest: ${pairs.join(', ')}.`;
   }
+  if (problem === 'short') return `64th notes cannot go in ${stack.length ? 'this tuplet inside the other' : `a tuplet of ${actual}`}: they would not land on exact ticks. Use 32nd notes or longer here.`;
   if (stack.length) return 'A tuplet of this note value does not fit in the rest of the tuplet. Choose a shorter value or an earlier note.';
   return 'A tuplet of this note value does not fit in the rest of the bar. Choose a shorter value or an earlier beat.';
 }

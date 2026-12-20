@@ -157,6 +157,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (key === '/') cmd.addGrace(true);
   else if (/^[a-g]$/.test(lower)) cmd.enterLetter(lower.toUpperCase() as Step, e.shiftKey);
   else if (DURATION_KEYS[key]) cmd.chooseBase(DURATION_KEYS[key]);
+  // 64th notes: the key left of 1.
+  else if (e.code === 'Backquote') cmd.chooseBase('64');
   else if (key === '.') cmd.toggleDot();
   else if (key === '0') cmd.enterRest();
   else if (key === '7') cmd.accidental(0);
@@ -185,7 +187,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
 // --- Event helpers ------------------------------------------------------------------------------
 
 const SHIFTED: Record<string, string> = { '1': '!', '2': '@', '3': '#', '4': '$', '5': '%', '6': '^', '7': '&', '8': '*', '9': '(', '0': ')', '.': '>', '/': '?' };
-const CODES: Record<string, string> = { '.': 'Period', '/': 'Slash', ' ': 'Space' };
+const CODES: Record<string, string> = { '.': 'Period', '/': 'Slash', ' ': 'Space', '`': 'Backquote' };
 
 interface Press {
   key: string;
@@ -246,6 +248,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ...'abcdefg'.split('').map((l): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [l.toUpperCase(), () => press(l), {}, [`enterLetter("${l.toUpperCase()}",false)`]]),
   ...'abcdefg'.split('').map((l): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Shift+${l}`, () => press(l, { shift: true }), {}, [`enterLetter("${l.toUpperCase()}",true)`]]),
   ...Object.entries(DURATION_KEYS).map(([k, v]): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [k, () => press(k), {}, [`chooseBase("${v}")`]]),
+  // 64th notes: the key left of 1, so 1 to 6 keep their values.
+  ['` 64th note', () => press('`'), {}, ['chooseBase("64")']],
   ['.', () => press('.'), {}, ['toggleDot()']],
   ['0 rest', () => press('0'), {}, ['enterRest()']],
   ['7', () => press('7'), {}, ['accidental(0)']],
