@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseNative } from '../src/io/files';
 import { SCORE_LAYOUT } from '../src/model/layouts';
 import { instrumentBlocks, validate } from '../src/model/score';
-import { parseTemplate, scoreFromTemplate, TEMPLATES, templateById, templateFromScore, templateStaves, templateSummary } from '../src/model/templates';
+import { parseTemplate, scoreFromTemplate, TEMPLATES, templateById, templateFromScore, templateKind, templateStaves, templateSummary } from '../src/model/templates';
 import { deleteTemplate, saveTemplate, userTemplates } from '../src/state/templates';
 import { INSTRUMENTS } from '../src/model/instruments';
 
@@ -150,5 +150,28 @@ describe('user templates', () => {
     const kv = memoryKv();
     kv.setItem('cadenza:templates:v1', 'not json');
     expect(userTemplates(kv)).toEqual([]);
+  });
+});
+
+describe('template kinds', () => {
+  it('give each sort of line-up its own icon', () => {
+    const kinds = Object.fromEntries(TEMPLATES.map((x) => [x.id, templateKind(x)]));
+    expect(kinds).toMatchObject({
+      blank: 'blank',
+      'solo-piano': 'solo',
+      'string-quartet': 'strings',
+      'string-orchestra': 'strings',
+      satb: 'choir',
+      'satb-piano': 'choir',
+      'wind-quintet': 'winds',
+      'brass-quintet': 'brass',
+      'concert-band': 'band',
+      orchestra: 'orchestra',
+      'big-band': 'band',
+      'lead-sheet': 'leadsheet',
+      'rock-band': 'band',
+      'piano-solo': 'piano',
+      'guitar-tab': 'guitar',
+    });
   });
 });

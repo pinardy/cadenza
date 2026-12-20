@@ -267,6 +267,30 @@ export function templateSummary(t: ScoreTemplate, max = 6): string {
   return names.length > max ? `${names.slice(0, max).join(', ')} and ${names.length - max} more` : names.join(', ');
 }
 
+/** What sort of line-up a template is, for its icon in the New score dialog. */
+export type TemplateKind = 'blank' | 'choir' | 'strings' | 'piano' | 'solo' | 'winds' | 'brass' | 'band' | 'orchestra' | 'guitar' | 'leadsheet' | 'mixed';
+
+export function templateKind(t: ScoreTemplate): TemplateKind {
+  const list = t.instruments;
+  if (!list.length) return 'blank';
+  if (list.length === 1 && list[0].oneStaff) return 'leadsheet';
+  const fams = list.map((i) => instrumentById(i.instrument).family);
+  const has = (f: string) => fams.includes(f as (typeof fams)[number]);
+  const only = (...fs: string[]) => fams.every((f) => fs.includes(f));
+  if (only('voices', 'keyboards') && fams.filter((f) => f === 'voices').length >= 2) return 'choir';
+  if (only('keyboards')) return 'piano';
+  if (only('guitars')) return 'guitar';
+  if (only('strings')) return 'strings';
+  if (only('brass')) return 'brass';
+  // A wind quintet has a horn among its woodwind.
+  if (only('woodwind', 'brass') && fams.filter((f) => f === 'woodwind').length >= fams.length / 2) return 'winds';
+  if (list.some((i) => i.instrument === 'drum-kit')) return 'band';
+  if (has('strings') && (has('woodwind') || has('brass'))) return 'orchestra';
+  if ((has('woodwind') || has('brass')) && has('percussion')) return 'band';
+  if (list.length === 2 && has('keyboards')) return 'solo';
+  return 'mixed';
+}
+
 /** How many staves a template makes (a piano is two, tablature is not counted). */
 export function templateStaves(t: ScoreTemplate): number {
   return t.instruments.reduce((n, i) => n + (i.oneStaff ? 1 : instrumentById(i.instrument).staves.length), 0);
