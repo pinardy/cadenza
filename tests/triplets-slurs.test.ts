@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline } from '../src/audio/player';
+import { DETACHED, buildTimeline } from '../src/audio/player';
 import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { stepSelection } from '../src/model/cursor';
@@ -135,11 +135,13 @@ describe('triplets', () => {
     const s = new Session(newScore({ bars: 1, tempo: 60 }));
     s.do(toggleTuplet(s.score, s.sel, E)).type([note('C'), note('D'), note('E')], E).type([note('F')]);
     const times = buildTimeline(s.score).notes.map((n) => [Number(n.time.toFixed(4)), Number(n.dur.toFixed(4))]);
+    // Each sounds DETACHED of its value (a violin's unslurred notes).
+    const third = Number(((1 / 3) * DETACHED).toFixed(4));
     expect(times).toEqual([
-      [0, 0.3333],
-      [0.3333, 0.3333],
-      [0.6667, 0.3333],
-      [1, 1],
+      [0, third],
+      [0.3333, third],
+      [0.6667, third],
+      [1, DETACHED],
     ]);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline } from '../src/audio/player';
+import { DETACHED, buildTimeline } from '../src/audio/player';
 import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
 import { parseNative, unpackMxl } from '../src/io/files';
@@ -124,7 +124,9 @@ describe('playback timeline', () => {
     score = addInstrument(tied.score, 'cello').score;
     const tl = buildTimeline(score);
     expect(tl.total).toBeCloseTo(4, 5); // two 4/4 bars at 120
-    expect(tl.notes).toMatchObject([{ time: 0, dur: 4, midi: 69, timbre: 'strings', gain: 1, instrument: 'violin' }]);
+    // One note over the tie, with no gap at the bar line; only its last bar is detached a little (a violin).
+    expect(tl.notes).toMatchObject([{ time: 0, midi: 69, timbre: 'strings', gain: 1, instrument: 'violin' }]);
+    expect(tl.notes[0].dur).toBeCloseTo(2 + 2 * DETACHED);
     expect(buildTimeline(score, 1).total).toBeCloseTo(2, 5);
     const example = buildTimeline(exampleScore());
     expect(example.notes.length).toBe(62 + 31); // soprano, cello

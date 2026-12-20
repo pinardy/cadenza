@@ -4,7 +4,8 @@
  * Pure: bytes in, bytes out. No DOM.
  */
 import { tempoSteps } from '../model/tempo';
-import { gracePlan, noteLoudness } from '../audio/player';
+import { gracePlan, noteClip, noteLoudness } from '../audio/player';
+import { slurredIds } from '../model/spans';
 // --- Playback mix: swing baked in, faders, pan and reverb as controllers ---
 import { channelKey, channelSettings, masterDb, midiPan, midiReverb, midiVolume, roomAmount, writtenSwing } from '../model/mix';
 import { TICKS_PER_QUARTER, barTicks, eventTicks, isCompound } from '../model/durations';
@@ -198,8 +199,11 @@ export function barStarts(score: Score): { starts: number[]; total: number } {
 }
 
 /**
- * The notes one part sounds: tied notes merged into one, staccato and marcato clipped as playback
- * does, dynamics and hairpins as velocity, and grace notes squeezed in before their main note.
+ * The notes one part sounds: tied notes merged into one, staccato, marcato, tenuto and slurs given
+ * the lengths playback gives them (noteClip), dynamics, hairpins and tenutos as velocity, and grace
+ * notes squeezed in before their main note. Unlike playback, unslurred notes keep their full value
+ * on every instrument and slurs add no overlap: a file is read back as written rhythm (a 10% gap
+ * turns into rests in notation programs, ours too), and the program playing it articulates itself.
  */
 export function partNotes(score: Score, part: Part): SoundingNote[] {
   const { starts } = barStarts(score);
@@ -212,6 +216,7 @@ export function partNotes(score: Score, part: Part): SoundingNote[] {
   // Playback mix: swing is written into the note times (tuplets keep theirs).
   const swing = writtenSwing(score);
   for (const voice of VOICES) {
+    const slurred = slurredIds(part, voice);
     const lanes = part.measures.map((measure) => lane(measure, voice));
     const gains = noteLoudness(lanes.flatMap((events) => events.filter((e) => e.pitches.length)));
     let nth = 0;
@@ -229,7 +234,7 @@ export function partNotes(score: Score, part: Part): SoundingNote[] {
         const nextHeld = new Map<number, SoundingNote>();
         if (ev.pitches.length) {
           const velocity = velocityFor(gains[nth++]);
-          const clip = ev.tie ? 1 : ev.artics?.includes('staccato') ? 0.45 : ev.artics?.includes('marcato') ? 0.8 : 1;
+          const clip = noteClip(ev, slurred.has(ev.id), false);
           const tiedIn = ev.pitches.some((p) => held.has(midi(p)));
           const graces = tiedIn ? [] : (ev.graces ?? []).filter((g) => g.pitches.length);
           const plan = gracePlan(graces, len * secPerTick, ev.dots > 0);
