@@ -7,7 +7,7 @@ import { referencePitch, stepSelection } from './cursor';
 import { mainOf } from './grace';
 import { sortPitches } from './pitch';
 import { rangeContains, rangeNotes, type Range } from './range';
-import { clone, locate } from './score';
+import { clone, fork, locate, ownMeasure } from './score';
 import type { Pitch, Score, Selection } from './types';
 
 /** Same voice: the cursor steps into voice 1 where a bar lacks the voice, and re-input stops there. */
@@ -120,8 +120,12 @@ export function editChain(src: Score, sel: Selection, change: (score: Score, sel
   const pitches = result && locate(result.score, head)?.event.pitches;
   if (!result || !pitches) return null;
   if (chain.length < 2) return result;
-  const score = result.score === src ? clone(src) : result.score;
+  // The edit's score shares the bars it did not change (with the undo history too): copy only the bars the chain runs into.
+  const score = fork(result.score);
   for (const at of chain.slice(1)) {
+    const where = locate(score, at);
+    if (!where) continue;
+    ownMeasure(score, where.partIdx, where.measureIdx);
     const ev = locate(score, at)?.event;
     if (ev) ev.pitches = pitches.map((p) => ({ ...p }));
   }

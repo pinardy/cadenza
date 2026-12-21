@@ -163,8 +163,8 @@ describe('courtesy accidentals: reminders after a bar (house style)', () => {
   it('is off by default, and draws a reminder when the score asks', () => {
     const s = scoreOf([bar1(), [q([P('F', 0, 4)]), q([]), q([]), q([])]]);
     expect(drawnAccidentals(s)).toEqual([SHARP]);
-    s.engraving = { reminders: true };
-    expect(drawnAccidentals(s)).toEqual([SHARP, NATURAL]);
+    // A new score, as an edit makes one: the score drawn above is not changed in place.
+    expect(drawnAccidentals({ ...s, engraving: { reminders: true } })).toEqual([SHARP, NATURAL]);
   });
 });
 

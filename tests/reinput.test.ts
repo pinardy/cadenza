@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { TICKS_PER_QUARTER, type NoteValue } from '../src/model/durations';
-import { enterNote, enterRest, setDynamic, toggleArticulation, toggleTie, type EditResult } from '../src/model/edit';
-import { firstSelection, locate, newScore } from '../src/model/score';
+import { enterNote, enterRest, setDynamic, toggleArticulation, toggleTie, transpose, type EditResult } from '../src/model/edit';
+import { checkSharing, clone, firstSelection, locate, newScore } from '../src/model/score';
 import { setLyric } from '../src/model/text';
 import type { NoteEvent, Pitch, Score, Selection, Step } from '../src/model/types';
 import { midi } from '../src/model/pitch';
-import { chainStart, nextNote, tieChain } from '../src/model/reinput';
+import { chainStart, editChain, nextNote, tieChain } from '../src/model/reinput';
 import * as commands from '../src/state/commands';
 import { store } from '../src/state/store';
 import { guideText } from '../src/ui/guide';
@@ -62,6 +62,26 @@ function begin(score: Score, at: Selection, more: Partial<ReturnType<typeof stor
 beforeEach(() => store.set({ reinput: null, notice: null }));
 
 describe('re-input pitches: the model', () => {
+  it('changes a tied chain across a barline without changing the score it started from (undo keeps it)', () => {
+    const { score, ids } = rhythm();
+    const before = clone(score);
+    checkSharing(true);
+    try {
+      // ↑ on the tied D: the edit copies bar 1, and the chain runs on into bar 2.
+      const res = editChain(score, ids.d1, (s, sel) => transpose(s, sel, 1));
+      expect(res).not.toBeNull();
+      const at = (sel: Selection) => locate(res!.score, sel)!.event.pitches.map((p) => `${p.step}${p.octave}`);
+      expect(at(ids.d1)).toEqual(['E4']);
+      expect(at(ids.d2)).toEqual(['E4']);
+      // The score it started from is as it was, bar 2 included.
+      expect(score).toEqual(before);
+      // Bars the chain does not reach are shared.
+      expect(res!.score.parts[0].measures.length).toBe(score.parts[0].measures.length);
+    } finally {
+      checkSharing(false);
+    }
+  });
+
   it('treats a tied chain as one note and skips rests', () => {
     const { score, ids } = rhythm();
     expect(tieChain(score, ids.d1).map((s) => s.eventId)).toEqual([ids.d1.eventId, ids.d2.eventId]);

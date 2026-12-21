@@ -9,7 +9,7 @@ import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundFor
 import { concertKeyOf, displayScore, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
 import { tidyEngraving } from '../model/stems';
 import { clampKey } from '../model/pitch';
-import { emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
+import { clone, emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
 import { EXTRA_VOICES, setVoiceEvents, VOICES } from '../model/voices';
 // Staves: cross-staff notes and cues.
 import { CUE_LABEL_PREFIX, markCueRests } from '../model/staves';
@@ -1179,7 +1179,9 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   if (/<pedal\b[^>]*\bline="yes"/.test(source) && !/<pedal\b[^>]*\bsign="yes"/.test(source)) lined.pedalLines = true;
   const done = readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined))));
   // Stems and beams: only what differs from automatic is kept.
-  tidyEngraving(done, displayScore(done, false));
+  // The score as drawn is worked out from a copy, and is itself a copy it may write to: `done` is changed in
+  // place here, and the drawing remembers bars at written pitch by the bar they came from.
+  tidyEngraving(done, clone(displayScore(clone(done), false)));
   return { score: done, warnings };
 }
 
