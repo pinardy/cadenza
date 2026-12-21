@@ -48,6 +48,8 @@ import { shownFreeTexts } from '../model/freetext';
 import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PaginateOptions, type PageSizeId, type StaffSizeId } from '../model/pages';
 import { addStringMarks, dropDrawnMarks } from './stringmarks';
 import { rehearsalLabels } from '../model/textmarks';
+import { overrideBeams } from './beaming';
+import { hasEngraving, stemSign } from '../model/stems';
 import { drawTremoloBeams, tremoloBeams, tremoloEndpoint, tremoloPlan, unbeamPairs, type TremoloBeams } from './tremolo';
 import type { ViewLayout } from '../model/layouts';
 import { shortName, shownStaves } from '../model/staffHiding';
@@ -55,6 +57,7 @@ import { alignMarkLines, clearance, Skyline, type Box, type MarkItem } from './s
 import { houseFonts, houseFontsReady, houseOf, spacingFactor, swapFamily, useHouse } from './house';
 import { DYNAMIC_GLYPHS } from './glyphs';
 import { exprTextWidth } from './text';
+import { barReminders } from '../model/accidentals';
 // --- Guitar and rhythm section ---
 import type { SlashKind } from '../model/types';
 import { isFretted, showsDiagrams, tuningOf } from '../model/guitar';
@@ -370,6 +373,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   const pairs = tremoloPlan(events, (i) => diatonic(clefCentre(clefs[i])), stem);
   // Percussion: a lone voice on a drum staff keeps its stems up.
   const up = !stem && isPercussion(part.instrument);
+  // Stems and beams: a note's own stem direction wins (not on a two-note tremolo or a slash).
+  const own = (i: number) => (events[i].stem && events[i].pitches.length && !pairs.members[i] && !look.slash ? stemSign(events[i].stem) : 0);
   const notes = events.map((ev, i) => {
     const clef = clefs[i];
     const centre = diatonic(clefCentre(clef));
@@ -383,8 +388,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
       dots: ev.dots,
       clef: vexClef(clef),
       octaveShift: clefShift(clef),
-      autoStem: !rest && !stem && !pairs.members[i] && !up,
-      ...(stem ? { stemDirection: stem } : pairs.members[i] ? { stemDirection: pairs.members[i].stem } : up ? { stemDirection: 1 } : {}),
+      autoStem: !rest && !stem && !pairs.members[i] && !up && !own(i),
+      ...(own(i) ? { stemDirection: own(i) } : stem ? { stemDirection: stem } : pairs.members[i] ? { stemDirection: pairs.members[i].stem } : up ? { stemDirection: 1 } : {}),
       alignCenter: !!ev.measureRest,
     };
     const full = pairs.members[i] ? tremoloEndpoint(struct, pairs.members[i].beams) : struct;
@@ -423,6 +428,7 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
   tuplets.forEach((t, i) => tupletOwners.set(t, { ev: events[runs[i].first], kind: runs[i].depth === 0 ? 'tuplet' : 'tuplet2' }));
   const voice = new Voice({ numBeats: time.beats, beatValue: time.beatType }).setMode(Voice.Mode.SOFT);
   voice.addTickables(notes);
+  const ownStems = notes.map((n) => ({ dir: n.getStemDirection(), auto: n.isAutoStem() }));
   const beams = unbeamPairs(Beam.generateBeams(notes, { groups: beamGroups(time), ...(stem || up ? { stemDirection: stem || 1 } : {}) }), notes, pairs);
   // Nested tuplets: VexFlow's beat grouping leaves a nested group of short notes unbeamed when a longer
   // note follows it in the same beat; such a group gets a beam of its own.
@@ -432,6 +438,10 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
     if (!run.nested || run.notes.length < 2 || !short || run.notes.some((n) => n.hasBeam())) continue;
     if (runEvents[0].pitches.length === 0 || runEvents[runEvents.length - 1].pitches.length === 0) continue;
     beams.push(new Beam(run.notes, !stem));
+  }
+  // Stems and beams: beams broken, joined or left off by hand, and stems turned by hand, win.
+  if (hasEngraving(events) && !look.slash) {
+    beams.splice(0, beams.length, ...overrideBeams(beams, notes, events, ownStems, stem || (up ? 1 : 0), (i) => !pairs.members[i]));
   }
   // Staves: a beam joining notes on two staves runs between them.
   const cross = crossed.map((c) => c?.step ?? 0);
@@ -582,7 +592,7 @@ function graceBox(grace: GraceNote, dy: number) {
   return { x: left - 3, y: top - 9, w: right - left + 6, h: bottom - top + 18 };
 }
 
-function buildBar(score: Score, part: Part, measureIdx: number, key: number, look: LaneLook = {}): BuiltLane[] {
+function buildBar(score: Score, part: Part, measureIdx: number, key: number, look: LaneLook = {}, reminders?: Set<string>): BuiltLane[] {
   // Staves: a voice holding only a cue is left out where cues are hidden.
   // Guitar and rhythm section: a bar shown as slashes (on a part shown as tablature only, low
   // enough to sit in the middle of the tab staff that stands in its place).
@@ -605,7 +615,33 @@ function buildBar(score: Score, part: Part, measureIdx: number, key: number, loo
     lanes.map((l) => l.voice),
     keyName(key),
   );
+  if (!isPercussion(part.instrument)) for (const lane of lanes) addCourtesy(lane, reminders);
   return lanes;
+}
+
+// --- Courtesy accidentals ------------------------------------------------------------------------
+
+/** VexFlow's accidental codes, by alteration. */
+const ACC_CODES: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': 'n', '1': '#', '2': '##' };
+
+/** Force the accidentals the bar rules leave out where a note asks (or a reminder is due), bracketed when asked. */
+function addCourtesy(lane: BuiltLane, reminders?: Set<string>): void {
+  const force = (note: StaveNote, id: string, pitches: Pitch[]) =>
+    pitches.forEach((p, i) => {
+      const how = p.courtesy ?? (reminders?.has(`${id}:${i}`) ? 'show' : undefined);
+      if (!how) return;
+      let acc = note.getModifiersByType(Accidental.CATEGORY).find((m) => m.getIndex() === i) as InstanceType<typeof Accidental> | undefined;
+      if (!acc) {
+        acc = new Accidental(ACC_CODES[String(p.alter)] ?? 'n');
+        note.addModifier(acc, i);
+      }
+      if (how === 'bracketed') acc.setAsCautionary();
+    });
+  lane.events.forEach((ev, i) => {
+    if (!ev.pitches.length) return;
+    force(lane.notes[i], ev.id, ev.pitches);
+    (ev.graces ?? []).forEach((g, gi) => lane.graces[i][gi] && force(lane.graces[i][gi], g.id, g.pitches));
+  });
 }
 
 // --- Guitar and rhythm section: slash bars ---------------------------------------------------------
@@ -830,6 +866,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     textCache.clear();
   }
   const density = spacingFactor(stored.engraving);
+  const reminders = !!stored.engraving?.reminders;
   const barCount = score.bars.length;
   const layout: Layout = { width: pageW, height: 0, zoom, events: [], measures: [], systems: [], textLines: [], freeTexts: [] };
   if (!parts.length || !barCount) {
@@ -898,6 +935,8 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}`;
     for (const p of stored.parts) k += `|${contents.id(p.measures[m])}`;
     for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}`;
+    // Courtesy accidentals: reminders depend on the bar before.
+    if (reminders && m > 0) for (const p of parts) k += `|${contents.id(p.measures[m - 1])}|${partKey(p, m - 1)}`;
     return k;
   };
   const naturals = new Map<string, number>();
@@ -913,7 +952,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const formatters: Formatter[] = [];
   const natural: number[] = [];
   const buildAt = (m: number): number => {
-    const bars = parts.map((part, pi) => buildBar(score, part, m, partKey(part, m), lookFor(pi, m)));
+    // Courtesy accidentals: reminders after a bar that altered a note, when the house style asks.
+    const remindersOf = (part: Part) => (reminders && m > 0 ? barReminders(score, part, m, partKey(part, m - 1), partKey(part, m)) : undefined);
+    const bars = parts.map((part, pi) => buildBar(score, part, m, partKey(part, m), lookFor(pi, m), remindersOf(part)));
     // Staves: the ossias shown in this bar, formatted with the staves so their notes line up.
     const ossiaLanes = ossias.map((o) => (o.part.measures[m]?.ossia ? buildBar(score, o.drawn, m, partKey(parts[o.hostIdx], m), { scale: () => OSSIA_SCALE }) : null));
     ossiaBuilt[m] = ossiaLanes;

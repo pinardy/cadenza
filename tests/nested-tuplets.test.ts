@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTimeline } from '../src/audio/player';
+import { DETACHED, buildTimeline } from '../src/audio/player';
 import { partNotes, toMidi, parseSmf, PPQ } from '../src/io/midi';
 import { toMusicXml } from '../src/io/musicxmlExport';
 import { fromMusicXml } from '../src/io/musicxmlImport';
@@ -238,10 +238,12 @@ describe('playing and exporting nested tuplets', () => {
     const s = quintupletWithTriplet();
     s.at(0, 7).type([p('C', 5)], Q);
     const notes = buildTimeline(s.score).notes.map((n) => [Number(n.time.toFixed(4)), Number(n.dur.toFixed(4))]);
+    // Each sounds DETACHED of its fifteenth (a violin's unslurred notes).
+    const each = Number(((1 / 15) * DETACHED).toFixed(4));
     expect(notes.slice(0, 3)).toEqual([
-      [0, 0.0667],
-      [0.0667, 0.0667],
-      [0.1333, 0.0667],
+      [0, each],
+      [0.0667, each],
+      [0.1333, each],
     ]);
     expect(notes.slice(3, 8).map((n) => n[0])).toEqual([0.2, 0.4, 0.6, 0.8, 1]);
   });

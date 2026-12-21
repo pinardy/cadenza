@@ -137,11 +137,29 @@ describe('keypad layout', () => {
     expect(tabs(['flute', 'oboe'])).toEqual(['notes', 'marks', 'lines', 'text', 'ornaments']);
     expect(tabs(['violin'])).toContain('strings');
     expect(tabs(['guitar'])).toContain('strings');
-    // Piano fingering is in Strings.
-    expect(tabs(['piano'])).toContain('strings');
+    expect(tabs(['harp'])).toContain('strings');
+    expect(tabs(['ukulele'])).toContain('strings');
+    // Piano fingering is in Text: keyboards get no Strings category.
+    expect(tabs(['piano'])).not.toContain('strings');
+    expect(tabs(['organ', 'harpsichord'])).not.toContain('strings');
     expect(tabs(['piano'])).not.toContain('drums');
+    expect(tabs(['piano', 'violin'])).toContain('strings');
     expect(tabs(['drum-kit'])).toContain('drums');
     expect(tabs(['drum-kit'])).not.toContain('strings');
+  });
+
+  it('puts fingering in a category every score shows, and string numbers in Strings', () => {
+    const always = KEYPAD.filter((c) => !c.shows);
+    const fingering = allKeys().filter(({ key }) => key.cmd === 'startText' && resolve(key.args, ctx(1))?.[0] === 'finger' && !key.only);
+    expect(fingering.some(({ category }) => always.includes(category))).toBe(true);
+    const text = KEYPAD.find((c) => c.id === 'text')!;
+    const key = allKeys().find(({ key }) => key.id === 'fingering')!;
+    expect(key.category).toBe(text);
+    expect(key.key.hint).toBe('fingering');
+    expect(key.group.label.toLowerCase()).toContain('fingering');
+    // A piano score sees it.
+    expect(categoriesFor(newScore({ instruments: ['piano'] }))).toContain(text);
+    expect(allKeys().find(({ key }) => key.id === 'stringNumber')!.category.id).toBe('strings');
   });
 
   it('keeps the common note keys on the Notes category', () => {

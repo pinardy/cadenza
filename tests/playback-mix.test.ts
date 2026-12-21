@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFeel, buildTimeline } from '../src/audio/player';
+import { DETACHED, applyFeel, buildTimeline } from '../src/audio/player';
 import { DEFAULT_PRACTICE, metronomeClicks, practicePlan } from '../src/audio/practice';
 import { parseSmf, partNotes, toMidi } from '../src/io/midi';
 import {
@@ -63,9 +63,9 @@ describe('swing', () => {
   it('plays off-beat 8ths late, with a 2:1 triplet feel', () => {
     expect(starts(swung(1))).toEqual([0, 0.667, 1, 1.667, 2, 2.667, 3, 3.667]);
     const t = buildTimeline(swung(1));
-    // The on-beat 8th lasts two thirds of the beat, the off-beat one third.
-    expect(t.notes[0].dur).toBeCloseTo(2 / 3);
-    expect(t.notes[1].dur).toBeCloseTo(1 / 3);
+    // The on-beat 8th lasts two thirds of the beat, the off-beat one third (each detached a little: a violin).
+    expect(t.notes[0].dur).toBeCloseTo((2 / 3) * DETACHED);
+    expect(t.notes[1].dur).toBeCloseTo((1 / 3) * DETACHED);
     expect(t.total).toBeCloseTo(4);
     expect(starts(swung(1, { swing: 'hard', feel: 'exact' })).slice(0, 2)).toEqual([0, 0.75]);
     expect(starts(swung(1, { feel: 'exact' })).slice(0, 2)).toEqual([0, 0.5]);

@@ -258,6 +258,29 @@ kbd {
   opacity: 0;
 }
 
+/* Re-input pitches: the note waiting for its new pitch, and its cursor, in another colour whatever the voice. Print stays black. */
+@media screen {
+  .sheet-inner.is-reinput .engraving .is-selected text,
+  .sheet-inner.is-reinput .engraving .is-selected path {
+    fill: var(--vermilion);
+  }
+
+  .sheet-inner.is-reinput .engraving .is-selected path {
+    stroke: var(--vermilion);
+  }
+
+  .sheet-inner.is-reinput .engraving .is-selected .vf-notehead > path,
+  .sheet-inner.is-reinput .engraving .is-selected .vf-notehead g:not(.is-selected) path {
+    fill: #000;
+    stroke: #000;
+  }
+
+  .sheet-inner.is-reinput .cursor {
+    background: rgba(212, 71, 26, 0.1);
+    box-shadow: inset 0 0 0 1.5px rgba(212, 71, 26, 0.6);
+  }
+}
+
 .range-bar {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, auto));

@@ -6,9 +6,10 @@ import { kindText, stepText } from '../model/chords';
 import { buildMeasure, type NoteMarks, type RawNote, type RawTuplet } from '../model/edit';
 import { guessInstrument, instrumentFromName, type Transposition } from '../model/instruments';
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
-import { concertKeyOf, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
+import { concertKeyOf, displayScore, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
+import { tidyEngraving } from '../model/stems';
 import { clampKey } from '../model/pitch';
-import { emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
+import { clone, emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
 import { EXTRA_VOICES, setVoiceEvents, VOICES } from '../model/voices';
 // Staves: cross-staff notes and cues.
 import { CUE_LABEL_PREFIX, markCueRests } from '../model/staves';
@@ -167,6 +168,10 @@ function notePitch(note: Element, pitchEl: Element, perc: PercRead | null): Pitc
   const pitch = readPitch(pitchEl);
   const head = HEAD_NAMES[text(note, 'notehead') ?? ''];
   if (head) pitch.head = head;
+  // Courtesy accidentals: one in parentheses, brackets or editorial is bracketed; a cautionary one is forced to show.
+  const acc = child(note, 'accidental');
+  if (acc && ['parentheses', 'bracket', 'editorial'].some((a) => acc.getAttribute(a) === 'yes')) pitch.courtesy = 'bracketed';
+  else if (acc?.getAttribute('cautionary') === 'yes') pitch.courtesy = 'show';
   if (!perc) return pitch;
   const gm = perc.gm.get(child(note, 'instrument')?.getAttribute('id') ?? '');
   const placed = drumSoundFor(perc.kit, pitch, pitch.head);
@@ -518,6 +523,8 @@ function readPart(
   // Transposing instruments: the part's <transpose>, written to sounding (its notes and key are written pitch).
   let transposition: Transposition | null = null;
   const measureEls = Array.from(partEl.children).filter((c) => c.tagName === 'measure');
+  // Stems and beams: a part whose notes carry <beam> says how all its notes are beamed.
+  const fileBeams = Array.from(partEl.getElementsByTagName('note')).some((n) => !child(n, 'grace') && !!child(n, 'beam'));
   let divisions = 1;
   let time: TimeSig = { beats: 4, beatType: 4 };
   let staves = 1;
@@ -839,6 +846,13 @@ function readPart(
             if (trillAlter !== undefined && (marks.trillStart || marks.artics?.includes('trill'))) marks.trillAlter = trillAlter;
             const arp = el.getElementsByTagName('arpeggiate')[0];
             if (arp) marks.arpeggio = arp.getAttribute('direction') === 'up' ? 'up' : arp.getAttribute('direction') === 'down' ? 'down' : 'plain';
+            // Stems and beams: the file's own (tidyEngraving keeps only what differs from automatic).
+            const stemText = text(el, 'stem');
+            if (stemText === 'up' || stemText === 'down') marks.stem = stemText;
+            if (fileBeams) {
+              const b1 = Array.from(el.children).find((c) => c.tagName === 'beam' && (c.getAttribute('number') ?? '1') === '1')?.textContent?.trim();
+              marks.beam = b1 === 'continue' || b1 === 'end' ? 'join' : b1 === 'begin' ? 'break' : 'none';
+            }
             // Staves: cross-staff and cue notes.
             if (crossDir) marks.crossStaff = crossDir;
             if (cueEl) {
@@ -1163,7 +1177,12 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   const lined = normalizeLines(score);
   for (const part of lined.parts) hideOctaves(lined, part);
   if (/<pedal\b[^>]*\bline="yes"/.test(source) && !/<pedal\b[^>]*\bsign="yes"/.test(source)) lined.pedalLines = true;
-  return { score: readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined)))), warnings };
+  const done = readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined))));
+  // Stems and beams: only what differs from automatic is kept.
+  // The score as drawn is worked out from a copy, and is itself a copy it may write to: `done` is changed in
+  // place here, and the drawing remembers bars at written pitch by the bar they came from.
+  tidyEngraving(done, clone(displayScore(clone(done), false)));
+  return { score: done, warnings };
 }
 
 // --- Layout: breaks and dragged gaps of the full score -----------------------------------------------

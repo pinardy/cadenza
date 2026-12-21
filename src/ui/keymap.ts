@@ -69,6 +69,9 @@ type LayerFns = Pick<
   | 'rehearsalMark'
   | 'pedal'
   | 'togglePencil'
+  // Re-input pitches
+  | 'toggleReinput'
+  | 'stopReinput'
   | 'setVoice'
   | 'deleteSelected'
   | 'repeatSelection'
@@ -104,6 +107,8 @@ type LayerFns = Pick<
   // Theory tools
   | 'respell'
   | 'respellToKey'
+  // Courtesy accidentals
+  | 'courtesyAccidental'
   // Staves
   | 'crossStaff'
   | 'pasteAsCue'
@@ -124,6 +129,12 @@ type LayerFns = Pick<
   | 'guitarTech'
   // Drag items
   | 'resetPosition'
+  // Interval entry and articulation keys
+  | 'addInterval'
+  | 'articulation'
+  // Stems and beams
+  | 'flipStem'
+  | 'beam'
 > &
   // Review: versions, comments, timeline (src/state/review.ts)
   Pick<typeof Review, 'saveVersionPrompt' | 'addCommentHere' | 'toggleTimeline'> &
@@ -136,7 +147,7 @@ export interface CommandLayer extends LayerFns {
   toggleRecording(): void;
   /** Microphone input: start listening in the mode chosen, or stop (src/state/micInput.ts). */
   toggleMic(): void;
-  state(): { playing: boolean; range: unknown; pencil: boolean };
+  state(): { playing: boolean; range: unknown; pencil: boolean; reinput?: unknown };
   help(): void;
   /** Performance mode: the score full screen for reading on a stand (src/state/performance.ts). */
   perform(): void;
@@ -189,9 +200,14 @@ export const FAMILIES: Record<string, string> = {
   octaveLines: 'Octave line from the note to the next (over a passage when one is selected): 8va, 8vb, 15ma, 15mb. Again to remove it',
   mordents: 'Mordent or inverted mordent on the note; again to remove it',
   turns: 'Turn or inverted turn on the note; again to remove it',
+  // Stems and beams
+  beams: 'Start a new beam at the note, join it to the beam before, or no beam (on a passage: beam it as one group, or unbeam it); again for automatic',
   // Staves
   crossStaff: 'Move the note or passage to the other staff of a piano, or back to its own',
   drums: 'Drum staff: write that sound of the drum map (1 bass drum, 2 snare, 3 hi-hat, 4 open hi-hat, 5 crash, 6 ride, 7 to 9 toms, 0 hi-hat pedal)',
+  // Interval entry
+  intervals: 'Add a note a 2nd to a 9th (8: an octave) above the top note, in the key: on the note just written, the selected chord, or every note of a passage',
+  intervalsBelow: 'Add a note a 2nd to a 9th (8: an octave) below the bottom note, in the key',
 };
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
@@ -203,6 +219,7 @@ const VALUES = [
   ['5', 'h', 'Half note'],
   ['6', 'w', 'Whole note'],
 ] as const;
+const INTERVAL_NAMES: Record<number, string> = { 2: '2nd', 3: '3rd', 4: '4th', 5: '5th', 6: '6th', 7: '7th', 8: 'octave', 9: '9th' };
 const TUPLET_NAMES: Record<number, string> = { 2: 'Duplet', 3: 'Triplet', 4: 'Quadruplet', 5: 'Quintuplet', 6: 'Sextuplet', 7: 'Septuplet', 9: 'Nonuplet' };
 
 /**
@@ -232,6 +249,8 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'natural', label: 'Natural', group: 'Notes', family: 'accidentals', keys: [{ key: '7' }], run: (c) => c.accidental(0) },
   { id: 'sharp', label: 'Sharp', group: 'Notes', family: 'accidentals', keys: [{ key: '8' }], run: (c) => c.accidental(1) },
   { id: 'flat', label: 'Flat', group: 'Notes', family: 'accidentals', keys: [{ key: '9' }], run: (c) => c.accidental(-1) },
+  // Courtesy accidentals: Alt + 7, beside the accidental keys (Alt + 8 and 9 are octave lines).
+  { id: 'courtesyAccidental', label: 'Courtesy accidental: always show the note\'s accidental, then show it in brackets, then only where needed', group: 'Notes', keys: [{ code: 'Digit7', alt: true }], strict: true, run: (c) => c.courtesyAccidental() },
   { id: 'voice1', label: 'Write in voice 1', group: 'Notes', family: 'voices', keys: [{ code: 'Digit1', alt: true }], run: (c) => c.setVoice(1) },
   { id: 'voice2', label: 'Write in voice 2 (a second line on the same staff)', group: 'Notes', family: 'voices', keys: [{ code: 'Digit2', alt: true }], run: (c) => c.setVoice(2) },
   { id: 'voice3', label: 'Write in voice 3 (stems up, beside voice 1)', group: 'Notes', family: 'voices', keys: [{ code: 'Digit3', alt: true }], run: (c) => c.setVoice(3) },
@@ -240,6 +259,30 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'appoggiatura', label: 'Appoggiatura: a grace note without a slash', group: 'Notes', keys: [{ code: 'Slash', alt: true }], run: (c) => c.addGrace(false) },
   { id: 'delete', label: 'Turn the note into a rest (or remove the grace note)', group: 'Notes', keys: [{ key: 'Delete' }, { key: 'Backspace' }], run: (c) => c.deleteSelected() },
   { id: 'pencil', label: 'Write mode: click the staff to place notes', group: 'Notes', keys: [{ key: 'n' }], run: (c) => c.togglePencil() },
+  // Interval entry: Ctrl + Alt + 2 … 9 (⌥⌘ on a Mac) add a 2nd … 9th above, with Shift below. Plain, Shift, Ctrl and Alt + digits are taken.
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map(
+    (n): KeyCommand => ({
+      id: `interval.${n}`,
+      label: `Add ${n === 8 ? 'an' : 'a'} ${INTERVAL_NAMES[n]} above the note (the top note of a chord, or every note of a passage)`,
+      group: 'Notes',
+      family: 'intervals',
+      keys: [{ code: `Digit${n}`, ctrl: true, alt: true }],
+      strict: true,
+      run: (c) => c.addInterval(n, 1),
+    }),
+  ),
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map(
+    (n): KeyCommand => ({
+      id: `intervalBelow.${n}`,
+      label: `Add ${n === 8 ? 'an' : 'a'} ${INTERVAL_NAMES[n]} below the note (the bottom note of a chord, or every note of a passage)`,
+      group: 'Notes',
+      family: 'intervalsBelow',
+      keys: [{ code: `Digit${n}`, ctrl: true, alt: true, shift: true }],
+      run: (c) => c.addInterval(n, -1),
+    }),
+  ),
+  // Re-input pitches: Ctrl + Shift + I, as in Sibelius (the page takes it before the browser's developer tools).
+  { id: 'reinput', label: 'Re-input pitches: keep the rhythm and type new pitches over the notes, from the selected note or passage. Esc stops', group: 'Notes', keys: [{ key: 'i', ctrl: true, shift: true }], run: (c) => c.toggleReinput() },
   // --- Percussion: Shift + 1 … Shift + 0 write the drum map's sounds in turn (the physical keys, whatever Shift types).
   ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
     (n): KeyCommand => ({
@@ -273,6 +316,16 @@ export const COMMANDS: KeyCommand[] = [
   // Guitar and rhythm section: slash notation over the bar or passage (Alt+S; Alt+Shift+S keeps the rhythm).
   { id: 'beatSlashes', label: 'Beat slashes: show the bar or passage as one slash a beat (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true }], strict: true, run: (c) => c.slashes('beat') },
   { id: 'rhythmSlashes', label: 'Rhythm slashes: show the bar or passage as its rhythm with slash heads (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true, shift: true }], strict: true, run: (c) => c.slashes('rhythm') },
+  // --- Articulations: Alt + the key that carries the mark's shape: . staccato, > (Shift + .) accent, - tenuto, ^ (6) marcato.
+  { id: 'staccato', label: 'Staccato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true }], strict: true, run: (c) => c.articulation('staccato') },
+  { id: 'accent', label: 'Accent on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true, shift: true }], run: (c) => c.articulation('accent') },
+  { id: 'tenuto', label: 'Tenuto on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Minus', alt: true }], strict: true, run: (c) => c.articulation('tenuto') },
+  { id: 'marcato', label: 'Marcato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Digit6', alt: true }], strict: true, run: (c) => c.articulation('marcato') },
+  // --- Stems and beams: X flips the stem (as in Sibelius); Alt + K starts a beam (Shift joins it), Alt + N takes it off.
+  { id: 'flipStem', label: 'Flip the stem: the other way from how it is drawn (with its beam); again for automatic. On a passage, every note flips', group: 'Notes', keys: [{ key: 'x' }], run: (c) => c.flipStem() },
+  { id: 'beamStart', label: 'Start a new beam at the note (on a passage: at its start); again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyK', alt: true }], strict: true, run: (c) => c.beam('break') },
+  { id: 'beamJoin', label: 'Join the note to the beam before it (on a passage: beam it as one group); again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyK', alt: true, shift: true }], run: (c) => c.beam('join') },
+  { id: 'beamNone', label: 'No beam: the note (or every note of the passage) gets its own flag; again for automatic beaming', group: 'Notes', family: 'beams', keys: [{ code: 'KeyN', alt: true }], strict: true, run: (c) => c.beam('none') },
   // --- Lines and ornaments: octave lines on Alt + 8 and 9 (Shift for below), ornaments on Alt + letters.
   { id: 'octave8va', label: '8va: an octave line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true }], strict: true, run: (c) => c.octaveLine('8va') },
   { id: 'octave8vb', label: '8vb: an octave-lower line from the note to the next (or over the passage)', group: 'Marks', family: 'octaveLines', keys: [{ code: 'Digit8', alt: true, shift: true }], run: (c) => c.octaveLine('8vb') },
@@ -375,13 +428,14 @@ export const COMMANDS: KeyCommand[] = [
   { id: 'microphone', label: 'Microphone: sing or play notes in, in the mode chosen under Practice (again or Esc stops)', group: 'Playback', keys: [{ code: 'KeyI', alt: true }], strict: true, run: (c) => c.toggleMic() },
   {
     id: 'escape',
-    label: 'Stop, clear the passage, leave Write mode, or clear the selection',
+    label: 'Stop, clear the passage, leave re-input or Write mode, or clear the selection',
     group: 'Playback',
     keys: [{ key: 'Escape' }],
     run: (c) => {
       const s = c.state();
       if (s.playing) c.stopPlayback();
       else if (s.range) c.clearRange();
+      else if (s.reinput) c.stopReinput();
       else if (s.pencil) c.togglePencil();
       else c.select(null);
     },

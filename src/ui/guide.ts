@@ -42,6 +42,18 @@ export interface GuideState {
   range?: Range | null;
   /** Drag items: the mark selected for dragging (item key). */
   item?: string | null;
+  /** Re-input pitches is on. */
+  reinput?: boolean;
+}
+
+// --- Re-input pitches ---
+function reinputGuide(g: GuideState): string {
+  const how = g.touch ? 'Tap a piano key' : 'Type A to G or play a key';
+  const loc = locate(g.score, g.selection);
+  if (!loc?.event.pitches.length) return `Re-input pitches: ${how.toLowerCase()} for each note in turn. ${g.touch ? 'Tap the score' : 'Esc'} to stop.`;
+  const now = loc.event.pitches.map(pitchLabel).join(' ');
+  if (g.touch) return `${how} to replace ${now}. Re-input is on, bar ${barNumber(g.score, loc.measureIdx)}.`;
+  return `Re-input pitches: bar ${barNumber(g.score, loc.measureIdx)}, ${now}. ${how} for its new pitch. Esc stops.`;
 }
 
 // --- Drag items ---
@@ -102,6 +114,7 @@ export function guideText(g: GuideState): string {
   if (g.playing) return g.touch ? 'Playing. Tap stop to pause.' : 'Playing. Press Space to pause, Space again to carry on.';
   if (g.range) return rangeGuide(g.range, g);
   // On touch the guide line is narrow and cut at two lines: lead with the action, put the place last.
+  if (g.reinput) return reinputGuide(g);
   if (g.pencil) return g.touch ? `Tap the staff to place a ${valueName(g.value)}. Write is on.` : `Write is on: click the staff to place a ${valueName(g.value)}.`;
 
   const loc = locate(g.score, g.selection);

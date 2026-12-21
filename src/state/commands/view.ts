@@ -168,13 +168,15 @@ export function setStaffShownAtSelection(partId: string, shown: boolean): void {
 }
 
 /** The score's house style (fonts) and note spacing. Classic and Normal are the defaults and are not stored. */
-export function setEngraving(change: { house?: HouseStyleId; spacing?: SpacingId }): void {
+export function setEngraving(change: { house?: HouseStyleId; spacing?: SpacingId; reminders?: boolean }): void {
   const s = store.get();
   const now = s.score.engraving ?? {};
   const next = { ...now, ...change };
   if (next.house === 'classic') delete next.house;
   if (next.spacing === 'normal') delete next.spacing;
-  if ((now.house ?? 'classic') === (next.house ?? 'classic') && (now.spacing ?? 'normal') === (next.spacing ?? 'normal')) return;
+  // Courtesy accidentals: reminders are off unless asked for.
+  if (!next.reminders) delete next.reminders;
+  if ((now.house ?? 'classic') === (next.house ?? 'classic') && (now.spacing ?? 'normal') === (next.spacing ?? 'normal') && !!now.reminders === !!next.reminders) return;
   const score = { ...s.score };
   if (Object.keys(next).length) score.engraving = next;
   else delete score.engraving;

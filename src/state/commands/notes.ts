@@ -12,10 +12,13 @@ import { displayScore, editShown, partShift } from '../../model/written';
 import { applyHead, drumEntry, fitDrumNotes, gmSound, hasHead, setNotehead, soundPitch } from '../../model/percussion';
 import * as edit from '../../model/edit';
 import * as lines from '../../model/lines';
+import * as intervals from '../../model/intervals';
+import { cycleCourtesy, cycleCourtesyRange, type CourtesyChoice } from '../../model/accidentals';
 import { deleteRange } from './clipboard';
 import { deleteFilteredSelection, nudgeFiltered } from './filters';
-import { apply, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
+import { apply, applyRange, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
 import { deleteFreeText } from './text';
+import { editLastReinput, reinputNear, reinputPitches } from './reinput';
 
 // --- Notes -------------------------------------------------------------------------------------
 
@@ -27,6 +30,12 @@ function enterPitch(written: Pitch, forceChord = false, silent = false): void {
   // Percussion: the notehead (and so the sound) comes from the staff's drum map.
   const kit = kitOf(s.score, sel.partId);
   const pitch = kit ? drumEntry(kit, written) : written;
+  // Re-input pitches: the pitch replaces the note's own and moves on; a chord note joins the note just re-input.
+  if (s.reinput && !sel.grace) {
+    if (!s.chord && !forceChord) return reinputPitches([pitch], silent);
+    // Before the first pitch, a chord note joins the selected note as usual.
+    if (editLastReinput((score, at) => edit.toggleChordPitch(score, at, pitch, s.value))) return;
+  }
   const result = editShown(s.score, sel.partId, s.concertPitch, (score) =>
     sel.grace
       ? setGracePitch(score, sel, pitch)
@@ -43,7 +52,7 @@ export function enterLetter(step: Step, addToChord = false): void {
   const loc = locate(s.score, s.selection);
   if (!loc || !s.selection) return;
   // Measured on the staff as shown (an empty staff starts from its middle line, whatever it sounds).
-  const near = referencePitch(displayScore(s.score, s.concertPitch), s.selection);
+  const near = s.reinput && !s.selection.grace ? reinputNear(s, s.selection, addToChord || s.chord) : referencePitch(displayScore(s.score, s.concertPitch), s.selection);
   enterPitch(nearestStep(step, near, shownKeyAt(s.score, s.selection.partId, loc.measureIdx)), addToChord);
 }
 
@@ -131,7 +140,33 @@ export function accidental(alter: number): void {
     notify('Notes on a percussion staff have no sharps or flats.');
     return;
   }
+  // Re-input pitches: on the note just re-input.
+  if (editLastReinput((score, sel) => edit.setAccidental(score, sel, alter))) return;
   if (editSelectedShown((score, sel) => (sel.grace ? setGraceAccidental(score, sel, alter) : edit.setAccidental(score, sel, alter)))) auditionSelected();
+}
+
+// --- Courtesy accidentals ---
+const COURTESY_NOTICE = { show: 'The accidental always shows.', bracketed: 'The accidental shows in brackets.', auto: 'The accidental shows only where the key and bar need it.' };
+
+/** Courtesy accidental: the selected note (or passage) cycles auto, show, bracketed, or takes the setting chosen. Display only. */
+export function courtesyAccidental(choice?: CourtesyChoice): void {
+  const { score, selection, range } = store.get();
+  if (range) {
+    const result = cycleCourtesyRange(score, range, choice);
+    if (!result || !applyRange(result.score, range)) notify('There are no notes in the selection to change.');
+    else notify(COURTESY_NOTICE[result.courtesy ?? 'auto']);
+    return;
+  }
+  if (selection && kitOf(score, selection.partId)) {
+    notify('Notes on a percussion staff have no sharps or flats.');
+    return;
+  }
+  const result = selection && cycleCourtesy(score, selection, choice);
+  if (!result) {
+    notify('Select a note to show its accidental.');
+    return;
+  }
+  if (apply(result)) notify(COURTESY_NOTICE[result.courtesy ?? 'auto']);
 }
 
 export function tie(): void {
@@ -217,7 +252,40 @@ export function nudge(steps: number): void {
     const result = sel.grace ? transposeGrace(score, sel, steps) : edit.transpose(score, sel, steps);
     return result && { ...result, score: fitDrumNotes(result.score, [sel.partId]) };
   };
+  // Re-input pitches: on the note just re-input.
+  if (editLastReinput(change, `nudge:reinput:${selection.eventId}`)) return;
   if (editSelectedShown(change, `nudge:${selection.grace ?? selection.eventId}`)) auditionSelected();
+}
+
+// --- Interval entry ------------------------------------------------------------------------------
+
+/**
+ * Interval keys: add a note a 2nd to a 9th above the top note of the selected note or chord (dir -1:
+ * below its bottom note), in the key, as in Sibelius. Straight after writing it goes on the note just
+ * written; on a passage, on every note of it. A transposing part counts on the staff as written.
+ */
+export function addInterval(n: number, dir: 1 | -1 = 1): void {
+  const s = store.get();
+  if (s.range) return editRange((score, r) => intervals.rangeInterval(score, r, n, dir));
+  const sel = s.selection;
+  const target = markTarget(s.score, sel);
+  if (!sel || !target) {
+    notify('Select a note to add an interval to.');
+    return;
+  }
+  if (kitOf(s.score, target.partId)) {
+    notify('Intervals are for pitched staves, not drum staves.');
+    return;
+  }
+  const result = editShown(s.score, target.partId, s.concertPitch, (shown) => intervals.addInterval(shown, target, n, dir));
+  // The cursor stays put, so writing carries on from there.
+  if (result) result.selection = sel;
+  if (!apply(result)) {
+    notify(`${n === 8 ? 'An' : 'A'} ${intervals.intervalOrdinal(n)} ${dir > 0 ? 'above' : 'below'} would be off the keyboard.`);
+    return;
+  }
+  const chord = locate(store.get().score, target)?.event.pitches;
+  if (chord) audition(chord);
 }
 
 // --- Grace notes -------------------------------------------------------------------------------
@@ -308,6 +376,8 @@ export function enterMidiChord(notes: number[]): void {
   const sel = s.selection;
   const key = shownKeyAt(s.score, sel.partId, loc.measureIdx);
   const pitches = [...new Set(notes)].sort((a, b) => a - b).map((n) => spellMidi(n, key));
+  // Re-input pitches: the chord replaces the note at the cursor.
+  if (s.reinput) return reinputPitches(pitches);
   if (apply(editShown(s.score, sel.partId, s.concertPitch, (score) => edit.enterNote(score, sel, pitches, s.value)))) {
     audition(soundingAtSelection(s.score, sel, pitches));
   }

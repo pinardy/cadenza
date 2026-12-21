@@ -32,12 +32,13 @@ interface Ctx {
   range: boolean;
   pencil: boolean;
   embedded: boolean;
+  reinput?: boolean;
 }
 
 function stubLayer(ctx: Ctx, calls: string[], onHelp?: () => void): CommandLayer {
   const handler: ProxyHandler<object> = {
     get(_t, name: string) {
-      if (name === 'state') return () => ({ playing: ctx.playing, range: ctx.range ? {} : null, pencil: ctx.pencil });
+      if (name === 'state') return () => ({ playing: ctx.playing, range: ctx.range ? {} : null, pencil: ctx.pencil, reinput: ctx.reinput ? {} : null });
       if (name === 'embedded') return ctx.embedded;
       if (name === 'help') return () => (onHelp ? onHelp() : calls.push('help()'));
       if (name === 'then') return undefined;
@@ -102,6 +103,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (mod && e.shiftKey && !e.altKey && lower === 'p') cmd.resetPosition();
   // Microphone input
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyI') cmd.toggleMic();
+  // Re-input pitches
+  else if (mod && e.shiftKey && !e.altKey && lower === 'i') cmd.toggleReinput();
   else if (mod && !e.altKey && lower === 'x') cmd.cutSelection();
   else if (mod && !e.altKey && lower === 'v') void cmd.paste();
   else if ((key === 'ArrowUp' || key === 'ArrowDown') && e.shiftKey && e.altKey) cmd.extendRangeStaff(key === 'ArrowUp' ? -1 : 1);
@@ -119,6 +122,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (key === 'ArrowDown') e.altKey ? cmd.moveStaff(1) : cmd.nudge(mod ? -7 : -1);
   else if (key === 'ArrowLeft') mod ? cmd.moveBar(-1) : cmd.move(-1);
   else if (key === 'ArrowRight') mod ? cmd.moveBar(1) : cmd.move(1);
+  // Interval entry (added with the interval entry work), ahead of the tuplets.
+  else if (mod && e.altKey && /^Digit[2-9]$/.test(e.code)) cmd.addInterval(Number(e.code.slice(5)), e.shiftKey ? -1 : 1);
   else if (mod && /^[2-9]$/.test(key) && key !== '8') cmd.tuplet(Number(key));
   else if (e.altKey && !mod && /^Digit[1-4]$/.test(e.code)) cmd.setVoice(Number(e.code.slice(5)) as 1 | 2 | 3 | 4);
   else if (e.altKey && !mod && (e.code === 'Slash' || e.code === 'NumpadDivide')) cmd.addGrace(false);
@@ -139,6 +144,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   // Lines and ornaments (added with the lines and ornaments work).
   else if (e.altKey && !mod && e.code === 'Digit8') cmd.octaveLine(e.shiftKey ? '8vb' : '8va');
   else if (e.altKey && !mod && e.code === 'Digit9') cmd.octaveLine(e.shiftKey ? '15mb' : '15ma');
+  // Courtesy accidentals
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Digit7') cmd.courtesyAccidental();
   else if (e.altKey && !mod && e.shiftKey && e.code === 'KeyT') cmd.trillLine();
   else if (e.altKey && !mod && e.code === 'KeyM') cmd.ornament(e.shiftKey ? 'invmordent' : 'mordent');
   else if (e.altKey && !mod && e.code === 'KeyG') cmd.ornament(e.shiftKey ? 'invturn' : 'turn');
@@ -151,6 +158,13 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (e.altKey && !mod && e.code === 'KeyL') cmd.guitarTech(e.shiftKey ? 'slideInOut' : 'slide');
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyV') cmd.guitarTech('vibrato');
   else if (e.altKey && !mod && e.code === 'KeyU') cmd.guitarTech(e.shiftKey ? 'ring' : 'pm');
+  // Articulations (added with the interval entry work).
+  else if (e.altKey && !mod && e.code === 'Period') cmd.articulation(e.shiftKey ? 'accent' : 'staccato');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Minus') cmd.articulation('tenuto');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'Digit6') cmd.articulation('marcato');
+  // Stems and beams (added with the stems and beams work).
+  else if (e.altKey && !mod && e.code === 'KeyK') cmd.beam(e.shiftKey ? 'join' : 'break');
+  else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyN') cmd.beam('none');
   // Percussion: Shift + a digit key writes a drum sound.
   else if (e.shiftKey && !mod && !e.altKey && /^Digit\d$/.test(e.code)) cmd.drumSound((Number(e.code.slice(5)) + 9) % 10);
   else if (mod || e.altKey) handled = false;
@@ -170,6 +184,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (lower === 'h') cmd.hairpin(e.shiftKey ? 'dim' : 'cresc');
   else if (lower === 'l') cmd.gliss(e.shiftKey ? 'wavy' : 'straight');
   else if (lower === 'n') cmd.togglePencil();
+  else if (lower === 'x') cmd.flipStem();
   else if (lower === 'r' && !e.shiftKey) cmd.repeatSelection();
   else if (key === 'Delete' || key === 'Backspace') cmd.deleteSelected();
   else if (key === ' ') cmd.togglePlayback();
@@ -178,6 +193,7 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
     const s = store.get();
     if (s.playing) cmd.stopPlayback();
     else if (s.range) cmd.clearRange();
+    else if (s.reinput) cmd.stopReinput();
     else if (s.pencil) cmd.togglePencil();
     else cmd.select(null);
   } else handled = false;
@@ -298,6 +314,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Alt+Shift+8', () => press('8', { alt: true, shift: true }, '°'), {}, ['octaveLine("8vb")']],
   ['Alt+9', () => press('9', { alt: true }, 'ª'), {}, ['octaveLine("15ma")']],
   ['Alt+Shift+9', () => press('9', { alt: true, shift: true }), {}, ['octaveLine("15mb")']],
+  // Courtesy accidentals (Alt + 7 types ¶ on a Mac)
+  ['Alt+7', () => press('7', { alt: true }, '¶'), {}, ['courtesyAccidental()']],
   ['Alt+Shift+T', () => press('t', { alt: true, shift: true }), {}, ['trillLine()']],
   ['Alt+M', () => press('m', { alt: true }, 'µ'), {}, ['ornament("mordent")']],
   ['Alt+Shift+M', () => press('m', { alt: true, shift: true }), {}, ['ornament("invmordent")']],
@@ -315,6 +333,11 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Alt+V', () => press('v', { alt: true }, '√'), {}, ['guitarTech("vibrato")']],
   ['Alt+U', () => press('u', { alt: true }), {}, ['guitarTech("pm")']],
   ['Alt+Shift+U', () => press('u', { alt: true, shift: true }), {}, ['guitarTech("ring")']],
+  // Stems and beams
+  ['X', () => press('x'), {}, ['flipStem()']],
+  ['Alt+K', () => press('k', { alt: true }, '˚'), {}, ['beam("break")']],
+  ['Alt+Shift+K', () => press('k', { alt: true, shift: true }), {}, ['beam("join")']],
+  ['Alt+N', () => press('n', { alt: true }, 'Dead'), {}, ['beam("none")']],
   ['N', () => press('n'), {}, ['togglePencil()']],
   ['↑', () => press('ArrowUp'), {}, ['nudge(1)']],
   ['↓', () => press('ArrowDown'), {}, ['nudge(-1)']],
@@ -376,6 +399,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Escape while playing', () => press('Escape'), { playing: true, range: true, pencil: true }, ['stopPlayback()']],
   ['Escape with a range', () => press('Escape'), { range: true, pencil: true }, ['clearRange()']],
   ['Escape in write mode', () => press('Escape'), { pencil: true }, ['togglePencil()']],
+  ['Escape in re-input', () => press('Escape'), { reinput: true, pencil: true }, ['stopReinput()']],
+  ['Ctrl+Shift+I', () => press('i', { ctrl: true, shift: true }), {}, ['toggleReinput()']],
   ['Escape otherwise', () => press('Escape'), {}, ['select(null)']],
   ['?', () => press('/', { shift: true }), {}, ['help()']],
   // Review: versions, comments, timeline
@@ -390,6 +415,15 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   // Performance mode
   ['Ctrl+Alt+Shift+P', () => press('p', { ctrl: true, alt: true, shift: true }, 'Π'), {}, ['perform()']],
   ...'1234567890'.split('').map((d, i): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Shift+${d} drum sound`, () => press(d, { shift: true }), {}, [`drumSound(${i})`]]),
+  // Interval entry: Ctrl + Alt + 2 … 9 above, with Shift below (⌥⌘ on a Mac, where Alt changes the character).
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Ctrl+Alt+${n}`, () => press(String(n), { ctrl: true, alt: true }), {}, [`addInterval(${n},1)`]]),
+  ...[2, 3, 4, 5, 6, 7, 8, 9].map((n): [string, () => KeyboardEvent, Partial<Ctx>, string[]] => [`Ctrl+Alt+Shift+${n}`, () => press(String(n), { ctrl: true, alt: true, shift: true }), {}, [`addInterval(${n},-1)`]]),
+  ['Cmd+Alt+3', () => press('3', { meta: true, alt: true }, '£'), { range: true }, ['addInterval(3,1)']],
+  // Articulations: Alt + . staccato, Alt + Shift + . accent, Alt + - tenuto, Alt + 6 marcato.
+  ['Alt+.', () => press('.', { alt: true }, '≥'), {}, ['articulation("staccato")']],
+  ['Alt+Shift+.', () => press('.', { alt: true, shift: true }, '˘'), {}, ['articulation("accent")']],
+  ['Alt+-', () => press('-', { alt: true, code: 'Minus' }, '–'), {}, ['articulation("tenuto")']],
+  ['Alt+6', () => press('6', { alt: true }, '§'), {}, ['articulation("marcato")']],
 ];
 
 describe('keymap dispatcher: every default shortcut', () => {

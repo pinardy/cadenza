@@ -48,6 +48,7 @@ export function ScoreView() {
   const zoom = useEditor((s) => s.zoom);
   const playhead = useEditor((s) => s.playhead);
   const pencil = useEditor((s) => s.pencil);
+  const reinput = useEditor((s) => !!s.reinput);
   const range = useEditor((s) => s.range);
   const concertPitch = useEditor((s) => s.concertPitch);
   const page = useEditor((s) => s.page);
@@ -687,7 +688,7 @@ export function ScoreView() {
         <div className="sheet" ref={sheetRef}>
           <div
             ref={innerRef}
-            className={`sheet-inner${pencil ? ' is-writing' : ''}`}
+            className={`sheet-inner${pencil ? ' is-writing' : ''}${reinput ? ' is-reinput' : ''}`}
             {...scoreSurfaceProps(score.title)}
             onClick={onClick}
             onPointerDown={onPointerDown}

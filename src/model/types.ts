@@ -18,7 +18,16 @@ export interface Pitch {
   octave: number;
   /** Percussion: this note's notehead (normal when left out). See percussion.ts. */
   head?: NoteHead;
+  // --- Courtesy accidentals ---
+  /**
+   * Print this note's accidental even where the key and the bar would leave it out ('show'), or in
+   * brackets ('bracketed'). Display only; left out, the bar rules decide. See accidentals.ts.
+   */
+  courtesy?: Courtesy;
 }
+
+/** How a note's accidental is forced to show: plainly (a cautionary accidental) or in brackets. */
+export type Courtesy = 'show' | 'bracketed';
 
 /** Noteheads other than the normal oval: drum-kit cymbals (x), open hi-hat (circled x), and the like. */
 export type NoteHead = 'x' | 'circle-x' | 'diamond' | 'slash' | 'triangle';
@@ -174,6 +183,15 @@ export interface NoteEvent {
    * down positive), relative to their automatic place. Score-wide (every view). See offsets.ts.
    */
   offsets?: ItemOffsets;
+  // --- Stems and beams (see stems.ts) ---
+  /** The stem points this way whatever the voice or the notes; automatic when left out. A beam takes the first one set among its notes. */
+  stem?: 'up' | 'down';
+  /**
+   * How it beams to the event before it, over automatic beaming (left out): 'break' starts a new
+   * beam here, 'join' beams it to the event before (across a beat, or over a rest), 'none' leaves
+   * it unbeamed with a flag. Beams stay inside the bar.
+   */
+  beam?: 'break' | 'join' | 'none';
 }
 
 // --- Guitar techniques -------------------------------------------------------------------------------
@@ -490,6 +508,8 @@ export type SpacingId = 'tight' | 'normal' | 'loose';
 export interface EngravingStyle {
   house?: HouseStyleId;
   spacing?: SpacingId;
+  /** Courtesy accidentals: remind of a note altered in the bar before, the first time it comes back. Off when missing. */
+  reminders?: boolean;
 }
 
 // --- Film scoring: video sync and hit points -------------------------------------------------------

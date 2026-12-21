@@ -259,6 +259,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
         <p className="setup-note">{score.pedalLines ? 'Pedal marks are drawn as brackets, with a notch where the pedal changes.' : 'Pedal marks are drawn as Ped. and *.'}</p>
         {/* Layout quality: house style and note spacing, kept with the score */}
         <EngravingControls />
+        <CourtesyControls />
         {/* Layout: the score and each part have a layout of their own */}
         <ViewLayoutControls />
         <label className="labelled">
@@ -594,6 +595,23 @@ function EngravingControls() {
         </select>
       </label>
     </div>
+  );
+}
+
+// --- Courtesy accidentals: reminders after a bar that altered a note (off unless asked for) ---------
+
+function CourtesyControls() {
+  const on = useEditor((s) => !!s.score.engraving?.reminders);
+  return (
+    <>
+      <div className="chips">
+        <label className={`chip${on ? ' is-on' : ''}`}>
+          <input type="checkbox" checked={on} onChange={(e) => setEngraving({ reminders: e.target.checked })} />
+          Courtesy accidentals
+        </label>
+      </div>
+      <p className="setup-note">{on ? 'A note altered in one bar shows its accidental again the first time it comes back in the next.' : 'Accidentals show where the key and the bar need them, and where a note asks for it.'}</p>
+    </>
   );
 }
 

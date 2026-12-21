@@ -38,6 +38,8 @@ export interface EditorState {
   pencil: boolean;
   /** Chord mode: entered pitches stack on the selected note instead of moving on. */
   chord: boolean;
+  /** Re-input pitches: pitches typed replace the notes' own in turn, keeping the rhythm. Null when off; never kept. */
+  reinput: ReinputState | null;
   /** 'all' for the full score, or a part id to show that instrument alone. */
   view: string;
   zoom: number;
@@ -105,6 +107,22 @@ export interface EditorState {
   // --- Properties panel ---
   /** The Properties panel is shown (desktop layout only; View → Properties). Kept in this browser. */
   properties: boolean;
+}
+
+/** Re-input pitches: where it stops, and the note last re-input. */
+export interface ReinputState {
+  /** The passage it started from: it stops at its end. Null: on to the end of the staff. */
+  passage: Range | null;
+  /** The note just re-input (the first of its ties): chord notes, accidentals and ↑ ↓ act on it. */
+  last: Selection | null;
+}
+
+/** Re-input pitches: where it stops, and the note last re-input. */
+export interface ReinputState {
+  /** The passage it started from: it stops at its end. Null: on to the end of the staff. */
+  passage: Range | null;
+  /** The note just re-input (the first of its ties): chord notes, accidentals and ↑ ↓ act on it. */
+  last: Selection | null;
 }
 
 /** The side panel's width: dragged between these, 320 px at first. */
@@ -263,6 +281,7 @@ function initialState(): EditorState {
     value: { base: 'q', dots: 0 },
     pencil: false,
     chord: false,
+    reinput: null,
     view: 'all',
     zoom: prefs.zoom ?? (narrow ? 0.8 : 1),
     playing: false,

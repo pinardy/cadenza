@@ -19,13 +19,15 @@ import { canCross } from '../model/staves';
 import { rehearsalLabels } from '../model/textmarks';
 import { textAt } from '../model/text';
 import { partShift, toWritten } from '../model/written';
-import type { Articulation, DurationBase, Dynamic, NoteEvent, NoteHead, Offset, Pitch, Score, Selection } from '../model/types';
+import { canBeam, type BeamMode, type StemDir } from '../model/stems';
+import type { Articulation, Courtesy, DurationBase, Dynamic, NoteEvent, NoteHead, Offset, Pitch, Score, Selection } from '../model/types';
 import {
   accidental,
   addGrace,
   articulation,
   barTempoText,
   chooseBase,
+  courtesyAccidental,
   crossStaff,
   deleteFreeText,
   deleteSelected,
@@ -42,6 +44,8 @@ import {
   setItemDynamic,
   setItemOffset,
   setItemText,
+  setBeam,
+  setStem,
   setTempoAtBar,
   tie,
   toggleDot,
@@ -318,6 +322,18 @@ const ARTICULATIONS: { id: Articulation; label: string; sign: string }[] = [
   { id: 'downbow', label: 'Down bow', sign: '\uE610' },
 ];
 
+// Stems and beams
+const STEMS: { id: '' | StemDir; label: string }[] = [
+  { id: '', label: 'Automatic' },
+  { id: 'up', label: 'Up' },
+  { id: 'down', label: 'Down' },
+];
+const BEAMS: { id: '' | BeamMode; label: string }[] = [
+  { id: '', label: 'Automatic' },
+  { id: 'break', label: 'Start a new beam' },
+  { id: 'join', label: 'Join to the beam before' },
+  { id: 'none', label: 'No beam' },
+];
 const DYNAMICS: Dynamic[] = ['pppp', 'ppp', 'pp', 'p', 'mp', 'mf', 'f', 'ff', 'fff', 'ffff', 'sf', 'sfz', 'rfz', 'fp'];
 
 function valueName(base: DurationBase, dots: number): string {
@@ -372,12 +388,15 @@ function NoteSection({ score, selection }: { score: Score; selection: Selection 
           onChange={(a) => accidental(Number(a))}
         />
       )}
+      {!kit && <CourtesyRow pitches={ev.pitches} />}
       <SelectRow
         label="Notehead"
         value={head}
         options={[...(head === 'mixed' ? [{ id: 'mixed', label: 'Mixed', disabled: true }] : []), { id: '', label: 'Normal' }, ...NOTEHEADS]}
         onChange={(h) => notehead((h || null) as NoteHead | null)}
       />
+      <SelectRow label="Stem" value={ev.stem ?? ''} options={STEMS} onChange={(d) => setStem(d || null)} />
+      {(canBeam(ev) || ev.beam) && <SelectRow label="Beam" value={ev.beam ?? ''} options={BEAMS} onChange={(b) => setBeam(b || null)} />}
       <div className="props-row props-row-wide">
         <span className="props-label" id={`${ev.id}-artics`}>
           Articulations
@@ -406,6 +425,27 @@ function NoteSection({ score, selection }: { score: Score; selection: Selection 
       />
       <NoteStates score={score} ev={ev} partId={part.id} />
     </Section>
+  );
+}
+
+// --- Courtesy accidentals ---
+const COURTESIES: { id: 'auto' | Courtesy; label: string }[] = [
+  { id: 'auto', label: 'Where needed' },
+  { id: 'show', label: 'Always' },
+  { id: 'bracketed', label: 'In brackets' },
+];
+
+/** When the accidental shows: where the key and bar need it, always, or in brackets. */
+function CourtesyRow({ pitches }: { pitches: Pitch[] }) {
+  const set = new Set(pitches.map((p) => p.courtesy ?? 'auto'));
+  const value = set.size === 1 ? [...set][0] : 'mixed';
+  return (
+    <SelectRow
+      label="Show accidental"
+      value={value}
+      options={[...(value === 'mixed' ? [{ id: 'mixed' as const, label: 'Mixed', disabled: true }] : []), ...COURTESIES]}
+      onChange={(c) => c !== 'mixed' && courtesyAccidental(c)}
+    />
   );
 }
 
@@ -486,6 +526,7 @@ function GraceSection({ score, selection }: { score: Score; selection: Selection
       </Row>
       <SelectRow label="Duration" value={grace.base} options={values.some((v) => v.id === grace.base) ? values : VALUES} onChange={(b) => chooseBase(b)} />
       <CheckRow label="Slashed (acciaccatura)" checked={!!grace.slash} onChange={(on) => addGrace(on)} />
+      <CourtesyRow pitches={grace.pitches} />
     </Section>
   );
 }

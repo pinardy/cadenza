@@ -14,6 +14,7 @@ import { tremoloPartner, tremoloStart } from '../model/tremolo';
 import { TempoClock, tempoTextsIn, type TempoMark } from '../model/tempo';
 import type { Dynamic, GraceNote, NoteEvent, Pitch, Score } from '../model/types';
 import { pedalSpans, sustainNotes, type PedalPoint } from '../model/pedal';
+import { slurredIds } from '../model/spans';
 // Lines and ornaments
 import { decorate, rollChords, type Decoration, type Roll } from './ornaments';
 import { trillSpans } from '../model/lines';
@@ -113,10 +114,52 @@ function loudness(notes: NoteEvent[]): number[] {
     if (ramp && i >= ramp.end) ramp = null;
     if (ev.artics?.includes('accent')) accent *= 1.25;
     if (ev.artics?.includes('marcato')) accent *= 1.35;
+    if (ev.artics?.includes('tenuto')) accent *= TENUTO_LEVEL;
     out.push(level * accent);
     if (ev.dynamic === 'fp') level = LEVELS.p as number;
   });
   return out;
+}
+
+// --- Articulation: how long each note sounds -------------------------------------------------------
+
+/** Tenuto leans on the note: a little louder (an accent is 1.25). */
+export const TENUTO_LEVEL = 1.1;
+/**
+ * Unslurred notes on sustained instruments (bowed strings, winds, brass, voices) sound for this much
+ * of their value, so repeated and stepwise notes are heard as separate notes, as players tongue or
+ * change bow. Keyboards, plucked and struck instruments and drums keep the full value: they die
+ * away by themselves, and a pianist's unmarked notes are legato (the pedal still holds them).
+ */
+export const DETACHED = 0.9;
+/** Staccato, and staccato under a slur or with a tenuto (portato, mezzo-staccato). */
+export const STACCATO = 0.45;
+export const PORTATO = 0.7;
+export const MARCATO = 0.8;
+/**
+ * Seconds a slurred note on a sustained instrument runs into the next note, so the two join with no
+ * dip; left out when the next note repeats one of its pitches (two voices of one key would double up).
+ */
+export const LEGATO_OVERLAP = 0.03;
+
+/** Whether an instrument's unslurred notes are slightly detached (see DETACHED). */
+export function detachesByDefault(instrument: string): boolean {
+  const { family, timbre } = instrumentById(instrument);
+  return (family === 'strings' || family === 'woodwind' || family === 'brass' || family === 'voices') && timbre !== 'pluck';
+}
+
+/**
+ * How much of its value a note sounds. `slurred`: a slur joins it to the next note. `detach`: the
+ * instrument detaches unslurred notes (and the note is not plucked). A tie always carries on in full.
+ * Staccato and marcato clip; tenuto, a slur or a glissando to the next note hold the full value.
+ */
+export function noteClip(ev: Pick<NoteEvent, 'tie' | 'artics' | 'gliss'>, slurred: boolean, detach: boolean): number {
+  if (ev.tie) return 1;
+  const marks = ev.artics ?? [];
+  if (marks.includes('staccato')) return slurred || marks.includes('tenuto') ? PORTATO : STACCATO;
+  if (marks.includes('marcato')) return MARCATO;
+  if (slurred || ev.gliss || marks.includes('tenuto')) return 1;
+  return detach ? DETACHED : 1;
 }
 
 // --- MIDI export ---
@@ -290,8 +333,12 @@ function timelineOf(score: Score, fromMeasure: number): Timeline {
       }
       return on;
     };
+    // --- Articulation: sustained instruments detach unslurred notes a little (not percussion staves).
+    const detaches = !kit && detachesByDefault(part.instrument);
     // Each voice keeps its own dynamics and ties.
     for (const voice of VOICES) {
+      // --- Articulation: the notes a slur joins to the next.
+      const slurred = slurredIds(part, voice);
       // Guitar and rhythm section: bars shown as slashes play silent (their notes become rests here).
       const lanes = part.measures.map((measure) => (measure.slash ? silent(lane(measure, voice)) : lane(measure, voice)));
       // Lines and ornaments: the notes under this voice's trill lines, with their accidental.
@@ -332,8 +379,10 @@ function timelineOf(score: Score, fromMeasure: number): Timeline {
           };
           const nextHeld = new Map<number, PlayNote>();
           const gain = ev.pitches.length ? gains[nth++] : 1;
-          // Staccato and marcato clip the note; ties carry on regardless.
-          const clip = ev.tie ? 1 : ev.artics?.includes('staccato') ? 0.45 : ev.artics?.includes('marcato') ? 0.8 : 1;
+          // Staccato and marcato clip the note, sustained instruments detach it a little unless it is
+          // slurred or tenuto; ties carry on regardless (see noteClip).
+          const legato = slurred.has(ev.id);
+          const clip = noteClip(ev, legato, detaches && !pizzAt(k, tick));
           // Grace notes sound at the main note's start and push it back a little (not on a note tied in).
           const tiedIn = ev.pitches.some((p) => held.has(midi(p)));
           const graces = tiedIn ? [] : (ev.graces ?? []).filter((g) => g.pitches.length);
@@ -391,6 +440,13 @@ function timelineOf(score: Score, fromMeasure: number): Timeline {
             }
             if (ev.tie) nextHeld.set(n, note);
             sounded.push(note);
+          }
+          // --- Articulation: a slurred note on a sustained instrument runs a moment into the next one
+          // (not when clipped, nor into a rest, a repeated pitch or a breath).
+          if (legato && clip >= 1 && detaches && !pizz && !ev.tie && sounded.length && !ev.artics?.some((a) => a === 'breath' || a === 'caesura')) {
+            const next = nextInVoice(part, voice, m, ei);
+            const keys = new Set(sounded.map((n) => n.midi));
+            if (next?.pitches.length && !next.pitches.some((p) => keys.has(midi(p)))) for (const n of sounded) n.dur += LEGATO_OVERLAP;
           }
           // --- Guitar techniques: shape the notes just made.
           guitar?.event(ev, sounded, time, time + sounding, nextInVoice(part, voice, m, ei), !tiedIn);

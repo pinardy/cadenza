@@ -89,7 +89,8 @@ export function select(selection: Selection | null): void {
     store.set({ item: null });
     return;
   }
-  store.set({ item: null, selection, score: pruneVoices(store.get().score, selection), coalesce: null, ...NO_RANGE, freeText: null });
+  // Re-input pitches: selecting anything (a click elsewhere, the arrow keys) ends it.
+  store.set({ item: null, selection, score: pruneVoices(store.get().score, selection), coalesce: null, ...NO_RANGE, freeText: null, reinput: null });
 }
 
 // --- Notes: auditioning and editing the selection ------------------------------------------------

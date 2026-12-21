@@ -266,6 +266,33 @@ test('right-click on a note shows its menu, and an item runs (desktop); Shift + 
   await expect(page.locator('.sheet-inner')).toBeFocused();
 });
 
+test('re-inputs pitches over the example score by keyboard, keeping the rhythm (desktop)', async ({ page, isMobile }) => {
+  test.skip(isMobile, KEYBOARD_ONLY);
+  await menu(page, 'Open the example score');
+  await drawsNotes(page);
+  const status = page.locator('.status-bar');
+  const heads = page.locator('.engraving .vf-notehead');
+  const before = await heads.count();
+  await expect(status).toContainText('Bar 1, beat 1 · F♯5 quarter note');
+  await page.keyboard.press('Control+Shift+KeyI');
+  await expect(status).toContainText('Re-input pitches');
+  await expect(page.locator('#keypad-guide')).toContainText('Re-input pitches');
+  // Each letter replaces a note's pitch and moves on: A (nearest F♯5) then B.
+  await page.keyboard.press('a');
+  await page.keyboard.press('b');
+  await expect(status).toContainText('Bar 1, beat 3 · G5 quarter note');
+  await page.keyboard.press('Escape');
+  await expect(status).not.toContainText('Re-input pitches');
+  await page.keyboard.press('ArrowLeft');
+  await expect(status).toContainText('Bar 1, beat 2 · B5 quarter note');
+  await page.keyboard.press('ArrowLeft');
+  await expect(status).toContainText('Bar 1, beat 1 · A5 quarter note');
+  // Same rhythm: as many notes as before. Each pitch is its own undo step.
+  expect(await heads.count()).toBe(before);
+  await page.keyboard.press('Control+z');
+  await expect(status).toContainText('Bar 1, beat 2 · F♯5 quarter note');
+});
+
 test('opens PDF and MusicXML (Ctrl+O) files', async ({ page }) => {
   // PDF import loads pdf.js and its worker on demand.
   await openFile(page, () => menu(page, 'Open file…'), 'tests/fixtures/ms-piano.pdf', 'Opened');

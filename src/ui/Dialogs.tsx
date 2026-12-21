@@ -262,7 +262,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       points: [
         `Lyrics${keyOf('lyrics')} and chord symbols${keyOf('chordSymbol')} are on the keypad’s Text keys. Select a note, then type; each word or chord moves you on.`,
         'Lyrics have up to five verses: pick one above the box.',
-        'Text also has tempo text, expression text and rehearsal marks. Rit. and accel. change the speed until the next tempo text.',
+        `Text also has tempo text, expression text, rehearsal marks and fingering${keyOf('fingering')} (for any instrument, piano too). Rit. and accel. change the speed until the next tempo text.`,
         touch
           ? 'Staff text and system text go where the selected note is. Double-tap to edit.'
           : 'Staff text (Ctrl + Shift + X) and system text (Ctrl + Alt + X) go where the selected note is. Double-click to edit.',
@@ -271,7 +271,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
     {
       title: 'Strings, ornaments and lines',
       points: [
-        'Strings has bowings, pizz. and arco, harmonics, tremolos, fingering and string numbers. It shows when the score has strings, guitars or keyboards; Drums, when it has percussion.',
+        'Strings has bowings, pizz. and arco, harmonics, tremolos, string numbers and fingering again. It shows when the score has strings, harp or guitars; Drums, when it has percussion.',
         `A two-note tremolo${touch ? '' : ' (Alt + T)'} joins a note and the next one: enter both at half the value first.`,
         'Ornament has mordents, turns, trills, arpeggios, octave lines and jazz falls, doits, scoops and plops. Breath marks are in Marks, beside the fermata.',
         'An octave line runs to the next note, or over a selected passage. The notes still sound as written.',
@@ -292,6 +292,14 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
         `On a note, Pedal${keyOf('pedal')} steps through Ped., *, a pedal change and none.`,
         'On a passage, the pedal goes down at the start and up at the end.',
         'Playback holds the notes until the pedal comes up. Score setup can draw pedal marks as lines.',
+      ],
+    },
+    {
+      title: 'Re-input pitches',
+      points: [
+        `Keep a rhythm and give it new notes: select a note or passage, then Re-input pitches${touch ? ' in the menu' : keyOf('reinput')}.`,
+        touch ? 'Each piano key changes the next note; rests are skipped.' : 'Each letter, piano key or MIDI key changes the next note; rests are skipped. Keys played together make a chord.',
+        touch ? 'Tied notes change together. Tap the score to stop.' : 'Tied notes change together. Shift + letter, sharps, flats and ↑ ↓ change the note just re-input. Esc stops.',
       ],
     },
     {

@@ -43,7 +43,10 @@ export function shiftPitch(p: Pitch, steps: number, semitones: number): Pitch {
   const d = diatonic(p) + steps;
   const step = STEPS[((d % 7) + 7) % 7];
   const octave = Math.floor(d / 7);
-  return { step, alter: midi(p) + semitones - midi({ step, alter: 0, octave }), octave };
+  const q: Pitch = { step, alter: midi(p) + semitones - midi({ step, alter: 0, octave }), octave };
+  // Courtesy accidentals: a forced accidental stays forced at written pitch and when transposed.
+  if (p.courtesy) q.courtesy = p.courtesy;
+  return q;
 }
 
 /** Transpose one pitch by an interval, up or down. Past a double sharp or flat it is respelled. */

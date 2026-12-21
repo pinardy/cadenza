@@ -23,6 +23,7 @@ import { openMicPanel } from '../state/micInput';
 import { locate, isGroupEnd } from '../model/score';
 import { realParts } from '../model/staves';
 import { displayShift } from '../model/written';
+import { INTERVALS, intervalOrdinal } from '../model/intervals';
 import { layoutKeyOf, SCORE_LAYOUT, viewLayout } from '../model/layouts';
 import { STAFF_SIZES, type StaffSizeId } from '../model/pages';
 import { MARKER_LABELS, type BarlineKind } from '../model/structure';
@@ -278,8 +279,13 @@ export const ACTION_LIST: MenuAction[] = [
   // --- Notes ---
   k('pencil', 'Write mode', { checked: (c) => c.s.pencil, terms: 'pencil click place notes input mouse' }),
   a('notes.chord', 'Chord mode', () => cmd.toggleChord(), { checked: (c) => c.s.chord, terms: 'stack notes' }),
+  // Re-input pitches
+  k('reinput', 'Re-input pitches', { checked: (c) => !!c.s.reinput, disabled: (c) => (c.s.reinput ? null : needSel(c)), terms: 're-input reinput repitch pitch over rhythm retype replace notes keep rhythm' }),
   ...LETTERS.map((L) => k(`note.${L.toLowerCase()}`, `${L}`, { terms: `write note ${L}` })),
   ...LETTERS.map((L) => k(`chord.${L.toLowerCase()}`, `Add ${L}`, { disabled: needSel, terms: `chord note ${L}` })),
+  // Interval entry
+  ...INTERVALS.map((n) => k(`interval.${n}`, `${intervalOrdinal(n).replace(/^o/, 'O')} above`, { disabled: needSel, terms: `interval chord harmony add note ${n} ${intervalOrdinal(n)}` })),
+  ...INTERVALS.map((n) => k(`intervalBelow.${n}`, `${intervalOrdinal(n).replace(/^o/, 'O')} below`, { disabled: needSel, terms: `interval chord harmony add note ${n} ${intervalOrdinal(n)}` })),
   k('value.w', 'Whole note', { terms: 'duration semibreve' }),
   k('value.h', 'Half note', { terms: 'duration minim' }),
   k('value.q', 'Quarter note', { terms: 'duration crotchet' }),
@@ -292,6 +298,8 @@ export const ACTION_LIST: MenuAction[] = [
   k('sharp', 'Sharp', { disabled: needSel, terms: 'accidental' }),
   k('flat', 'Flat', { disabled: needSel, terms: 'accidental' }),
   k('natural', 'Natural', { disabled: needSel, terms: 'accidental' }),
+  // Courtesy accidentals
+  k('courtesyAccidental', 'Courtesy accidental', { disabled: needSel, terms: 'cautionary reminder brackets parentheses show accidental', detail: 'Always show the accidental, then in brackets, then only where needed' }),
   k('voice1', 'Voice 1', { terms: 'voices layer' }),
   k('voice2', 'Voice 2', { terms: 'voices layer' }),
   k('voice3', 'Voice 3', { terms: 'voices layer' }),
@@ -314,12 +322,24 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.ossiaRemove', 'Remove ossia', () => cmd.removeOssia(), { disabled: needSel, terms: 'ossia delete' }),
   k('beatSlashes', 'Beat slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
   k('rhythmSlashes', 'Rhythm slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
+  // Stems and beams
+  k('flipStem', 'Flip stem', { disabled: needSel, terms: 'stem direction up down' }),
+  a('stems.up', 'Stem up', () => cmd.setStem('up'), { disabled: needSel, terms: 'stem direction' }),
+  a('stems.down', 'Stem down', () => cmd.setStem('down'), { disabled: needSel, terms: 'stem direction' }),
+  a('stems.auto', 'Automatic stem', () => cmd.setStem(null), { disabled: needSel, terms: 'stem direction reset' }),
+  k('beamStart', 'Start a new beam', { disabled: needSel, terms: 'beam break group' }),
+  k('beamJoin', (c) => (c.s.range ? 'Beam as one group' : 'Join to the previous beam'), { disabled: needSel, terms: 'beam join group middle' }),
+  k('beamNone', (c) => (c.s.range ? 'Unbeam' : 'No beam'), { disabled: needSel, terms: 'beam flag unbeam' }),
+  a('beams.auto', 'Automatic beaming', () => cmd.beam(null), { disabled: needSel, terms: 'beam reset groups' }),
 
   // --- Notations ---
   k('tie', 'Tie', { disabled: needSel }),
   k('slur', 'Slur', { disabled: needSel, terms: 'phrase legato' }),
   k('slurShorter', 'Shorten slur', { disabled: needSel }),
-  ...ARTICULATIONS.map(([mark, label]) => a(`artic.${mark}`, label, () => cmd.articulation(mark), { disabled: needSel, terms: 'articulation' })),
+  // Staccato, accent, tenuto and marcato run their keymap commands, so the menu shows their shortcuts.
+  ...ARTICULATIONS.map(([mark, label]) =>
+    COMMAND_BY_ID.has(mark) ? { ...k(mark, label, { disabled: needSel, terms: 'articulation' }), id: `artic.${mark}` } : a(`artic.${mark}`, label, () => cmd.articulation(mark), { disabled: needSel, terms: 'articulation' }),
+  ),
   ...DYNAMICS.map(([level, label]) => a(`dyn.${level}`, label, () => cmd.dynamic(level), { disabled: needSel, terms: 'dynamic loud soft volume' })),
   k('cresc', 'Crescendo hairpin', { disabled: needSel, terms: 'hairpin louder dynamics' }),
   k('dim', 'Diminuendo hairpin', { disabled: needSel, terms: 'hairpin decrescendo softer dynamics' }),
@@ -522,11 +542,13 @@ export const MENUS: TopMenu[] = [
     items: [
       'pencil',
       'notes.chord',
+      'reinput',
       SEP,
       { sub: 'letters', label: 'Write note', items: ids('note.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
+      { sub: 'intervals', label: 'Add interval', items: [...ids('interval.', INTERVALS.map(String)), SEP, ...ids('intervalBelow.', INTERVALS.map(String))] },
       { sub: 'values', label: 'Duration', items: [...ids('value.', ['w', 'h', 'q', '8', '16', '32', '64']), SEP, 'dot', 'rest'] },
-      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', SEP, 'semitoneUp', 'semitoneDown'] },
+      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, 'semitoneUp', 'semitoneDown'] },
       { sub: 'pitch', label: 'Pitch', items: ['stepUp', 'stepDown', 'octaveUp', 'octaveDown'] },
       { sub: 'voices', label: 'Voice', items: ['voice1', 'voice2', 'voice3', 'voice4'] },
       { sub: 'tuplets', label: 'Tuplet', items: ['triplet', ...ids('tuplet.', ['2', '4', '5', '6', '7', '9']), SEP, 'nestTriplet'] },
@@ -538,6 +560,7 @@ export const MENUS: TopMenu[] = [
       'crossStaffDown',
       { sub: 'ossia', label: 'Ossia', items: ['notes.ossiaPassage', 'notes.ossiaEmpty', 'notes.ossiaRemove'] },
       { sub: 'slashes', label: 'Slashes', items: ['beatSlashes', 'rhythmSlashes'] },
+      { sub: 'stemsBeams', label: 'Stems and beams', items: ['flipStem', 'stems.up', 'stems.down', 'stems.auto', SEP, 'beamStart', 'beamJoin', 'beamNone', 'beams.auto'] },
     ],
   },
   {
