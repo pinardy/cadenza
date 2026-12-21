@@ -66,9 +66,25 @@
   margin-bottom: 12px;
 }
 
-.lib-search {
-  width: 100%;
+.lib-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
+}
+
+.lib-search {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.lib-sort {
+  flex: 0 1 auto;
+  display: flex;
+}
+
+.lib-sort select {
+  width: 100%;
 }
 
 .lib-list {
@@ -117,7 +133,7 @@
   overflow: hidden;
   border: 1px solid var(--line-soft);
   border-radius: 6px;
-  background: #fff;
+  background: var(--paper-thumb);
 }
 
 .lib-thumb svg {
@@ -223,17 +239,65 @@
   }
 }
 
-/* --- Interop: library backup, notice buttons, drop overlay --- */
-.lib-backup {
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line, rgba(20, 33, 61, 0.15));
+/* --- Interop: library storage and backup footer, notice buttons, drop overlay --- */
+
+/* The scores lead; storage and backup sit in a quiet footer, at the foot of a full-height sheet. */
+.modal-sheet:has(.lib-scores) .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.lib-scores {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.lib-scores[hidden] {
+  display: none;
+}
+
+.lib-foot {
+  margin-top: auto;
+  padding-top: 24px;
   display: grid;
   gap: 8px;
 }
 
-.lib-backup .setup-note {
+.lib-foot::before {
+  content: '';
+  border-top: 1px solid var(--line-soft);
+  margin-bottom: 4px;
+}
+
+.lib-foot-note {
   margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.lib-foot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lib-foot-actions .btn {
+  min-height: 36px;
+}
+
+/* Folder sync: the line asking to reconnect the folder, with its button. */
+.lib-foot-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lib-foot-ask .btn {
+  min-height: 36px;
 }
 
 .notice {

@@ -4,16 +4,19 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 **Try it:** https://pinardy.github.io/cadenza/
 
+![Cadenza on a computer: the example score, Ode to Joy for soprano and cello with lyrics, chord symbols and dynamics, beside the note keypad and the Properties panel for the selected note](docs/screenshot.png)
+
 ## ✨ Features
 
 - 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
 - 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar, bass and ukulele tablature and techniques, cues and ossias.
-- ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, and drag any mark into place. Undo survives reloads.
+- ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, find and replace text (lyrics, chord symbols, text marks and titles), and drag any mark into place. Undo survives reloads.
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
-- 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part.
+- 📄 **Layout and printing:** page or continuous view, house styles, templates, movements, and PDF export of the score or every part: one page per sheet, two side by side (2-up), or a booklet to print double-sided and fold.
 - 🔁 **Import and export:** MusicXML, MIDI, ABC, audio (WAV, MP3, WebM), SVG and PNG. PDFs exported by notation software (MuseScore, LilyPond, Cadenza) open as editable scores; scans need an OMR program such as Audiveris first.
-- 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, and backups to move to another device.
-- 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it.
+- 📚 **Library:** many scores in the browser, with autosave, named versions, comments, setlists, a performance mode for reading on a stand, backups to move to another device, and, in Chrome and Edge on a computer, the whole library kept in a folder you choose.
+- 🔗 **Share by link:** `File` → `Copy link…` packs the whole score into a link (`#score=…`). Nothing is uploaded: the link itself holds the music, and whoever opens it gets a copy. Links over about 8,000 characters may be cut by some apps, and a score that needs more than 100,000 has to be sent as a file.
+- 💾 **Files:** in Chrome and Edge, `Ctrl` + `S` saves back to the score's own file (elsewhere it downloads a copy). The installed app opens score files from the system and, on Android, files shared to it. **Scores** → **Keep scores in a folder…** keeps one file per score in a folder (say one inside Dropbox or iCloud Drive) and brings in files that are new or newer there, so that service carries scores between devices. A score changed on two devices at once is kept twice (one as a “conflicted copy”); deleting on one side never deletes on the other.
 
 Press `?` in the app for a guide and every keyboard shortcut.
 
@@ -44,11 +47,13 @@ npm run e2e       # smoke-test the build in Chromium (once: npx playwright insta
 | --- | --- |
 | `A`–`G` / `Shift` + `A`–`G` | Write a note / add it to the chord |
 | `1`–`6`, `.`, `0` | 32nd to whole note, dot, rest |
+| `` ` `` | 64th note (the key left of `1`) |
 | `Ctrl` + `Alt` + `2`–`9` (`Shift` for below) | Add a note a 2nd to a 9th above the note, in the key |
 | `T` / `S` / `P` | Tie / slur / triplet |
 | `Alt` + `.` / `Alt` + `Shift` + `.` / `Alt` + `-` / `Alt` + `6` | Staccato / accent / tenuto / marcato |
 | `Ctrl` + `L` / `Ctrl` + `K` | Lyrics / chord symbols |
 | `Ctrl` + `Z` / `Ctrl` + `Y` | Undo / redo |
+| `Ctrl` + `H` (or `Ctrl` + `F`) | Find and replace text |
 | `Ctrl` + `S` / `Ctrl` + `Shift` + `S` / `Ctrl` + `O` | Save / save as / open |
 | `Ctrl` + `=` / `-` / `0`, `Ctrl` + scroll | Zoom in / out / back to 100% |
 | `Ctrl` + `Alt` + `G` | Go to a bar number or rehearsal mark |
@@ -76,15 +81,11 @@ tests/      Vitest tests
 
 A score is immutable JSON: every edit makes a new copy, so undo is a list of old scores.
 
-## 🤝 Contributing
-
-Commits follow [Conventional Commits](https://www.conventionalcommits.org) (`feat: add grace notes`), checked by commitlint. The pre-commit hook checks types and runs the tests; CI also lints, builds and runs the browser smoke tests (`e2e/`) on every pull request.
-
 ## 🚧 Known limits
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
-- Notes shorter than a 32nd, and tuplets nested more than two deep.
-- No syncing between devices without a backup file (there is no server).
+- Notes shorter than a 64th, and tuplets nested more than two deep.
+- No syncing between devices on its own (there is no server): move a backup file, or, in Chrome and Edge on a computer, keep the scores in a folder that a service such as Dropbox syncs. Folder sync does not carry deletions, setlists, named versions or undo history, and is only offered where the browser can write to folders (not Firefox, Safari or most phones). A link can carry a small score to another device, as a copy.
 - Microphone input reads one line at a time.
 
 ## 🙏 Credits

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { MAX_SPEED, MIN_SPEED } from '../audio/practice';
 import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, MAX_CLICK_VOLUME } from '../audio/clickSounds';
 import { barNumber, isGroupEnd, locate } from '../model/score';
@@ -12,6 +12,8 @@ import { SoundsSection } from './SoundsSection';
 import { RecordSection } from './RecordPanel';
 import { ChordPlaySwitch } from './ChordPlaySection';
 import { MicSection } from './MicPanel';
+import { chordPlayOn } from '../model/chordplay';
+import { manifest } from '../audio/sounds';
 
 const SPEED_PRESETS = [0.5, 0.75, 1];
 
@@ -63,15 +65,38 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
     />
   );
 
+  const loopRange = from === to ? `bar ${from - base + 1}` : `bars ${from - base + 1}\u2013${to - base + 1}`;
+  const soundLabel = CLICK_SOUNDS.find((o) => o.id === clickSound)?.label ?? '';
+
   return (
     <Modal title="Practice" kind="sheet" onClose={onClose}>
-      <section className="setup-section">
-        <div className="row practice-head">
-          <h3>Speed {pct}%</h3>
+      {/* Transport: the controls used every time, always in view. */}
+      <section className="setup-section practice-transport" aria-label="Practice transport">
+        <div className="row practice-transport-row">
           <button type="button" className={`btn${playing ? '' : ' btn-primary'} practice-play`} onClick={togglePlayback}>
             <Icon name={playing ? 'stop' : 'play'} size={18} />
             {playing ? 'Stop' : 'Play'}
           </button>
+          <div className="chips practice-toggles" role="group" aria-label="Loop and metronome">
+            <label className={`chip${practice.loop ? ' is-on' : ''}`}>
+              <input type="checkbox" checked={practice.loop} onChange={(e) => setPractice({ loop: e.target.checked, loopFrom: from, loopTo: to })} />
+              Loop <span className="practice-chip-note">{loopRange}</span>
+            </label>
+            <label className={`chip${practice.metronome ? ' is-on' : ''}`}>
+              <input type="checkbox" checked={practice.metronome} onChange={(e) => setPractice({ metronome: e.target.checked })} />
+              Click
+            </label>
+          </div>
+        </div>
+        <div className="row practice-speed-row">
+          <h3 className="practice-speed-label">Speed {pct}%</h3>
+          <div className="chips" role="group" aria-label="Speed presets">
+            {SPEED_PRESETS.map((v) => (
+              <button key={v} type="button" className={`chip${practice.speed === v ? ' is-on' : ''}`} aria-pressed={practice.speed === v} onClick={() => setPractice({ speed: v })}>
+                {Math.round(v * 100)}%
+              </button>
+            ))}
+          </div>
         </div>
         <input
           type="range"
@@ -83,23 +108,12 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
           aria-valuetext={`${pct}%`}
           onChange={(e) => setPractice({ speed: Number(e.target.value) })}
         />
-        <div className="chips" role="group" aria-label="Speed presets">
-          {SPEED_PRESETS.map((v) => (
-            <button key={v} type="button" className={`chip${practice.speed === v ? ' is-on' : ''}`} aria-pressed={practice.speed === v} onClick={() => setPractice({ speed: v })}>
-              {Math.round(v * 100)}%
-            </button>
-          ))}
-        </div>
         <p className="setup-note">Changes playback only. The tempo in the score stays at {score.tempo}.</p>
       </section>
 
-      <section className="setup-section">
-        <h3>Loop</h3>
+      <PracticeFold id="loop" title="Loop" summary={practice.loop ? loopRange : 'Off'}>
         <div className="row wrap practice-loop">
-          <label className={`chip${practice.loop ? ' is-on' : ''}`}>
-            <input type="checkbox" checked={practice.loop} onChange={(e) => setPractice({ loop: e.target.checked, loopFrom: from, loopTo: to })} />
-            Loop bars
-          </label>
+          <span>Bars</span>
           {barInput(from, 'First bar of the loop', (b) => setLoopBars(b, Math.max(b, to)))}
           <span>to</span>
           {barInput(Math.min(to, top), 'Last bar of the loop', (b) => setLoopBars(Math.min(from, b), b))}
@@ -124,15 +138,10 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
         <button type="button" className="link practice-link" onClick={() => setLoopBars(bar, bar)}>
           Loop the selected bar ({split ? `${movementLabel(movementAt(score, bar))}, bar ${barNumber(score, bar)}` : bar + 1})
         </button>
-      </section>
+      </PracticeFold>
 
-      <section className="setup-section">
-        <h3>Metronome</h3>
-        <div className="chips" role="group" aria-label="Metronome">
-          <label className={`chip${practice.metronome ? ' is-on' : ''}`}>
-            <input type="checkbox" checked={practice.metronome} onChange={(e) => setPractice({ metronome: e.target.checked })} />
-            Click
-          </label>
+      <PracticeFold id="metronome" title="Metronome" summary={`${soundLabel}, ${clickPct}%${practice.countIn ? ', count-in' : ''}`}>
+        <div className="chips" role="group" aria-label="Count-in">
           <label className={`chip${practice.countIn ? ' is-on' : ''}`}>
             <input type="checkbox" checked={!!practice.countIn} onChange={(e) => setPractice({ countIn: e.target.checked ? 1 : 0 })} />
             Count in one bar
@@ -161,11 +170,10 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
           />
         </label>
         <p className="setup-note">The first beat of each bar is accented. In 6/8, 9/8 and 12/8 it clicks dotted quarters.</p>
-      </section>
+      </PracticeFold>
 
       {instruments.length > 1 && (
-        <section className="setup-section">
-          <h3>Solo</h3>
+        <PracticeFold id="solo" title="Solo" summary={soloed.length ? `${soloed.length} soloed` : 'Off'}>
           <div className="chips" role="group" aria-label="Solo instruments">
             {instruments.map((p) => {
               const on = soloed.includes(p.id);
@@ -182,29 +190,59 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
               Clear solo
             </button>
           )}
-        </section>
+        </PracticeFold>
       )}
 
-      {/* Chord playback */}
-      <ChordPlaySwitch />
+      {/* Chord playback: the switch's own section sits inside the fold, its heading hidden. */}
+      <PracticeFold id="chords" title="Chord symbols" summary={chordPlayOn(score) ? 'On' : 'Off'}>
+        <ChordPlaySwitch />
+      </PracticeFold>
 
       {/* Live recording */}
-      <RecordSection onClose={onClose} />
+      <PracticeFold id="record" title="Record">
+        <RecordSection onClose={onClose} />
+      </PracticeFold>
       {/* Microphone input: sing or play notes in, or tune */}
-      <MicSection onClose={onClose} />
+      <PracticeFold id="mic" title="Microphone">
+        <MicSection onClose={onClose} />
+      </PracticeFold>
       {/* Playback mix: volume, pan, reverb, swing and feel */}
       {onMixer && (
-        <section className="setup-section">
-          <h3>Mixer</h3>
+        <PracticeFold id="mixer" title="Mixer">
           <p className="setup-note">Volume, pan and reverb for each instrument, swing and a natural or exact feel.</p>
           <button type="button" className="btn practice-mixer" onClick={onMixer}>
             <Icon name="sliders" size={18} />
             Open the mixer
           </button>
-        </section>
+        </PracticeFold>
       )}
 
-      <SoundsSection score={score} />
+      {manifest.packs.length > 0 && (
+        <PracticeFold id="sounds" title="Sounds">
+          <SoundsSection score={score} />
+        </PracticeFold>
+      )}
     </Modal>
+  );
+}
+
+/** Which folds are open, kept for the session (like Score setup's sections). All start folded. */
+const foldOpen: Record<string, boolean> = {};
+
+function PracticeFold({ id, title, summary, children }: { id: string; title: string; summary?: string; children: ReactNode }) {
+  return (
+    <details
+      className="setup-section practice-fold"
+      open={foldOpen[id] ?? false}
+      onToggle={(e) => {
+        foldOpen[id] = e.currentTarget.open;
+      }}
+    >
+      <summary className="setup-summary">
+        <h3>{title}</h3>
+        {summary && <span className="setup-summary-note">{summary}</span>}
+      </summary>
+      <div className="setup-section-body practice-fold-body">{children}</div>
+    </details>
   );
 }

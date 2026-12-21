@@ -210,15 +210,28 @@ const notes: KeyCategory = {
       desk: 4,
       keys: [
         ...VALUES.map(
-          ([base, label]): KeyDef => ({
-            id: `value.${base}`,
-            label,
-            face: { glyph: NOTE_GLYPHS[base], cls: base === 'w' ? 'glyph-note glyph-whole' : 'glyph-note' },
-            cmd: 'chooseBase',
-            args: [base],
-            hint: `value.${base}`,
-            on: (c) => c.shown.base === base,
-          }),
+          ([base, label]): KeyDef =>
+            base === '32'
+              ? {
+                  // 64th notes: the row is full (eight cells on a phone), so the shortest key takes two
+                  // values. Pressed on a 32nd it gives a 64th and shows it; pressed again, a 32nd.
+                  id: 'value.32',
+                  label: (c) => (c.shown.base === '32' ? '32nd note: press again for a 64th note' : c.shown.base === '64' ? '64th note: press again for a 32nd note' : '32nd note; press again for a 64th note'),
+                  face: { glyph: (c) => NOTE_GLYPHS[c.shown.base === '64' ? '64' : '32'], cls: 'glyph-note' },
+                  cmd: 'chooseBase',
+                  args: (c) => [c.shown.base === '32' ? '64' : '32'],
+                  hint: (c) => (c.shown.base === '32' ? 'value.64' : 'value.32'),
+                  on: (c) => c.shown.base === '32' || c.shown.base === '64',
+                }
+              : {
+                  id: `value.${base}`,
+                  label,
+                  face: { glyph: NOTE_GLYPHS[base], cls: base === 'w' ? 'glyph-note glyph-whole' : 'glyph-note' },
+                  cmd: 'chooseBase',
+                  args: [base],
+                  hint: `value.${base}`,
+                  on: (c) => c.shown.base === base,
+                },
         ),
         { id: 'dot', label: 'Dotted', face: { glyph: GLYPHS.dot, cls: 'glyph-dot' }, cmd: 'toggleDot', hint: 'dot', on: (c) => c.shown.dots > 0 },
         { id: 'rest', label: 'Rest', face: { glyph: GLYPHS.rest, cls: 'glyph-rest' }, cmd: 'enterRest', hint: 'rest' },

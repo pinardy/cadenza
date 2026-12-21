@@ -4,10 +4,14 @@
  * - "Share" to Cadenza on Android (manifest share_target) is a POST that the service worker
  *   (public/share-target.js) keeps in the 'cadenza-shared' cache before opening ./?shared=1.
  * Each opens like a dropped file (src/io/drop.ts): scores open in the library, a backup restores.
+ *
+ * A link that carries a score in its fragment (`#score=…`, made by Share → Link; src/io/shareLink.ts)
+ * opens the same way, as a new score, whether the app starts with it or it arrives while the app is open.
  */
 import { openDropped } from '../io/drop';
 import type { ScoreFileHandle } from '../io/fileAccess';
 import { openScoreFile } from './commands';
+import { openScore } from './commands/open';
 import { restoreMessage, restoreScores } from './scores';
 import { store } from './store';
 
@@ -62,10 +66,40 @@ export async function takeSharedFiles(cacheStorage: CacheStorage | undefined = g
   return files;
 }
 
+// --- A score in the link (#score=…) ---
+
+/** The fragment carries a score (the same test as hasScoreLink, kept here so the reader loads only when needed). */
+const SCORE_LINK = /(?:^#|&)score=/;
+
+/**
+ * Open the score in the page's link, if it has one, as a new score: nothing in the library is
+ * replaced. The fragment is taken off the address first, so reloading does not open it again (nor
+ * does a damaged link complain twice). A link that cannot be read says why and changes nothing.
+ */
+export async function openLinked(ready: Promise<unknown>, win: Window = window): Promise<void> {
+  const hash = win.location.hash ?? '';
+  if (!SCORE_LINK.test(hash)) return;
+  const url = new URL(win.location.href);
+  win.history.replaceState(win.history.state, '', url.pathname + url.search);
+  await ready.catch(() => undefined);
+  try {
+    // Bundle size: the link reader (with the unpacker) is a chunk of its own.
+    const { readScoreLink } = await import('../io/shareLink');
+    const score = readScoreLink(hash);
+    openScore(score, `Opened ${score.title.trim() ? `“${score.title.trim()}”` : 'a score'} from a link. It is a copy of your own.`);
+  } catch (err) {
+    const text = err instanceof Error && err.name === 'ShareLinkError' ? err.message : 'The score in this link could not be opened.';
+    store.set({ notice: { text, kind: 'error' } });
+  }
+}
+
 /** At start-up: take launches from the system and shared files. `ready` settles once the library has started. */
 export function watchLaunches(ready: Promise<unknown>, win: Window = window): void {
   const queue = (win as Window & { launchQueue?: LaunchQueue }).launchQueue;
   queue?.setConsumer((params) => void openLaunched(params, ready));
+  // A score link: the one the app was opened with, and any followed (or pasted in the address bar) later.
+  void openLinked(ready, win);
+  win.addEventListener?.('hashchange', () => void openLinked(ready, win));
   const url = new URL(win.location.href);
   if (!url.searchParams.has('shared')) return;
   // Reloading must not open the files again.

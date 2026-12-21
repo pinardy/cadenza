@@ -1,7 +1,7 @@
 /** What is on screen: modes and panels, zoom, the view shown, page layout, printing and engraving settings. */
 import { firstSelection, instrumentBlocks } from '../../model/score';
 import type { Score, HouseStyleId, SpacingId } from '../../model/types';
-import { clampPanelWidth, store } from '../store';
+import { clampKeypadHeight, clampPanelWidth, store } from '../store';
 import type { PageSettings, StaffSizeId } from '../../model/pages';
 import * as layouts from '../../model/layouts';
 import { NO_RANGE, apply, notify, partIndex, selectedBar, visiblePartIds } from './shared';
@@ -34,6 +34,16 @@ export function toggleSidePanel(): void {
 /** The side panel's width, dragged at its edge (kept between SIDE_PANEL_MIN and SIDE_PANEL_MAX). */
 export function setSidePanelWidth(width: number): void {
   store.set({ sidePanelWidth: clampPanelWidth(width) });
+}
+
+/** The most room the keypad takes above Properties, dragged at the split between them (null: all it needs). */
+export function setKeypadHeight(height: number | null): void {
+  store.set({ keypadHeight: height === null ? null : clampKeypadHeight(height) });
+}
+
+/** Fold the keypad away, so Properties has the whole side panel, or unfold it. */
+export function toggleKeypadFolded(on?: boolean): void {
+  store.set({ keypadFolded: on ?? !store.get().keypadFolded });
 }
 
 export function setView(view: string): void {

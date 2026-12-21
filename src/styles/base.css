@@ -36,6 +36,8 @@
   --ink-deep: #0c1529;
   --on-ink: #eef1f7;
   --on-ink-dim: #a3b1cc;
+  /* Secondary text read all the time (the status bar): lighter than -dim, 10:1 on the ink. */
+  --on-ink-soft: #c5cfe2;
   --on-ink-off: #6b7ca3;
 
   /* Accent */
@@ -47,6 +49,9 @@
   /* Desk and paper */
   --desk: #d6dae2;
   --paper: #ffffff;
+  /* Small pictures of paper in menus and dialogs (template and library thumbnails): white here,
+   * dimmed in the dark scheme so they don't glare. The score itself stays on --paper. */
+  --paper-thumb: #ffffff;
   --cobalt: #1f55e0;
   --cobalt-wash: rgba(31, 85, 224, 0.1);
   /* Text links: cobalt, a shade darker so it reads on the grey desk as well as on white. */
@@ -99,6 +104,7 @@
   --line-soft: #2a3d66;
   --focus: var(--brass);
   --danger: #ff8a80;
+  --paper-thumb: #d5dbe5;
 }
 
 * {

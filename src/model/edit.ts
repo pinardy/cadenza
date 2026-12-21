@@ -1,6 +1,12 @@
 /**
  * Editing commands. Each one takes a score and returns a new score plus where the cursor ends up,
  * or null when there is nothing to do. Scores are never mutated in place, which keeps undo trivial.
+ *
+ * Performance: the commands used all the time (writing, moving, deleting and marking notes) copy
+ * only the bars they change and share the rest with the score they started from (`fork` and
+ * `ownMeasure` in score.ts). So the score a command returns must not be changed in place either:
+ * take a `clone` first. Rare whole-score commands (bars, time and key signatures, parts) still
+ * copy the whole score.
  */
 import {
   BASE_TICKS,
@@ -21,6 +27,8 @@ import {
   setTupletStack,
   tupletStack,
   tupletsFit,
+  tupletGrid,
+  canWrite,
   writtenTicks,
   type NoteValue,
 } from './durations';
@@ -29,11 +37,16 @@ import { diatonic, fromDiatonic, keyAlter, samePitch, sortPitches } from './pitc
 import { momentOffsets } from './offsets';
 import type { ItemOffsets } from './types';
 import {
+  adopt,
   barTimeAt,
   capacityAt,
   clefAt,
   clefAtEnd,
   clone,
+  fork,
+  ownBars,
+  ownMeasure,
+  ownParts,
   editInVoice,
   emptyMeasure,
   eventAtTick,
@@ -567,7 +580,9 @@ function writeIntoTuplet(
   const capW = items.reduce((sum, i) => sum + i.len, 0);
   const startW = items.find((i) => !i.tuplet && group.start + real(i.start) === tick)?.start;
   if (startW === undefined) return null;
-  const endW = Math.min(startW + len, capW);
+  // 64th notes: where they would land between ticks, the shortest note in the tuplet is a 32nd.
+  const grid = tupletGrid(group.refs);
+  const endW = Math.min(startW + Math.max(grid, Math.floor(len / grid) * grid), capW);
   const fresh = pitches.length
     ? noteSegs(startW, endW - startW, pitches, tieOut, undefined, marks)
     : restSegs(startW, endW - startW, INSIDE_TUPLET, true);
@@ -594,7 +609,7 @@ function dissolveTuplet(measure: Measure, time: TimeSig, id: string): void {
 }
 
 /** Why a tuplet cannot be made at the cursor, or null when it can. */
-export type TupletProblem = 'fit' | 'deep' | 'ratio';
+export type TupletProblem = 'fit' | 'deep' | 'ratio' | 'short';
 
 /**
  * Make a tuplet inside the group the selected event is in (a triplet inside a quintuplet). The
@@ -608,7 +623,7 @@ function nestInGroup(
   actual: number,
 ): { selection: Selection } | TupletProblem {
   const normal = TUPLET_RATIOS[actual];
-  const measure = score.parts[loc.partIdx].measures[loc.measureIdx];
+  const measure = ownMeasure(score, loc.partIdx, loc.measureIdx);
   const cap = capacityAt(score, loc.measureIdx);
   const stack = tupletStack(loc.event);
   if (stack.length >= MAX_TUPLET_DEPTH) return 'deep';
@@ -622,8 +637,10 @@ function nestInGroup(
   const pitched = !isRest(loc.event);
   const base = pitched ? loc.event.base : value.base;
   const span = BASE_TICKS[base] * normal;
-  if (startW === undefined || startW % GRID !== 0 || startW + span > capW) return 'fit';
   const inner = [...stack, ref];
+  // 64th notes: in some tuplets they would land between ticks.
+  if (!tupletsFit(inner, base)) return 'short';
+  if (startW === undefined || startW % GRID !== 0 || startW + span > capW) return 'fit';
   const members = Array.from({ length: actual }, (_, i): Seg => {
     const ev: NoteEvent = { id: uid(), base, dots: 0, pitches: i === 0 && pitched ? clone(loc.event.pitches) : [] };
     setTupletStack(ev, inner);
@@ -675,7 +692,8 @@ export function buildMeasure(time: TimeSig, raw: RawNote[], tuplets: RawTuplet[]
     .map((n) => ({ start: n.start, len: n.len, note: n }));
   for (const t of tuplets) {
     const start = Math.round(t.start);
-    const onGrid = t.members.every((m) => durTicks(m.base, m.dots) % GRID === 0);
+    // On the grid as written, and on whole ticks as played (64ths are not in every tuplet).
+    const onGrid = t.members.every((m) => durTicks(m.base, m.dots) % GRID === 0 && Number.isInteger(scaleByTuplets(durTicks(m.base, m.dots), m.nest ? [t, m.nest] : [t])));
     // Nested tuplets: every nested size must nest, and each nested group must fill whole written values.
     const nests = new Map<number, number>();
     for (const m of t.members) if (m.nest) nests.set(m.nest.group, (nests.get(m.nest.group) ?? 0) + rawMemberLen(m));
@@ -731,9 +749,12 @@ export function buildMeasure(time: TimeSig, raw: RawNote[], tuplets: RawTuplet[]
 }
 
 function ensureBars(score: Score, count: number): void {
-  while (score.bars.length < count) {
-    score.bars.push({});
-    for (const part of score.parts) part.measures.push(emptyMeasure());
+  if (score.bars.length >= count) return;
+  const bars = ownBars(score);
+  const parts = ownParts(score);
+  while (bars.length < count) {
+    bars.push({});
+    for (const part of parts) part.measures.push(adopt(score, emptyMeasure()));
   }
 }
 
@@ -769,7 +790,7 @@ function writeNote(
     ensureBars(score, m + 1);
     const time = barTimeAt(score, m);
     const cap = barCapacity(time);
-    const measure = score.parts[partIdx].measures[m];
+    const measure = ownMeasure(score, partIdx, m);
     let group = innermostGroupAt(measure, cap, t);
     // Two-note tremolos: a note of the pair's own value at one of its notes replaces that note; anything else undoes the pair first.
     const beams = group && isTremoloPair(group.events[0]) ? (group.events[0].tremolo2 ?? 1) : 0;
@@ -829,8 +850,8 @@ function voiced<A extends unknown[]>(fn: (src: Score, sel: Selection, ...args: A
 function editNote(src: Score, sel: Selection, change: (ev: NoteEvent, score: Score, loc: Located) => boolean | void): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || isRest(loc.event)) return null;
-  const score = clone(src);
-  const ev = score.parts[loc.partIdx].measures[loc.measureIdx].events[loc.eventIdx];
+  const score = fork(src);
+  const ev = ownMeasure(score, loc.partIdx, loc.measureIdx).events[loc.eventIdx];
   return change(ev, score, loc) === false ? null : { score, selection: sel };
 }
 
@@ -862,7 +883,8 @@ export function enterNoteAt(
     if (!anchor) return null;
     return editInVoice(src, { partId, eventId: anchor.id }, (s) => enterNoteAt(s, partId, measureIdx, tick, pitches, value, advance));
   }
-  const score = clone(src);
+  if (!canWrite(value)) return null;
+  const score = fork(src);
   const partIdx = score.parts.findIndex((p) => p.id === partId);
   if (partIdx < 0 || measureIdx >= score.bars.length) return null;
   const cap = capacityAt(score, measureIdx);
@@ -874,8 +896,8 @@ export function enterNoteAt(
 
 export const enterRest = voiced(function enterRest(src: Score, sel: Selection, value: NoteValue): EditResult | null {
   const loc = locate(src, sel);
-  if (!loc) return null;
-  const score = clone(src);
+  if (!loc || !canWrite(value)) return null;
+  const score = fork(src);
   const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), []);
   return { score, selection: selectAt(score, loc.partIdx, res.next) };
 });
@@ -884,9 +906,10 @@ export const enterRest = voiced(function enterRest(src: Score, sel: Selection, v
 export const toggleChordPitch = voiced(function toggleChordPitch(src: Score, sel: Selection, pitch: Pitch, value: NoteValue): EditResult | null {
   const loc = locate(src, sel);
   if (!loc) return null;
-  const score = clone(src);
-  const ev = score.parts[loc.partIdx].measures[loc.measureIdx].events[loc.eventIdx];
+  const score = fork(src);
+  const ev = ownMeasure(score, loc.partIdx, loc.measureIdx).events[loc.eventIdx];
   if (isRest(ev)) {
+    if (!canWrite(value)) return null;
     const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), [pitch]);
     return { score, selection: { partId: sel.partId, eventId: res.firstId } };
   }
@@ -907,8 +930,8 @@ export const toggleChordPitch = voiced(function toggleChordPitch(src: Score, sel
 function deleteInVoice(src: Score, sel: Selection): EditResult | null {
   let loc = locate(src, sel);
   if (!loc) return null;
-  const score = clone(src);
-  const measure = score.parts[loc.partIdx].measures[loc.measureIdx];
+  const score = fork(src);
+  const measure = ownMeasure(score, loc.partIdx, loc.measureIdx);
   const time = barTimeAt(score, loc.measureIdx);
   // Two-note tremolos: deleting a note of the pair undoes the pair, then deletes that note.
   if (isTremoloPair(loc.event) && unpairAt(measure.events, loc.eventIdx)) loc = { ...loc, event: measure.events[loc.eventIdx] };
@@ -944,10 +967,10 @@ export function deleteEvent(src: Score, sel: Selection): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || loc.voice === 1) return deleteInVoice(src, sel);
   const res = editInVoice(src, sel, (score) => deleteInVoice(score, sel));
-  const score = res?.score ?? clone(src);
-  const measure = score.parts[loc.partIdx].measures[loc.measureIdx];
-  if (voiceEvents(measure, loc.voice)?.some((e) => !isRest(e))) return res;
-  setVoiceEvents(measure, loc.voice, undefined);
+  const kept = res?.score ?? src;
+  if (voiceEvents(kept.parts[loc.partIdx].measures[loc.measureIdx], loc.voice)?.some((e) => !isRest(e))) return res;
+  const score = fork(kept);
+  setVoiceEvents(ownMeasure(score, loc.partIdx, loc.measureIdx), loc.voice, undefined);
   return { score, selection: selectAt(score, loc.partIdx, loc) };
 }
 
@@ -965,8 +988,8 @@ export function setVoice(src: Score, sel: Selection, voice: VoiceNo): EditResult
   const measure = src.parts[loc.partIdx].measures[loc.measureIdx];
   const leavesIdle = loc.voice !== 1 && !voiceEvents(measure, loc.voice)?.some((e) => !isRest(e));
   if (hasVoice(measure, voice) && !leavesIdle) return at(src);
-  const score = clone(src);
-  const target = score.parts[loc.partIdx].measures[loc.measureIdx];
+  const score = fork(src);
+  const target = ownMeasure(score, loc.partIdx, loc.measureIdx);
   if (leavesIdle) setVoiceEvents(target, loc.voice, undefined);
   if (!hasVoice(target, voice)) {
     const time = barTimeAt(score, loc.measureIdx);
@@ -999,15 +1022,15 @@ export const toggleTuplet = voiced(function toggleTuplet(src: Score, sel: Select
 
 /** Text leftovers: undo the two-note tremolo the selected note is in; the cursor stays. */
 function unpairResult(src: Score, sel: Selection, loc: Located): EditResult {
-  const score = clone(src);
-  unpairAt(score.parts[loc.partIdx].measures[loc.measureIdx].events, loc.eventIdx);
+  const score = fork(src);
+  unpairAt(ownMeasure(score, loc.partIdx, loc.measureIdx).events, loc.eventIdx);
   return { score, selection: sel };
 }
 
 /** Remove one tuplet the selected note is in (its notes become rests); the cursor goes to where it began. */
 function removeTupletAt(src: Score, loc: Located, id: string): EditResult {
-  const score = clone(src);
-  const measure = score.parts[loc.partIdx].measures[loc.measureIdx];
+  const score = fork(src);
+  const measure = ownMeasure(score, loc.partIdx, loc.measureIdx);
   const time = barTimeAt(score, loc.measureIdx);
   const cap = barCapacity(time);
   const depth = tupletStack(loc.event).findIndex((r) => r.id === id);
@@ -1017,7 +1040,7 @@ function removeTupletAt(src: Score, loc: Located, id: string): EditResult {
 }
 
 function nestAt(src: Score, loc: Located, value: NoteValue, actual: number): EditResult | null {
-  const score = clone(src);
+  const score = fork(src);
   const res = nestInGroup(score, loc, value, actual);
   return typeof res === 'string' ? null : { score, selection: res.selection };
 }
@@ -1048,16 +1071,20 @@ function tupletProblemInVoice(src: Score, sel: Selection, value: NoteValue, actu
   if (!loc || !TUPLET_RATIOS[actual]) return 'fit';
   if (isTremoloPair(loc.event)) return null;
   const stack = tupletStack(loc.event);
-  if (!stack.length) return makeTuplet(src, sel, loc, value, actual) ? null : 'fit';
+  if (!stack.length) {
+    const base = isRest(loc.event) ? value.base : loc.event.base;
+    if (!tupletsFit([{ actual, normal: TUPLET_RATIOS[actual] }], base)) return 'short';
+    return makeTuplet(src, sel, loc, value, actual) ? null : 'fit';
+  }
   if (!nest && stack.some((r) => r.actual === actual)) return null;
-  const res = nestInGroup(clone(src), loc, value, actual);
+  const res = nestInGroup(fork(src), loc, value, actual);
   return typeof res === 'string' ? res : null;
 }
 
 function makeTuplet(src: Score, sel: Selection, loc: Located, value: NoteValue, actual: number): EditResult | null {
   const normal = TUPLET_RATIOS[actual];
-  const score = clone(src);
-  const measure = score.parts[loc.partIdx].measures[loc.measureIdx];
+  const score = fork(src);
+  const measure = ownMeasure(score, loc.partIdx, loc.measureIdx);
   const time = barTimeAt(score, loc.measureIdx);
   const cap = barCapacity(time);
   const pitched = !isRest(loc.event);
@@ -1065,6 +1092,7 @@ function makeTuplet(src: Score, sel: Selection, loc: Located, value: NoteValue, 
   const span = BASE_TICKS[base] * normal;
   if (loc.tick % GRID !== 0 || loc.tick + span > cap) return null;
   const ref: TupletRef = { id: uid(), actual, normal };
+  if (!tupletsFit([ref], base)) return null;
   const kept = clearRange(measure, time, loc.tick, span);
   const members = Array.from({ length: actual }, (_, i): Seg => ({
     start: loc.tick + (i * span) / actual,
@@ -1100,7 +1128,8 @@ export const setValue = voiced(function setValue(src: Score, sel: Selection, val
   const loc = locate(src, sel);
   if (!loc || isRest(loc.event)) return null;
   if (loc.event.base === value.base && loc.event.dots === value.dots) return null;
-  const score = clone(src);
+  if (!canWrite(value)) return null;
+  const score = fork(src);
   const res = writeNote(score, loc.partIdx, loc, durTicks(value.base, value.dots), loc.event.pitches, !!loc.event.tie, marksOf(loc.event));
   return { score, selection: { partId: sel.partId, eventId: res.firstId } };
 });
@@ -1133,8 +1162,8 @@ export const setAccidental = voiced((src: Score, sel: Selection, alter: number) 
 export const toggleTie = voiced(function toggleTie(src: Score, sel: Selection): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || isRest(loc.event)) return null;
-  const score = clone(src);
-  const ev = score.parts[loc.partIdx].measures[loc.measureIdx].events[loc.eventIdx];
+  const score = fork(src);
+  const ev = ownMeasure(score, loc.partIdx, loc.measureIdx).events[loc.eventIdx];
   if (ev.tie) {
     delete ev.tie;
     return { score, selection: sel };
@@ -1156,7 +1185,7 @@ export const toggleTie = voiced(function toggleTie(src: Score, sel: Selection): 
 // ---------------------------------------------------------------------------------------------
 
 export function appendBars(src: Score, count = 1): EditResult {
-  const score = clone(src);
+  const score = fork(src);
   ensureBars(score, score.bars.length + count);
   return { score, selection: null };
 }

@@ -14,14 +14,23 @@ test('creates a score with an organ and a harp, showing all their staves', async
   else await drawer.click();
   await page.getByRole('menuitem', { name: 'New score…' }).click();
   const dialog = page.getByRole('dialog');
+  // Instruments fold by family: opening one shows its chips.
+  await expect(dialog.getByRole('group', { name: 'Guitars' })).toHaveCount(0);
+  await dialog.getByRole('button', { name: /^Guitars/ }).click();
   await expect(dialog.getByRole('group', { name: 'Guitars' })).toBeVisible();
   const chip = (name: string) => dialog.locator('label.chip').filter({ hasText: new RegExp(`^${name}$`) });
-  // Violin is chosen to start with: swap it for an organ and a harp.
-  await chip('Violin').click();
+  const search = dialog.getByRole('searchbox', { name: 'Search instruments' });
+  // Violin is chosen to start with: swap it for an organ and a harp, found by searching.
+  await dialog.getByRole('button', { name: 'Remove Violin' }).click();
+  await search.fill('organ');
   await chip('Organ').click();
-  await chip('Harp').click();
   await expect(chip('Organ')).toHaveClass(/is-on/);
-  await expect(chip('Violin')).not.toHaveClass(/is-on/);
+  await search.fill('harp');
+  await expect(chip('Harpsichord')).toBeVisible();
+  await chip('Harp').click();
+  await expect(dialog.getByRole('button', { name: 'Remove Organ' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Remove Harp' })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Remove Violin' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Create score' }).click();
   await expect(dialog).toBeHidden();
   // Each system starts with a clef on every staff: three for the organ, two for the harp.

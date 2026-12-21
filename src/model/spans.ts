@@ -4,9 +4,9 @@
  * never overlap, though one may end on the note where the next begins.
  */
 import type { EditResult } from './edit';
-import { clone, lane } from './score';
-import type { HairpinKind, NoteEvent, Part, Score, Selection, VoiceNo } from './types';
-import { EXTRA_VOICES, VOICES, voiceEvents } from './voices';
+import { clone, lane, remembered } from './score';
+import type { HairpinKind, Measure, NoteEvent, Part, Score, Selection, VoiceNo } from './types';
+import { allEvents, EXTRA_VOICES, VOICES, voiceEvents } from './voices';
 
 type Kind = 'slur' | 'hairpin';
 const KINDS: Kind[] = ['slur', 'hairpin'];
@@ -51,11 +51,15 @@ function read(part: Part, kind: Kind, voice: VoiceNo): { notes: NoteEvent[]; spa
 function hasStrayMarks(part: Part, kind: Kind, voice: VoiceNo): boolean {
   const { notes, spans } = read(part, kind, voice);
   const onRests = part.measures.some((m) => lane(m, voice).some((e) => !e.pitches.length && (startsAt(e, kind) || endsAt(e, kind))));
-  return (
-    onRests ||
-    notes.some((ev, i) => startsAt(ev, kind) !== spans.some((s) => s.from === i) || endsAt(ev, kind) !== spans.some((s) => s.to === i))
-  );
+  if (onRests) return true;
+  const from = new Set(spans.map((s) => s.from));
+  const to = new Set(spans.map((s) => s.to));
+  return notes.some((ev, i) => startsAt(ev, kind) !== from.has(i) || endsAt(ev, kind) !== to.has(i));
 }
+
+// Performance: most bars hold no slur or hairpin mark, and a staff whose bars hold none has no stray one.
+const marked = remembered((m: Measure) => allEvents(m).some((e) => e.slurStart || e.slurEnd || e.hairpinStart || e.hairpinEnd));
+const hasStrays = remembered((p: Part) => p.measures.some(marked) && KINDS.some((k) => VOICES.some((v) => hasStrayMarks(p, k, v))));
 
 function voiceOf(part: Part, eventId: string): VoiceNo {
   for (const v of EXTRA_VOICES) if (part.measures.some((m) => voiceEvents(m, v)?.some((e) => e.id === eventId))) return v;
@@ -67,7 +71,7 @@ function voiceOf(part: Part, eventId: string): VoiceNo {
  * mark can never pair up with one drawn later. Returns the same score when there is nothing to fix.
  */
 export function normalizeSpans(src: Score): Score {
-  if (!src.parts.some((p) => KINDS.some((k) => VOICES.some((v) => hasStrayMarks(p, k, v))))) return src;
+  if (!src.parts.some(hasStrays)) return src;
   const score = clone(src);
   for (const part of score.parts) {
     for (const kind of KINDS) {

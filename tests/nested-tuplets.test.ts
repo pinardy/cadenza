@@ -103,8 +103,10 @@ describe('nested tuplet arithmetic', () => {
         ];
         if (!tupletsFit(stack)) continue;
         accepted += 1;
-        // Every grid value, plain or dotted, under the pair lands on a whole tick.
-        for (let w = GRID; w <= BASE_TICKS.w * 1.5; w += GRID) expect(Number.isInteger(scaleByTuplets(w, stack))).toBe(true);
+        // Every value of a 32nd or longer, plain or dotted, under the pair lands on a whole tick.
+        for (let w = BASE_TICKS['32']; w <= BASE_TICKS.w * 1.5; w += BASE_TICKS['32']) expect(Number.isInteger(scaleByTuplets(w, stack))).toBe(true);
+        // 64ths have one factor of 2 fewer: they are asked about separately, and fit fewer pairs.
+        expect(tupletsFit(stack, '64')).toBe(Number.isInteger(scaleByTuplets(GRID, stack)));
       }
     }
     expect(accepted).toBe(39);

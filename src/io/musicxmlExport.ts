@@ -40,6 +40,7 @@ export const TYPE_NAMES: Record<DurationBase, string> = {
   '8': 'eighth',
   '16': '16th',
   '32': '32nd',
+  '64': '64th',
 };
 
 const CLEF_XML: Record<Clef, { sign: string; line: number; octave?: number }> = {

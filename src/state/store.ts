@@ -91,11 +91,19 @@ export interface EditorState {
   filterDialog: boolean;
   /** The Go to bar dialog is open. */
   goToBarDialog: boolean;
+  // --- Find and replace ---
+  /** The Find and replace panel is open (src/ui/FindReplacePanel.tsx). */
+  findReplace: boolean;
   // --- Desktop layout: the docked side panel (src/ui/SidePanel.tsx) ---
   /** The side panel (keypad, Properties) is shown on desktop. Kept in this browser. */
   sidePanel: boolean;
   /** Its width in CSS pixels, dragged at its edge. Kept in this browser. */
   sidePanelWidth: number;
+  /** The most room the keypad takes at the top of the side panel, in CSS pixels, dragged at the split
+   * between it and Properties; null for all it needs. Kept in this browser. */
+  keypadHeight: number | null;
+  /** The keypad is folded away, so Properties has the whole side panel. Kept in this browser. */
+  keypadFolded: boolean;
   // --- Properties panel ---
   /** The Properties panel is shown (desktop layout only; View → Properties). Kept in this browser. */
   properties: boolean;
@@ -124,6 +132,18 @@ export const SIDE_PANEL_WIDTH = 320;
 
 export function clampPanelWidth(w: number): number {
   return Math.round(Math.max(SIDE_PANEL_MIN, Math.min(SIDE_PANEL_MAX, Number.isFinite(w) ? w : SIDE_PANEL_WIDTH)));
+}
+
+/** The split between the keypad and Properties: each keeps at least this much of the side panel. */
+export const KEYPAD_HEIGHT_MIN = 120;
+export const PROPS_HEIGHT_MIN = 160;
+/** Taller than any keypad: a saved height is kept below this (the panel clamps it to what fits). */
+const KEYPAD_HEIGHT_MAX = 2000;
+
+/** A saved keypad height: null (all it needs) for anything missing or damaged. */
+export function clampKeypadHeight(h: unknown): number | null {
+  if (typeof h !== 'number' || !Number.isFinite(h)) return null;
+  return Math.round(Math.max(KEYPAD_HEIGHT_MIN, Math.min(KEYPAD_HEIGHT_MAX, h)));
 }
 
 /** A filtered selection: the filter, the passage it ran over, what it found and how to say it ("12 dynamics"). */
@@ -162,6 +182,12 @@ export interface FreeEntry {
 }
 
 const STORAGE_KEY = LEGACY_KEY;
+/** Autosave: this long after the last change... */
+export const SAVE_DELAY = 400;
+/** ...and never later than this after the first change not yet saved. */
+export const SAVE_MAX_WAIT = 5000;
+/** After the pause the save waits for an idle moment, at most this long. */
+export const SAVE_IDLE_TIMEOUT = 300;
 const PREFS_KEY = 'cadenza:prefs:v1';
 const PRACTICE_KEY = 'cadenza:practice:v1';
 
@@ -225,9 +251,9 @@ function loadStart(): { score: Score | null; origin: QuickOrigin } {
   }
 }
 
-function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> } {
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> } {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'properties'>> & { page?: Partial<PageSettings> };
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> };
   } catch {
     return {};
   }
@@ -281,8 +307,11 @@ function initialState(): EditorState {
     filtered: null,
     filterDialog: false,
     goToBarDialog: false,
+    findReplace: false,
     sidePanel: prefs.sidePanel !== false,
     sidePanelWidth: clampPanelWidth(prefs.sidePanelWidth ?? SIDE_PANEL_WIDTH),
+    keypadHeight: clampKeypadHeight(prefs.keypadHeight),
+    keypadFolded: prefs.keypadFolded === true,
     properties: prefs.properties !== false,
   };
 }
@@ -311,6 +340,16 @@ class Store {
   private state: EditorState = initialState();
   private listeners = new Set<Listener>();
   private saveTimer: number | null = null;
+  /** The idle callback about to save (after the pause), if any. */
+  private saveIdle: number | null = null;
+  /** When the first change not yet saved was made (null: nothing waits). */
+  private unsavedSince: number | null = null;
+  /** The score the quick copy holds as this tab last wrote (or read) it, and when. */
+  private quick: { score: Score; at: number | null } | null = startScore && start.origin.id ? { score: startScore, at: start.origin.at } : null;
+  /** The library id the quick copy was last written for (or read as, at start-up). */
+  private quickFor: string | null = startScore ? start.origin.id : null;
+  /** Writing to the library is failing: the quick copy is written at every save meanwhile. */
+  private libraryFailing = false;
   /** The score last handed to the library, so unchanged scores are not written again. */
   private persisted: Score | null = null;
   /** Writes the open score into its library record; set by the library (src/state/scores.ts). */
@@ -330,7 +369,7 @@ class Store {
     const prev = this.state;
     if (patch.scoreId !== undefined && patch.scoreId !== prev.scoreId) {
       // Switching scores: finish saving the one being left, then treat the new one as saved.
-      if (this.saveTimer !== null) this.saveNow(prev);
+      if (this.unsavedSince !== null) this.saveNow(prev);
       this.state = { ...prev, ...patch };
       this.persisted = this.state.score;
       // Performance: writing a long score out takes a while: after it shows (leaving the page saves at once).
@@ -339,7 +378,7 @@ class Store {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();
     }
-    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.properties !== prev.properties) this.savePrefs();
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.keypadHeight !== prev.keypadHeight || this.state.keypadFolded !== prev.keypadFolded || this.state.properties !== prev.properties) this.savePrefs();
     if (this.state.practice !== prev.practice) this.savePractice();
     for (const l of this.listeners) l();
   };
@@ -349,17 +388,107 @@ class Store {
     return () => this.listeners.delete(listener);
   };
 
-  /** Scores are saved in the browser a moment after every change. */
+  /**
+   * Autosave. What is written, where and when:
+   *
+   * - The library record (IndexedDB, asynchronous) is the autosave: a moment after every change
+   *   (SAVE_DELAY after the last one, in idle time where the browser has it), and at the latest
+   *   SAVE_MAX_WAIT after the first unsaved change, so typing without a pause still saves.
+   * - The quick copy (localStorage, and this tab's own in sessionStorage) is written synchronously,
+   *   which holds up typing on a long score. So with the library working it is only written when
+   *   the page is hidden or closed (the record's write may not finish then) and when another score
+   *   is opened (so a reload opens that one). It carries its time: at start-up the record wins
+   *   unless the quick copy is newer (startLibrary), so a quick copy left behind never replaces
+   *   later work.
+   * - With no library (no IndexedDB), or while writing to it fails, the quick copy is the only
+   *   copy and is written at every save, as it always was.
+   */
   private scheduleSave(): void {
-    if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
-    this.saveTimer = window.setTimeout(() => this.saveNow(), 400);
+    const now = Date.now();
+    this.unsavedSince ??= now;
+    this.cancelSave();
+    const left = this.unsavedSince + SAVE_MAX_WAIT - now;
+    if (left <= 0) {
+      // Edits have kept coming for SAVE_MAX_WAIT: save now, not at the next pause.
+      this.saveTimer = window.setTimeout(() => this.saveNow(), 0);
+      return;
+    }
+    this.saveTimer = window.setTimeout(
+      () => {
+        this.saveTimer = null;
+        if (left <= SAVE_DELAY) this.saveNow();
+        else this.saveWhenIdle();
+      },
+      Math.min(SAVE_DELAY, left),
+    );
   }
 
-  saveNow(state: EditorState = this.state): void {
+  /** The pause after the last edit is over: save when the browser has a moment (soon in any case). */
+  private saveWhenIdle(): void {
+    const w = window as { requestIdleCallback?: (run: () => void, options?: { timeout: number }) => number };
+    if (typeof w.requestIdleCallback !== 'function' || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) {
+      this.saveNow();
+      return;
+    }
+    this.saveIdle = w.requestIdleCallback(
+      () => {
+        this.saveIdle = null;
+        this.saveNow();
+      },
+      { timeout: SAVE_IDLE_TIMEOUT },
+    );
+  }
+
+  private cancelSave(): void {
     if (this.saveTimer !== null) window.clearTimeout(this.saveTimer);
     this.saveTimer = null;
+    if (this.saveIdle !== null) (window as { cancelIdleCallback?: (handle: number) => void }).cancelIdleCallback?.(this.saveIdle);
+    this.saveIdle = null;
+  }
+
+  /**
+   * Save the open score now: into its library record, and into the quick copy when that is due.
+   * `leaving`: the page is being hidden or closed, so the quick copy is brought up to date too.
+   */
+  saveNow(state: EditorState = this.state, leaving = false): void {
+    this.cancelSave();
+    this.unsavedSince = null;
     const { score, scoreId } = state;
     if (this.paused) return;
+    const toLibrary = !!scoreId && !!this.persist;
+    if (leaving ? !this.quickIsCurrent(state) : !toLibrary || this.libraryFailing || scoreId !== this.quickFor) this.saveQuick(state);
+    if (scoreId && this.persist && score !== this.persisted) {
+      this.persisted = score;
+      this.persist(scoreId, score);
+    }
+  }
+
+  /** Writing the open score to the library failed (scores.ts): the quick copy is the only copy until a write works again. */
+  libraryFailed(): void {
+    this.libraryFailing = true;
+    if (!this.paused && !this.quickIsCurrent(this.state)) this.saveQuick(this.state);
+  }
+
+  /** A write to the library worked. */
+  libraryWorked(): void {
+    this.libraryFailing = false;
+  }
+
+  /** The quick copy holds this very score, and no other tab has written over the shared one since. */
+  private quickIsCurrent({ score, scoreId }: EditorState): boolean {
+    const q = this.quick;
+    if (!q || q.score !== score || this.quickFor !== scoreId) return false;
+    try {
+      return !scoreId || localStorage.getItem(SAVED_AT_KEY) === (q.at === null ? null : String(q.at));
+    } catch {
+      return true;
+    }
+  }
+
+  /** Write the quick copy: the score once as JSON, into localStorage and this tab's sessionStorage. */
+  private saveQuick({ score, scoreId, library }: EditorState): void {
+    // Tried for this score, even if it fails (storage full): not again at every edit while the library works.
+    this.quickFor = scoreId;
     try {
       const json = JSON.stringify(score);
       const at = Date.now();
@@ -368,19 +497,20 @@ class Store {
         localStorage.setItem(CURRENT_KEY, scoreId);
         localStorage.setItem(SAVED_AT_KEY, String(at));
         sessionStore()?.setItem(TAB_KEY, `{"id":${JSON.stringify(scoreId)},"at":${at},"score":${json}}`);
+      } else if (library === 'off') {
+        // No library on this visit, but this tab may have a copy from a visit with one (IndexedDB can
+        // fail from one load to the next): it would be opened instead of the score just saved, so it goes.
+        sessionStore()?.removeItem(TAB_KEY);
       }
+      this.quick = { score, at: scoreId ? at : null };
     } catch {
       // Storage can be full or blocked; the library and the file menu still save.
-    }
-    if (scoreId && this.persist && score !== this.persisted) {
-      this.persisted = score;
-      this.persist(scoreId, score);
     }
   }
 
   private savePrefs(): void {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, properties: this.state.properties }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, keypadHeight: this.state.keypadHeight, keypadFolded: this.state.keypadFolded, properties: this.state.properties }));
     } catch {
       // Preferences are a convenience only.
     }
@@ -398,7 +528,14 @@ class Store {
 export const store = new Store();
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('pagehide', () => store.saveNow());
+  // Hidden or closing: the library write may not finish (a phone can end a hidden page without a
+  // word), so the quick copy is written too, synchronously.
+  window.addEventListener('pagehide', () => store.saveNow(undefined, true));
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') store.saveNow(undefined, true);
+    });
+  }
 }
 
 /** Subscribe a component to one slice of editor state. The selector must return a stored value, not a new object. */

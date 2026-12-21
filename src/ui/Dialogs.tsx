@@ -1,14 +1,14 @@
 import type { TimeSig } from '../model/types';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { BASE_TICKS } from '../model/durations';
-import { INSTRUMENTS, instrumentsByFamily } from '../model/instruments';
-import { soundsHint } from '../model/written';
+import { INSTRUMENTS } from '../model/instruments';
 import { keyLabel } from '../model/pitch';
 import { createScore } from '../state/commands';
 // Score templates
 import { createFromTemplate } from '../state/commands';
 import { TEMPLATES, templateSummary, type ScoreTemplate } from '../model/templates';
 import { TemplatePicker } from './TemplatePicker';
+import { InstrumentPicker } from './InstrumentPicker';
 import { useEditor } from '../state/store';
 import { touch } from './guide';
 import { GROUPS, formatBinding, helpRows, type Group } from './keymap';
@@ -80,16 +80,18 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="New score" onClose={onClose}>
-      <form className="form" onSubmit={submit}>
+      <form className="form new-score" onSubmit={submit}>
         <TemplatePicker chosen={template.id} onChoose={chooseTemplate} />
-        <label className="labelled">
-          <span>Title</span>
-          <input className="field" value={title} placeholder={template.title ?? ''} onChange={(e) => setTitle(e.target.value)} autoFocus={!touch} />
-        </label>
-        <label className="labelled">
-          <span>Composer</span>
-          <input className="field" value={composer} placeholder={custom ? '' : 'Composer'} onChange={(e) => setComposer(e.target.value)} />
-        </label>
+        <div className="new-score-names">
+          <label className="labelled">
+            <span>Title</span>
+            <input className="field" value={title} placeholder={template.title ?? ''} onChange={(e) => setTitle(e.target.value)} autoFocus={!touch} />
+          </label>
+          <label className="labelled">
+            <span>Composer</span>
+            <input className="field" value={composer} placeholder={custom ? '' : 'Composer'} onChange={(e) => setComposer(e.target.value)} />
+          </label>
+        </div>
         {!custom && (
           <div className="tmpl-instruments">
             <span className="tmpl-instruments-label">Instruments</span>
@@ -99,22 +101,9 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
             </button>
           </div>
         )}
-        {custom && <fieldset className="chips chip-groups">
-          <legend>Instruments</legend>
-          {instrumentsByFamily().map((group) => (
-            <div key={group.family} className="chip-group" role="group" aria-label={group.label}>
-              <span className="chip-group-label">{group.label}</span>
-              {group.instruments.map((inst) => (
-                <label key={inst.id} className={`chip${chosen.includes(inst.id) ? ' is-on' : ''}`} title={soundsHint(inst.id) ?? undefined}>
-                  <input type="checkbox" checked={chosen.includes(inst.id)} onChange={() => toggle(inst.id)} />
-                  {inst.name}
-                </label>
-              ))}
-            </div>
-          ))}
-        </fieldset>}
+        {custom && <InstrumentPicker chosen={chosen} onToggle={toggle} />}
         {custom && !chosen.length && <p className="form-error">Choose at least one instrument.</p>}
-        <div className="form-grid">
+        <div className="form-grid new-score-grid">
           <label className="labelled">
             <span>Key signature</span>
             <select className="field" value={key} onChange={(e) => setKey(Number(e.target.value))}>
@@ -152,8 +141,9 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
             <input className="field" type="number" min={20} max={300} value={tempo} onChange={(e) => setTempo(Number(e.target.value))} />
           </label>
         </div>
-        <p className="setup-note">{library === 'off' ? 'The score you have open stays one Undo away.' : 'The score you have open stays in Scores.'}</p>
-        <div className="row end">
+        {/* Kept in view at the foot of the dialog, however far the templates and instruments scroll. */}
+        <div className="new-score-foot">
+          <p className="setup-note">{library === 'off' ? 'The score you have open stays one Undo away.' : 'The score you have open stays in Scores.'}</p>
           <button type="button" className="btn" onClick={onClose}>
             Cancel
           </button>
@@ -317,6 +307,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       points: [
         'Turn the MIDI keyboard on in Score setup, then play: each key writes a note at the cursor, and keys pressed together write a chord.',
         'Open file reads MIDI files, and the menu exports one. Voices, tempo changes, pickup and pedal are kept.',
+        'Copy link… in the menu packs the whole score into a link to send. Nothing is uploaded; whoever opens it gets a copy. Long scores are better sent as a file.',
       ],
     },
     {

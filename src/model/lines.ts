@@ -14,8 +14,8 @@ import { eventTicks } from './durations';
 import type { EditResult } from './edit';
 import { diatonic, fromDiatonic } from './pitch';
 import type { Range } from './range';
-import { barCapacities, capacityAt, clone, eventAtTick, lane, locate } from './score';
-import type { ArpeggioKind, Articulation, NoteEvent, OctaveLine, Part, Pitch, Score, Selection, VoiceNo } from './types';
+import { barCapacities, capacityAt, clone, eventAtTick, fork, lane, locate, ownMeasure, remembered } from './score';
+import type { ArpeggioKind, Articulation, Measure, NoteEvent, OctaveLine, Part, Pitch, Score, Selection, VoiceNo } from './types';
 import { VOICES } from './voices';
 import { isPercussion } from './percussion';
 
@@ -108,12 +108,19 @@ export function octaveSpanAt(spans: OctaveSpan[], bar: number, tick: number): Oc
   return spans.find((s) => !before(bar, tick, s.fromBar, s.fromTick) && before(bar, tick, s.toBar, s.toTick)) ?? null;
 }
 
-/** Move every note (and grace note) of a staff that starts under an octave line by `dir` times its shift, in place. */
-function shiftUnderLines(score: Pick<Score, 'bars'>, part: Part, dir: 1 | -1): void {
+/**
+ * Move every note (and grace note) of a staff that starts under an octave line by `dir` times its
+ * shift, in place. Performance: in a score being edited (see `fork`) only the bars under a line are
+ * copied; the rest stay shared.
+ */
+function shiftUnderLines(score: Score, part: Part, dir: 1 | -1): void {
   const spans = octaveSpans(score, part);
   if (!spans.length) return;
   const caps = barCapacities(score);
-  part.measures.forEach((measure, m) => {
+  const partIdx = score.parts.indexOf(part);
+  for (let m = 0; m < part.measures.length; m++) {
+    if (!spans.some((s) => s.fromBar <= m && m <= s.toBar)) continue;
+    const measure = partIdx < 0 ? part.measures[m] : ownMeasure(score, partIdx, m);
     const cap = caps[m] ?? capacityAt(score, m);
     for (const voice of VOICES) {
       let tick = 0;
@@ -128,24 +135,24 @@ function shiftUnderLines(score: Pick<Score, 'bars'>, part: Part, dir: 1 | -1): v
         for (const g of ev.graces ?? []) g.pitches = g.pitches.map(move);
       }
     }
-  });
+  }
 }
 
 /** Notes under octave lines as they are shown (8va: an octave lower than they sound), in place. */
-export function showOctaves(score: Pick<Score, 'bars'>, part: Part): void {
+export function showOctaves(score: Score, part: Part): void {
   shiftUnderLines(score, part, -1);
 }
 
 /** Notes under octave lines back to sounding pitch: the reverse of showOctaves, in place. */
-export function hideOctaves(score: Pick<Score, 'bars'>, part: Part): void {
+export function hideOctaves(score: Score, part: Part): void {
   shiftUnderLines(score, part, 1);
 }
 
 /** The score with the notes under octave lines as shown; the same score when it has none. */
 export function shownOctaves(score: Score): Score {
   if (!score.parts.some(hasOctaveLines)) return score;
-  const out = clone(score);
-  for (const part of out.parts) showOctaves(out, part);
+  const out = fork(score);
+  for (let i = 0; i < out.parts.length; i++) showOctaves(out, out.parts[i]);
   return out;
 }
 
@@ -415,16 +422,26 @@ export function cycleTrillAlter(src: Score, sel: Selection): EditResult | null {
 
 // --- Keeping marks paired ------------------------------------------------------------------------
 
+const lostAlter = (ev: NoteEvent) => ev.trillAlter !== undefined && !ev.trillStart && !ev.artics?.includes('trill');
+// Performance: most bars hold no octave or trill mark, and a staff whose bars hold none has nothing to fix.
+const lined = remembered((m: Measure) => VOICES.some((v) => lane(m, v).some((e) => e.octave || e.octaveEnd || e.trillStart || e.trillEnd || e.trillAlter !== undefined)));
+/** Whether a staff has half a line left, or a trill accidental with no trill (which bars are which length does not matter). */
+const untidyLines = remembered(
+  (p: Part) =>
+    p.measures.some(lined) &&
+    (walkOctaves({ bars: [] }, p).strays.length > 0 ||
+      VOICES.some((v) => walkTrills(p, v).strays.length > 0) ||
+      p.measures.some((m) => VOICES.some((v) => lane(m, v).some(lostAlter)))),
+);
+
 /**
  * Editing can delete one end of an octave or trill line; this removes whatever half is left (and
  * trill accidentals with no trill). Returns the same score when there is nothing to fix.
  */
 export function normalizeLines(src: Score): Score {
+  if (!src.parts.some(untidyLines)) return src;
   const strayOct = src.parts.map((p) => walkOctaves(src, p).strays);
   const strayTrill = src.parts.map((p) => VOICES.flatMap((v) => walkTrills(p, v).strays));
-  const lostAlter = (ev: NoteEvent) => ev.trillAlter !== undefined && !ev.trillStart && !ev.artics?.includes('trill');
-  const anyAlter = src.parts.some((p) => p.measures.some((m) => VOICES.some((v) => lane(m, v).some(lostAlter))));
-  if (!strayOct.some((s) => s.length) && !strayTrill.some((s) => s.length) && !anyAlter) return src;
   const score = clone(src);
   score.parts.forEach((part, pi) => {
     const oct = new Set(strayOct[pi]);

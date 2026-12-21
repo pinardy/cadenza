@@ -107,6 +107,8 @@ function changed(): void {
 }
 
 function saveFailed(): void {
+  // The quick copy (localStorage) is the only copy now: written at once, and at every save until the library works again.
+  store.libraryFailed();
   store.set({ notice: { text: 'This score could not be saved in the browser. Save a file to keep it.', kind: 'error' } });
 }
 
@@ -116,6 +118,7 @@ function persist(id: string, score: Score): void {
   lib
     .saveChecked(id, score)
     .then((res) => {
+      store.libraryWorked();
       if ('conflict' in res) {
         if (id === store.get().scoreId) askAboutConflict(res.conflict);
       } else if (id === store.get().scoreId) synced = score;
@@ -318,6 +321,23 @@ export async function exportScore(score: Score, kind: 'file' | 'musicxml'): Prom
   download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
 }
 
+// --- Folder sync: the library kept in a folder (folderLink.ts) ------------------------------------
+
+/** The library, for the folder sync (null with the library off). */
+export function openLibrary(): Library | null {
+  return library;
+}
+
+/** The folder sync changed these records: lists refresh, and the open score follows (or asks, with edits of its own). */
+export async function afterFolderSync(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  changed();
+  const open = store.get().scoreId;
+  if (!open || !ids.includes(open) || store.paused) return;
+  if (hasOwnEdits()) store.saveNow();
+  else await reloadOpen('Updated from the folder.');
+}
+
 // --- Backup: every score in one file, for moving to another device --------------------------------
 
 /** "Cadenza scores 2026-12-18.cadenza-library.json". */
@@ -496,7 +516,13 @@ function watchHistory(): void {
       historyTimer = setTimeout(whenIdle, HISTORY_DELAY);
     }
   });
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', flushHistory);
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', flushHistory);
+    // A hidden page can be ended without a pagehide (phones): written when it is hidden, too.
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushHistory();
+    });
+  }
 }
 
 function whenIdle(): void {

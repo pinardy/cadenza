@@ -9,6 +9,7 @@ import {
   instrumentSummary,
   Library,
   memoryBackend,
+  orderRecords,
   searchRecords,
   sortRecords,
   startLibrary,
@@ -160,6 +161,14 @@ describe('sorting, search and labels', () => {
     expect(sorted.map((r) => r.title)).toEqual(['b', 'c', 'a']);
   });
 
+  it('orders by title or composer, unnamed ones last', () => {
+    const r = (title: string, composer: string, updatedAt: number): ScoreRecord => ({ ...rec(title, updatedAt), composer });
+    const list = [r('beta', 'Mozart', 1), r('', 'Bach', 4), r('Alpha', '', 2), r('gamma', 'bach', 3)];
+    expect(orderRecords(list, 'title').map((x) => x.title)).toEqual(['Alpha', 'beta', 'gamma', '']);
+    expect(orderRecords(list, 'composer').map((x) => x.title)).toEqual(['gamma', '', 'beta', 'Alpha']);
+    expect(orderRecords(list, 'recent').map((x) => x.title)).toEqual(['', 'gamma', 'Alpha', 'beta']);
+  });
+
   it('lists in last-edited order from the library', async () => {
     const c = clock();
     const backend: LibraryBackend = memoryBackend();
@@ -238,6 +247,8 @@ describe('the editor and the library', () => {
     store.saveNow();
     expect((await lib.get(firstId))?.title).toBe('Legacy, edited');
     expect((await lib.get(secondId))?.title).toBe('Second');
+    // The localStorage copy follows when the page is hidden or closed (tests/autosave.test.ts), not at every save.
+    window.dispatchEvent(new Event('pagehide'));
     expect(JSON.parse(localStorage.getItem('cadenza:score:v1')!).title).toBe('Legacy, edited');
 
     // Deleting the open score opens the most recent other one; undo brings it back and reopens it.

@@ -8,6 +8,7 @@ export const NOTE_GLYPHS: Record<DurationBase, string> = {
   '8': '\uE1D7',
   '16': '\uE1D9',
   '32': '\uE1DB',
+  '64': '\uE1DD',
 };
 
 export const GLYPHS = {

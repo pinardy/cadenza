@@ -32,7 +32,11 @@ export interface LibraryBackend {
 /** The small slice of localStorage the library uses (also injectable). */
 export type KeyValue = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The open score, as the editor always saved it. Kept up to date as a quick, synchronous copy. */
+/**
+ * The open score, as the editor always saved it: a quick, synchronous copy in localStorage. With the
+ * library working it is written when the page is hidden or closed and when another score is opened
+ * (not at every edit: see Store.scheduleSave); with no library it is the only copy, written at every save.
+ */
 export const LEGACY_KEY = 'cadenza:score:v1';
 /** The library id of the open score. Its absence means the library has never run in this browser. */
 export const CURRENT_KEY = 'cadenza:library:current';
@@ -97,8 +101,13 @@ export async function indexedDbBackend(factory: IDBFactory | undefined = globalT
     get: (id) => run('readonly', (s) => s.get(id) as IDBRequest<ScoreRecord | undefined>),
     put: async (record) => {
       // Performance: copying a long score into the database takes a while: in a task of its own, not in the one that opened or edited it.
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await run('readwrite', (s) => s.put(record));
+      // Not when the page is hidden or closing: timers are held back there, and the write must start while it still can.
+      if (globalThis.document?.visibilityState !== 'hidden') await new Promise((resolve) => setTimeout(resolve, 0));
+      const tx = db.transaction(STORE, 'readwrite');
+      const done = request(tx.objectStore(STORE).put(record));
+      // Commit at once rather than at the end of the task: a write made as the page goes away still lands.
+      tx.commit?.();
+      await done;
     },
     delete: async (id) => {
       await run('readwrite', (s) => s.delete(id));
@@ -227,6 +236,7 @@ export class Library {
   }
 
   private announce(change: Omit<SavedChange, 'tab'> | Omit<DeletedChange, 'tab'> | Omit<SetlistsChange, 'tab'>): void {
+    if (change.type !== 'setlists') this.localListeners.forEach((l) => l());
     try {
       this.channel?.postMessage({ ...change, tab: this.tab, source: CHANNEL_NAME });
     } catch {
@@ -305,6 +315,38 @@ export class Library {
       this.seen.set(record.id, record.updatedAt);
       this.announce({ type: 'saved', id: record.id, updatedAt: record.updatedAt });
     });
+  }
+
+  // --- Folder sync (folderSyncRun.ts) ---
+
+  /**
+   * Take a score read from the library's folder into record `id`, but only while the record is
+   * still at `expected` (its edit time; undefined: there is no record yet). Otherwise nothing is
+   * written and null comes back. With `keep`, the score the record held is first kept as a new
+   * record of that id and title (a conflict: both versions stay).
+   * Like another tab's save, this does not move the version this tab has seen: a tab showing the
+   * score reloads it, or asks when it has edits of its own.
+   */
+  takeOutside(id: string, score: Score, expected: number | undefined, keep?: { id: string; title: string }): Promise<{ record: ScoreRecord; kept?: ScoreRecord } | null> {
+    return this.run(async () => {
+      const old = await this.backend.get(id);
+      if (old?.updatedAt !== expected) return null;
+      const kept = old && keep ? await this.write(keep.id, { ...cloneScore(old.score), title: keep.title }) : undefined;
+      const t = old ? Math.max(this.now(), old.updatedAt + 1) : this.now();
+      const record: ScoreRecord = { id, title: score.title, composer: score.composer, createdAt: old?.createdAt ?? t, updatedAt: t, score };
+      if (old?.versions?.length) record.versions = old.versions;
+      await this.backend.put(record);
+      this.announce({ type: 'saved', id, updatedAt: t });
+      return { record, ...(kept ? { kept } : {}) };
+    });
+  }
+
+  private localListeners = new Set<() => void>();
+
+  /** Hear every change this tab makes to a score (a save, a rename, a delete), to write it to the folder. */
+  onLocalChange(listener: () => void): () => void {
+    this.localListeners.add(listener);
+    return () => this.localListeners.delete(listener);
   }
 
   // --- Review: versions -----------------------------------------------------------------------
@@ -665,6 +707,34 @@ export function readTabCopy(session: KeyValue | null): TabCopy | null {
 
 export function sortRecords(records: ScoreRecord[]): ScoreRecord[] {
   return [...records].sort((a, b) => b.updatedAt - a.updatedAt || a.title.localeCompare(b.title));
+}
+
+/** How the Scores sheet orders its list. */
+export type ScoreSort = 'recent' | 'title' | 'composer';
+
+export const SCORE_SORTS: { value: ScoreSort; label: string }[] = [
+  { value: 'recent', label: 'Recently edited' },
+  { value: 'title', label: 'Title A–Z' },
+  { value: 'composer', label: 'Composer A–Z' },
+];
+
+const collator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+
+/** Untitled scores and scores without a composer sort after the named ones. */
+function byText(a: string, b: string): number {
+  const x = a.trim();
+  const y = b.trim();
+  if (!x || !y) return Number(!x) - Number(!y);
+  return collator.compare(x, y);
+}
+
+/** Records in the chosen order; ties fall back to title, then to the most recent edit. */
+export function orderRecords(records: ScoreRecord[], sort: ScoreSort): ScoreRecord[] {
+  if (sort === 'recent') return sortRecords(records);
+  return [...records].sort(
+    (a, b) =>
+      (sort === 'composer' ? byText(a.composer, b.composer) : 0) || byText(a.title, b.title) || b.updatedAt - a.updatedAt,
+  );
 }
 
 /** Instrument names, a piano's two staves counted once: "Violin, Cello and Piano", or "Violin, Viola and 3 more". */

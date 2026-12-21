@@ -5,8 +5,11 @@ import { CHORD_STYLES, chordPlaySettings } from '../model/chordplay';
 import { instrumentsByFamily } from '../model/instruments';
 import { drumKit, type DrumSound } from '../model/percussion';
 import { soundsHint } from '../model/written';
-import { barNumber, isGroupEnd, locate } from '../model/score';
-import type { Clef, Score } from '../model/types';
+import { barNumber, isGroupEnd, keyAt, locate, timeAt } from '../model/score';
+import { keyLabel, keyName } from '../model/pitch';
+import { timeId } from '../model/durations';
+import { openBarDialog } from './BarDialog';
+import type { Clef, Score, TimeSig } from '../model/types';
 import { addInstrument, movePart, removePart, renamePart, setClef, setView, setZoom, toggleConcertPitch, toggleMute, drumSound } from '../state/commands';
 // Properties panel: the selected bar's settings (shared with Properties on desktop)
 import { BarSettings, CLEFS } from './BarSettings';
@@ -39,7 +42,6 @@ import { initials } from '../model/comments';
 
 export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?: () => void }) {
   const score = useEditor((s) => s.score);
-  const selection = useEditor((s) => s.selection);
   const view = useEditor((s) => s.view);
   const zoom = useEditor((s) => s.zoom);
   const concertPitch = useEditor((s) => s.concertPitch);
@@ -49,10 +51,8 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   const midiKeyboard = useMidiKeyboard();
   const movementSummary = useMovementSummary();
 
-  const bar = locate(score, selection)?.measureIdx ?? 0;
   // Properties panel
   const desktop = useDesktop();
-  const propertiesShown = useEditor((s) => s.properties);
   // Staves: ossias are not instruments.
   const parts = realParts(score.parts);
   const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
@@ -156,28 +156,17 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
 
       <DrumMapSection />
 
-      {/* Properties panel: on desktop the selected bar's settings are in Properties, beside the score. */}
-      {desktop ? (
-        <p className="setup-note setup-properties-note">
-          Time and key signatures, barlines, repeats and other settings of the selected bar are in the Properties panel.{' '}
-          {!propertiesShown && (
-            <button
-              type="button"
-              className="link-button"
-              onClick={() => {
-                toggleProperties(true);
-                onClose();
-              }}
-            >
-              Show Properties
-            </button>
-          )}
-        </p>
-      ) : (
-        <SetupSection id="bar" title={`Bar ${barNumber(score, bar)} onwards`}>
-          <BarSettings />
-        </SetupSection>
-      )}
+      {/* Key and time: the selected bar's key and time signature, with a way into the bar settings
+          (in Properties beside the score on desktop, right here on phones and tablets). */}
+      <KeyTimeSection
+        desktop={desktop}
+        onBarSettings={() => {
+          toggleProperties(true);
+          onClose();
+          // Bring the bar's settings into view in Properties once it has drawn.
+          requestAnimationFrame(() => requestAnimationFrame(scrollToBarSettings));
+        }}
+      />
 
       {/* --- Movements --- */}
       <SetupSection id="movements" title="Movements" summary={movementSummary}>
@@ -317,6 +306,66 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   );
 }
 
+// --- Key and time: the selected bar's key and time signature, and the way to the bar settings ---------
+
+function KeyTimeSection({ desktop, onBarSettings }: { desktop: boolean; onBarSettings: () => void }) {
+  const score = useEditor((s) => s.score);
+  const selection = useEditor((s) => s.selection);
+  const bar = locate(score, selection)?.measureIdx ?? 0;
+  const key = keyAt(score, bar);
+  const time = timeAt(score, bar);
+  const shortKey = `${pretty(keyName(key))} major`;
+  return (
+    <SetupSection id="keytime" title="Key and time" summary={`${shortKey}, ${timeId(time)}`}>
+      {desktop ? (
+        <>
+          <p className="setup-note">At bar {barNumber(score, bar)}. A change starts at the selected bar and runs until the next change.</p>
+          <dl className="keytime">
+            <div className="keytime-item">
+              <dt>Key signature</dt>
+              <dd>{keyLabel(key)}</dd>
+              <button type="button" className="btn keytime-change" aria-label="Change key signature" onClick={() => openBarDialog('key')}>
+                Change…
+              </button>
+            </div>
+            <div className="keytime-item">
+              <dt>Time signature</dt>
+              <dd>{timeLabel(time)}</dd>
+              <button type="button" className="btn keytime-change" aria-label="Change time signature" onClick={() => openBarDialog('time')}>
+                Change…
+              </button>
+            </div>
+          </dl>
+          <div className="keytime-more">
+            <button type="button" className="btn" onClick={onBarSettings}>
+              Open bar settings
+            </button>
+            <p className="setup-note">Barlines, repeats, endings, clef changes and breaks, in the Properties panel beside the score.</p>
+          </div>
+        </>
+      ) : (
+        // Phones and tablets have no Properties panel: the selected bar's settings are here, key and time first.
+        <BarSettings />
+      )}
+    </SetupSection>
+  );
+}
+
+/** Scroll Properties (only its own scrolling area, not the page) so the bar's settings are at the top. */
+function scrollToBarSettings() {
+  const target = document.querySelector<HTMLElement>('.props-bar')?.closest<HTMLElement>('.props-section');
+  let box = target?.parentElement;
+  while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+  if (!target || !box) return;
+  box.scrollTo({ top: box.scrollTop + target.getBoundingClientRect().top - box.getBoundingClientRect().top, behavior: 'smooth' });
+}
+
+const pretty = (s: string) => s.replace('#', '♯').replace('b', '♭');
+
+function timeLabel(t: TimeSig): string {
+  return t.symbol === 'common' ? 'Common time (4/4)' : t.symbol === 'cut' ? 'Cut time (2/2)' : `${t.beats}/${t.beatType}`;
+}
+
 // --- Guitar and rhythm section: tablature, tuning, chord diagrams --------------------------------------
 
 function GuitarSection({ instruments }: { instruments: Score['parts'] }) {
@@ -415,10 +464,8 @@ function ReviewSection() {
 
 // --- Collapsible sections ---------------------------------------------------------------------------
 
-/** Which sections are open. The most used start open; the choice lasts while the app is open. */
-const sectionOpen: Record<string, boolean> = { instruments: true, bar: true, view: false, midi: false, movements: false };
-// Guitar and rhythm section: folded until opened.
-sectionOpen.guitar = false;
+/** Which sections are open: Instruments starts open and the rest folded; the choice lasts while the app is open. */
+const sectionOpen: Record<string, boolean> = { instruments: true };
 
 /** A setup section that folds away under its heading (a native details element: keyboard and screen readers get it for free). */
 // --- Percussion: the selected staff's drum map, each sound a button that writes it --------------------
@@ -458,7 +505,7 @@ function SetupSection({ id, title, summary, children }: { id: string; title: str
   return (
     <details
       className="setup-section"
-      open={sectionOpen[id] ?? true}
+      open={sectionOpen[id] ?? false}
       onToggle={(e) => {
         sectionOpen[id] = e.currentTarget.open;
       }}

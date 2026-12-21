@@ -77,6 +77,119 @@
     display: none;
   }
 
+  /* With a mouse (SidePanel.tsx SplitPanel): the keypad and Properties scroll apart, split by a bar. */
+  .side-panel-keys-pane {
+    flex: none;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-high) transparent;
+  }
+
+  .side-panel-keys-pane[hidden] {
+    display: none;
+  }
+
+  /* Properties hidden: the keypad has the panel to itself. */
+  .side-panel.is-split > .side-panel-keys-pane:last-child {
+    flex: 1 1 0;
+  }
+
+  .side-panel-props {
+    background: var(--surface);
+  }
+
+  .side-panel-split {
+    position: relative;
+    flex: none;
+    display: flex;
+    align-items: stretch;
+    height: 18px;
+    background: var(--ink);
+    border-top: 1px solid var(--ink-deep);
+    border-bottom: 1px solid var(--ink-deep);
+  }
+
+  /* The handle fills the bar; a short grip in the middle shows it drags. */
+  .side-panel-split-handle {
+    flex: 1 1 auto;
+    position: relative;
+    cursor: row-resize;
+    touch-action: none;
+  }
+
+  .side-panel-split-handle::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 36px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--ink-high);
+    transform: translate(-50%, -50%);
+  }
+
+  /* A taller grab area than the bar shows. */
+  .side-panel-split-handle::after {
+    content: '';
+    position: absolute;
+    inset: -5px 0;
+  }
+
+  .side-panel-split-handle:hover::before,
+  .side-panel-split-handle:active::before {
+    background: var(--brass);
+  }
+
+  .side-panel-split-handle:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--brass);
+  }
+
+  .side-panel-fold {
+    flex: none;
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 32px;
+    padding: 0 8px;
+    border: 0;
+    background: none;
+    color: var(--on-ink-dim);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .side-panel-fold:hover {
+    color: var(--on-ink);
+    background: var(--ink-raised);
+  }
+
+  .side-panel-fold:focus-visible {
+    outline-offset: -2px;
+  }
+
+  /* Folded: the bar is a header that brings the keypad back. */
+  .side-panel-split.is-folded {
+    height: auto;
+    border-top: 0;
+  }
+
+  .side-panel-split.is-folded .side-panel-fold {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+    min-height: 32px;
+    padding: 0 12px;
+    font-weight: 600;
+  }
+
   /* The keypad sits in the panel: no longer a floating card. Help joins the guide line, so the categories get a row of their own. */
   .side-panel .keypad {
     position: static;
@@ -101,19 +214,15 @@
     margin-bottom: 6px;
   }
 
+  /* Six categories share one row at the panel's usual width; seven (strings and drums), or a
+   * narrowed panel, wrap to a second row rather than shrink the type below 14px. */
   .side-panel .keypad-tabs {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .side-panel .keypad-tab {
     flex: 1 1 auto;
-    padding: 0 3px;
-    font-size: 12.5px;
-  }
-
-  /* Seven categories (a score with strings and drums) need the smaller type to share the row. */
-  .side-panel .keypad-tabs:has(.keypad-tab:nth-child(7)) .keypad-tab {
-    font-size: 11.5px;
+    padding: 0 1px;
   }
 
   /* Drag the panel's left edge to resize it. */
@@ -168,12 +277,13 @@
     display: flex;
     align-items: center;
     gap: 2px;
-    height: 26px;
+    height: 32px;
     padding: 0 6px;
     background: var(--ink);
-    color: var(--on-ink-dim);
+    /* Read constantly: 14px in a light grey that keeps well above AA (4.5:1) on the ink. */
+    color: var(--on-ink-soft);
     border-top: 1px solid var(--ink-deep);
-    font-size: 12px;
+    font-size: 14px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
     overflow: hidden;
@@ -187,7 +297,7 @@
     flex: none;
     display: inline-flex;
     align-items: center;
-    height: 22px;
+    height: 26px;
     padding: 0 8px;
     border: 0;
     border-radius: 5px;
@@ -211,7 +321,7 @@
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
-    line-height: 22px;
+    line-height: 26px;
     color: var(--on-ink);
   }
 
@@ -314,9 +424,9 @@
 
   .status-item.status-zoom-step {
     justify-content: center;
-    width: 22px;
+    width: 26px;
     padding: 0;
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1;
   }
 
@@ -333,7 +443,7 @@
 
   .status-item.status-zoom-value {
     justify-content: flex-end;
-    min-width: 46px;
+    min-width: 52px;
     padding: 0 6px;
   }
 
@@ -382,7 +492,7 @@
 .workspace.is-wide .side-panel .keypad-tab {
   height: 44px;
   padding: 0 4px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .workspace.is-wide .side-panel .keypad-help {
@@ -393,10 +503,10 @@
 /* --- Status bar: the voice chip (the voice of the selection, in its colour; click for the next voice) --- */
 @media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
   .status-item.status-voice {
-    height: 18px;
+    height: 22px;
     margin: 0 4px;
-    padding: 0 7px;
-    border-radius: 9px;
+    padding: 0 8px;
+    border-radius: 11px;
     font-weight: 600;
     color: #fff;
     background: var(--voice1);
