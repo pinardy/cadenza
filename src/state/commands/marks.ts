@@ -17,7 +17,9 @@ import { setGuitarOptions, setSlashes, type GuitarOptions, isFretted, tuningOf }
 import { hasTech, stepPosition, techOnAll, toggleTech, type GuitarKey } from '../../model/guitarTech';
 import * as edit from '../../model/edit';
 import * as lines from '../../model/lines';
+import { capoTuning } from '../../model/chordView';
 import { articulateFilteredSelection } from './filters';
+import { capoOnStaff } from './chordView';
 import { apply, applyRange, editRange, markSelected, notify, spanOverRange } from './shared';
 
 export function articulation(mark: Articulation): void {
@@ -318,7 +320,7 @@ export function guitarTech(key: GuitarKey): void {
         if (key === 'position') {
           const part = parts[0];
           if (!part || !isFretted(part.instrument)) return false;
-          for (const e of events) if (e.pitches.length) stepPosition(e, tuningOf(part));
+          for (const e of events) if (e.pitches.length) stepPosition(e, capoTuning(tuningOf(part), capoOnStaff(store.get(), part.id)));
         } else techOnAll(events, key);
       });
     });
@@ -335,7 +337,7 @@ export function guitarTech(key: GuitarKey): void {
       notify(`${key === 'slide' ? 'A slide' : 'A hammer-on or pull-off'} goes to the next note in the voice. Write a note there first.`);
     }
   }
-  const result = toggleTech(score, target, key);
+  const result = toggleTech(score, target, key, capoOnStaff(store.get(), target.partId));
   if (!result) {
     if (key === 'position') notify('This note or chord has no other place on the neck.');
     return;

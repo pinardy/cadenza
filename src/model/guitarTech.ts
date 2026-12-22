@@ -8,6 +8,7 @@
  * note; a run of notes that carry one is drawn as one line (P.M. - - - -).
  */
 import type { EditResult } from './edit';
+import { capoTuning } from './chordView';
 import { fretEvent, fretOptions, isFretted, tuningOf, type Tuning } from './guitar';
 import { nextInVoice } from './gliss';
 import { midi } from './pitch';
@@ -135,8 +136,8 @@ export function stepPosition(ev: NoteEvent, tuning: Tuning): void {
   tidy(ev);
 }
 
-/** Change the technique for `key` on the selected note. Null when it is not a note. */
-export function toggleTech(src: Score, sel: Selection, key: GuitarKey): EditResult | null {
+/** Change the technique for `key` on the selected note (`capo`: the capo its tablature shows). Null when it is not a note. */
+export function toggleTech(src: Score, sel: Selection, key: GuitarKey, capo = 0): EditResult | null {
   const loc = locate(src, sel);
   if (!loc || !loc.event.pitches.length) return null;
   const score = fork(src);
@@ -145,7 +146,7 @@ export function toggleTech(src: Score, sel: Selection, key: GuitarKey): EditResu
   if (key === 'position') {
     if (!isFretted(part.instrument)) return null;
     const before = JSON.stringify(ev.gtr ?? null);
-    stepPosition(ev, tuningOf(part));
+    stepPosition(ev, capoTuning(tuningOf(part), capo));
     if (JSON.stringify(ev.gtr ?? null) === before) return null;
   } else stepTech(ev, key);
   return { score, selection: sel };

@@ -28,6 +28,7 @@ import { isFretted } from '../model/guitar';
 import { isPercussion } from '../model/percussion';
 import { INTERVALS, intervalOrdinal } from '../model/intervals';
 import { layoutKeyOf, SCORE_LAYOUT, viewLayout } from '../model/layouts';
+import { openSetupAt } from './setupTarget';
 import { STAFF_SIZES, type StaffSizeId } from '../model/pages';
 import { MARKER_LABELS, type BarlineKind } from '../model/structure';
 import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../model/types';
@@ -270,6 +271,14 @@ export const ACTION_LIST: MenuAction[] = [
   }),
   a('view.pageView', 'Page view', () => cmd.setPageSettings({ pageView: true }), { checked: (c) => c.s.page.pageView, radio: true, terms: 'pages layout' }),
   a('view.continuous', 'Continuous view', () => cmd.setPageSettings({ pageView: false }), { checked: (c) => !c.s.page.pageView, radio: true, terms: 'scroll panorama layout' }),
+  // Capo and number charts: how this view shows its chords.
+  a('view.chordsTyped', 'As typed (C, Am7)', () => cmd.setChordView({ as: undefined }), { checked: (c) => !cmd.shownChordView(c.s)?.as, radio: true, terms: 'chord symbols letters' }),
+  a('view.chordsNumbers', 'Numbers (1, 6m7)', () => cmd.setChordView({ as: 'numbers' }), { checked: (c) => cmd.shownChordView(c.s)?.as === 'numbers', radio: true, terms: 'chord symbols nashville number chart degrees' }),
+  a('view.chordsRoman', 'Roman numerals (I, vi7)', () => cmd.setChordView({ as: 'roman' }), { checked: (c) => cmd.shownChordView(c.s)?.as === 'roman', radio: true, terms: 'chord symbols harmony degrees' }),
+  a('view.capo', 'Capo…', (c) => {
+    openSetupAt('guitar');
+    c.app.setup();
+  }, { terms: 'guitar ukulele chord shapes fret chords' }),
   a('view.noteNamesOff', 'No note names', () => cmd.setNoteNames('off'), { checked: (c) => c.s.noteNames === 'off', radio: true, terms: 'letters teaching' }),
   a('view.noteNamesInside', 'In the noteheads', () => cmd.setNoteNames('inside'), { checked: (c) => c.s.noteNames === 'inside', radio: true, terms: 'note names letters teaching' }),
   a('view.noteNamesBeside', 'Beside the notes', () => cmd.setNoteNames('beside'), { checked: (c) => c.s.noteNames === 'beside', radio: true, terms: 'note names letters teaching' }),
@@ -552,6 +561,7 @@ export const MENUS: TopMenu[] = [
       SEP,
       'view.pageView',
       'view.continuous',
+      { sub: 'chordView', label: 'Chord symbols', items: ['view.chordsTyped', 'view.chordsNumbers', 'view.chordsRoman', SEP, 'view.capo'] },
       { sub: 'noteNames', label: 'Note names', items: ['view.noteNamesOff', 'view.noteNamesInside', 'view.noteNamesBeside'] },
       'view.colourVoices',
       SEP,

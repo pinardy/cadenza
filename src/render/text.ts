@@ -3,7 +3,8 @@
  * chord line per staff, placed clear of the notes, dynamics and hairpins on that system.
  */
 import { Annotation, type Modifier, type RenderContext, type StaveNote } from './vexflow';
-import { chordDisplay } from '../model/chords';
+import type { ChordLook } from '../model/chordView';
+import { chordRoomText, isCapoText, lookOf } from './chordLooks';
 import { DYNAMIC_GLYPHS } from './glyphs';
 import { drawStringNumber } from './stringmarks';
 import { CLEF_BOTTOM_LINE, diatonic } from '../model/pitch';
@@ -51,7 +52,7 @@ export function addTextRoom(ev: NoteEvent, note: StaveNote): void {
     .map((l) => `${l.text}${l.hyphen ? ' – ' : ' '}`)
     .sort((a, b) => b.length - a.length)[0];
   if (sung) note.addModifier(spacer(sung, LYRIC_PT, false), 0);
-  if (ev.chordSymbol) note.addModifier(spacer(`${ev.chordSymbol}  `, CHORD_PT, true), 0);
+  if (ev.chordSymbol) note.addModifier(spacer(`${chordRoomText(ev)}  `, CHORD_PT, true), 0);
   // Theory tools: room for a Roman numeral or the stacks of figured bass (one stand-in, the wider), in digits' widths.
   const romanChars = ev.roman ? ev.roman.replace(/\d/g, '').length + (/\d/.test(ev.roman) ? 0.8 : 0) : 0;
   const figureChars = ev.figuredBass && ev.pitches.length ? ev.figuredBass.split('-').length * 1.4 : 0;
@@ -253,6 +254,8 @@ export class SystemText {
   // --- Lines and ornaments: pedal marks as bracket lines ---
   /** Set before draw() to draw pedal marks as brackets: whether each staff's pedal is down at the start of the system, and where the system's notes begin and end. */
   pedalLine: { held: boolean[]; left: number; right: number } | null = null;
+  /** Set before draw(): the chord diagrams that will stand over each staff's chord symbols. */
+  diagrams: { pi: number; x: number; h: number }[] = [];
   /** After draw(): whether each staff's pedal is still down at the end of the system. */
   pedalHeldAfter: boolean[] = [];
   /** After draw(): the baseline of the lowest dynamics, pedal mark or lyric under each staff (-Infinity when none). */
@@ -373,7 +376,7 @@ export class SystemText {
       // Layout quality: chord symbols share a line, just clear of the ink under each of them.
       const chordItems = this.placed[pi].filter((p) => p.ev.chordSymbol);
       if (sky && chordItems.length) {
-        const spans = chordItems.map((p) => ({ left: p.note.getNoteHeadBeginX(), right: p.note.getNoteHeadBeginX() + chordWidth(ctx, p.ev.chordSymbol as string) }));
+        const spans = chordItems.map((p) => ({ left: p.note.getNoteHeadBeginX(), right: p.note.getNoteHeadBeginX() + chordWidth(ctx, lookOf(p.ev)) }));
         chordY = Math.min(top - room.chordGap[pi], lineAbove(sky, spans, Infinity, 3, 6));
         for (const sp of spans) sky.add({ x: sp.left, y: chordY - 13, w: sp.right - sp.left, h: 16 });
       }
@@ -403,7 +406,7 @@ export class SystemText {
         if (!p.ev.chordSymbol) continue;
         // Drag items: a chord symbol moves anywhere by hand.
         openItem(ctx, itemKey('chord', p.ev.id), p.ev.offsets?.chord);
-        drawChord(ctx, p.ev.chordSymbol, p.note.getNoteHeadBeginX(), chordY);
+        drawChord(ctx, lookOf(p.ev), p.note.getNoteHeadBeginX(), chordY);
         closeItem(ctx);
       }
       for (const p of items) if (p.ev.exprText) drawExpression(ctx, p, this.markBoxes[pi] ?? [], sky);
@@ -464,6 +467,9 @@ export class SystemText {
       );
       if (sky) for (const t of taken) sky.add({ x: t.left, y: y - 16, w: t.right - t.left, h: 20 });
       const momentX = (pi: number, m: number, tick: number) => this.momentX(pi, m, tick);
+      // Capo: "Capo 3" goes over the chord diagrams, which are drawn later.
+      for (const d of this.diagrams)
+        if (this.free.some((f) => f.pi === d.pi && isCapoText(f.text.id))) skies[d.pi]?.add({ x: d.x, y: out[d.pi].chordY - 17 - d.h, w: 36, h: d.h });
       this.freeBoxes = drawFreeTexts(ctx, { free: this.free, highest: this.highest, room: this.room, belowY: this.freeBelowY, momentX, skies }, lines, out, [...taken, ...this.reserved]);
     }
     // Layout quality: the text lines under each staff count as ink, so the system's height takes them in.
@@ -784,11 +790,10 @@ export function exprTextWidth(ctx: RenderContext, text: string): number {
 }
 
 /** Layout quality: how wide a chord symbol is drawn (roughly: its text at full size). */
-function chordWidth(ctx: RenderContext, text: string): number {
+function chordWidth(ctx: RenderContext, look: ChordLook): number {
   ctx.save();
   ctx.setFont('Academico', CHORD_PT);
-  const shown = chordDisplay(text);
-  const w = ctx.measureText(shown ? `${shown.root}${shown.quality}${shown.bass ? `/${shown.bass}` : ''}` : text).width;
+  const w = look.pieces.reduce((sum, p) => sum + ctx.measureText(typeof p === 'string' ? p : `${p.root}${p.quality}${p.bass ? `/${p.bass}` : ''}`).width, 0);
   ctx.restore();
   return w;
 }
@@ -886,17 +891,25 @@ function run(ctx: RenderContext, text: string, x: number, y: number, pt: number)
   return x;
 }
 
-function drawChord(ctx: RenderContext, text: string, x: number, y: number): void {
+/** The gap between a sounding chord and the shape in brackets after it. */
+const CHORD_GAP_X = 4;
+
+function drawChord(ctx: RenderContext, look: ChordLook, x: number, y: number): void {
   ctx.save();
-  const shown = chordDisplay(text);
-  if (!shown) run(ctx, text, x, y, CHORD_PT);
-  else {
+  let at = x;
+  for (const shown of look.pieces) {
+    if (typeof shown === 'string') {
+      // SVG drops a space at the start of a text, so it is left as a gap.
+      const words = shown.trimStart();
+      at = run(ctx, words, at + (shown.length - words.length) * CHORD_GAP_X, y, CHORD_PT);
+      continue;
+    }
     // The quality's letters (m, maj, sus) stay full size; its figures (7, ♭5, add9) are raised and smaller.
     const head = /^[^\d(]*/.exec(shown.quality)?.[0] ?? '';
     const figures = shown.quality.slice(head.length);
-    let at = run(ctx, shown.root + head, x, y, CHORD_PT);
+    at = run(ctx, shown.root + head, at, y, CHORD_PT);
     if (figures) at = run(ctx, figures, at + 0.5, y - 5, CHORD_SMALL_PT);
-    if (shown.bass) run(ctx, shown.bass, at + 1, y, CHORD_PT);
+    if (shown.bass) at = run(ctx, shown.bass, at + 1, y, CHORD_PT);
   }
   ctx.restore();
 }

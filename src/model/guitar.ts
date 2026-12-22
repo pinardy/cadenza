@@ -489,10 +489,10 @@ export function setGuitarOptions(src: Score, partId: string, patch: GuitarOption
 /**
  * Tidy string numbers read from a file with tablature (where every note names its string): keep a
  * single note's string only where it differs from the one tablature would choose. Chords lose it.
+ * `tuning` is the part's own, or the one a capo makes of it.
  */
-export function dropDefaultStrings(part: Part): void {
+export function dropDefaultStrings(part: Part, tuning = tuningOf(part)): void {
   if (!tabMode(part)) return;
-  const tuning = tuningOf(part);
   for (const measure of part.measures)
     for (const events of [measure.events, measure.voice2, measure.voice3, measure.voice4])
       for (const ev of events ?? []) {

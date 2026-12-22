@@ -385,6 +385,24 @@
   }
 }
 
+/* Capo and number charts: which chord the box holds, over it in the score, or in the bar on a touch screen. */
+.chord-entry-note {
+  margin: 0;
+  font: 500 13px/1.3 var(--ui, system-ui, sans-serif);
+}
+
+.text-entry .chord-entry-note {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: 280px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--on-ink);
+}
+
 /* Text and string markings: quick choices in the text box. */
 /* Common words above the text box: tap one to use it. */
 .text-chips {

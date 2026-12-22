@@ -19,6 +19,7 @@ export * from './commands/filters';
 export * from './commands/findReplace';
 export * from './commands/tools';
 export * from './commands/view';
+export * from './commands/chordView';
 export * from './commands/playback';
 export * from './commands/files';
 export * from './commands/reinput';

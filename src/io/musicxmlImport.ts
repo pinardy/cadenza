@@ -48,6 +48,8 @@ import { rehearsalLetter } from '../model/textmarks';
 import type { BarRepeat, NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
 // Drag items
 import type { ItemOffsets, Offset, OffsetKind } from '../model/types';
+import { capoTuning } from '../model/chordView';
+import { readCapo, readChordViews } from './chordViewXml';
 import { dropDefaultStrings, isFretted, isFrettedBass, tuningOf, tuningsFor } from '../model/guitar';
 // Guitar techniques
 import { readGuitarTech, readTabString, settleGuitarTech } from './guitarXml';
@@ -1130,12 +1132,16 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   const bars: BarAttrs[] = [];
   const parts: Part[] = [];
   const written: { parts: Part[]; transposition: Transposition }[] = [];
+  const capos = new Map<string, number>();
 
   const partEls = Array.from(root.children).filter((c) => c.tagName === 'part');
   partEls.forEach((partEl, partNo) => {
     const id = partEl.getAttribute('id') ?? '';
     const read = readPart(partEl, partNo, names.get(id) ?? '', bars, counts, hasBrackets, unpitched.get(id));
     parts.push(...read.parts);
+    // Capo: from the part's <staff-details>.
+    const capo = readCapo(partEl);
+    if (capo) for (const p of read.parts) capos.set(p.id, capo);
     tempo ??= read.tempo;
     if (read.transposition) written.push({ parts: read.parts, transposition: read.transposition });
   });
@@ -1201,13 +1207,13 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   // The score stores sounding pitch.
   for (const w of written) for (const part of w.parts) partToConcert(score, part, w.transposition);
   // Guitar and rhythm section: string numbers that only repeat the tab's own choice are dropped.
-  for (const part of parts) dropDefaultStrings(part);
+  for (const part of parts) dropDefaultStrings(part, capoTuning(tuningOf(part), capos.get(part.id)));
   // Staves: the rests around cue notes are cue rests (not drawn).
   // Lines and ornaments: notes under octave lines are written an octave off; the score keeps sounding pitch.
   const lined = normalizeLines(score);
   for (const part of lined.parts) hideOctaves(lined, part);
   if (/<pedal\b[^>]*\bline="yes"/.test(source) && !/<pedal\b[^>]*\bsign="yes"/.test(source)) lined.pedalLines = true;
-  const done = readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined))));
+  const done = readChordViews(root, readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined)))), capos);
   // Stems and beams: only what differs from automatic is kept.
   // The score as drawn is worked out from a copy, and is itself a copy it may write to: `done` is changed in
   // place here, and the drawing remembers bars at written pitch by the bar they came from.

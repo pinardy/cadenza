@@ -6,6 +6,8 @@ import { eventTicks, TICKS_PER_QUARTER, tupletStack } from '../model/durations';
 import { kindOf, parseChord } from '../model/chords';
 import { samePitch, spellMidi } from '../model/pitch';
 import { fretEvent, tabMode, tuningOf, type FretPos } from '../model/guitar';
+import { capoTuning } from '../model/chordView';
+import { capoOf, chordViewsXml } from './chordViewXml';
 // Guitar techniques
 import { guitarHeadXml, guitarTechXml } from './guitarXml';
 import { titleCreatorsXml, titleCreditsXml } from './titleXml';
@@ -385,7 +387,7 @@ function attributesXml(score: Score, m: number, block: Part[], unit: number): st
       if (tab === 'only') xml += `<clef${number}><sign>TAB</sign><line>5</line></clef>`;
       else xml += `<clef${number}><sign>${c.sign}</sign><line>${c.line}</line>${c.octave ? `<clef-octave-change>${c.octave}</clef-octave-change>` : ''}</clef>`;
     });
-    block.forEach((part, si) => (xml += staffDetailsXml(part, block.length > 1 ? si + 1 : null)));
+    block.forEach((part, si) => (xml += staffDetailsXml(part, block.length > 1 ? si + 1 : null, capoOf(score, part))));
     // Percussion: a single-line staff says so.
     block.forEach((part, si) => {
       if (staffLines(part.instrument) === 1) xml += `<staff-details${block.length > 1 ? ` number="${si + 1}"` : ''}><staff-lines>1</staff-lines></staff-details>`;
@@ -541,7 +543,8 @@ export function toMusicXml(stored: Score, movement?: { number: number; title: st
   tabFrets = new Map();
   for (const part of playedRepeats(stored).parts) {
     if (!tabMode(part)) continue;
-    const tuning = tuningOf(part);
+    // With a capo, frets count from it.
+    const tuning = capoTuning(tuningOf(part), capoOf(stored, part));
     for (const measure of part.measures) for (const v of VOICES) for (const ev of voiceEvents(measure, v) ?? []) if (ev.pitches.length) tabFrets.set(ev.id, fretEvent(ev, tuning));
   }
   // Braced staves become one MusicXML part with several staves.
@@ -563,7 +566,7 @@ export function toMusicXml(stored: Score, movement?: { number: number; title: st
   xml += '  <identification>\n';
   if (score.composer) xml += `    <creator type="composer">${esc(score.composer)}</creator>\n`;
   xml += titleCreatorsXml(score);
-  xml += '    <encoding><software>Cadenza</software></encoding>\n  </identification>\n';
+  xml += '    <encoding><software>Cadenza</software></encoding>\n' + chordViewsXml(score) + '  </identification>\n';
   xml += titleCreditsXml(score);
   xml += '  <part-list>\n';
   partBlocks.forEach((block, i) => {
@@ -679,10 +682,10 @@ function printXml(score: Score, m: number, block: Part[] = [], bi = 0): string {
 /** String and fret of each note of each event on a tab staff, by event id (set while exporting). */
 let tabFrets = new Map<string, (FretPos | null)[]>();
 
-/** <staff-details>: the tuning of a fretted part (and six or four lines when it shows tablature only). */
-function staffDetailsXml(part: Part, staff: number | null): string {
+/** <staff-details>: the tuning and capo of a fretted part (and six or four lines when it shows tablature only). */
+function staffDetailsXml(part: Part, staff: number | null, capo: number): string {
   const mode = tabMode(part);
-  if (!mode) return '';
+  if (!mode && !capo) return '';
   const strings = tuningOf(part).strings;
   const lines = mode === 'only' ? `<staff-lines>${strings.length}</staff-lines>` : '';
   const tunings = strings
@@ -691,7 +694,7 @@ function staffDetailsXml(part: Part, staff: number | null): string {
       return `<staff-tuning line="${i + 1}"><tuning-step>${p.step}</tuning-step>${p.alter ? `<tuning-alter>${p.alter}</tuning-alter>` : ''}<tuning-octave>${p.octave}</tuning-octave></staff-tuning>`;
     })
     .join('');
-  return `<staff-details${staff ? ` number="${staff}"` : ''}>${lines}${tunings}</staff-details>`;
+  return `<staff-details${staff ? ` number="${staff}"` : ''}>${lines}${tunings}${capo ? `<capo>${capo}</capo>` : ''}</staff-details>`;
 }
 
 /** <measure-style><slash>: where slash bars start and stop on each staff. */
