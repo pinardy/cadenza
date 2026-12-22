@@ -53,6 +53,8 @@ interface Live {
   amp: GainNode;
   stopAt: number;
   sources: AudioScheduledSourceNode[];
+  /** The note it plays (only kept for audio stems, see Synth.playAs). */
+  note?: PlayNote;
 }
 
 /** Seeded noise so offline renders come out the same every time. */
@@ -183,16 +185,35 @@ export class Synth {
     this.live = this.live.filter((v) => v.stopAt > at);
     while (this.live.length >= this.maxVoices) {
       const old = this.live.shift() as Live;
-      old.amp.gain.cancelScheduledValues(at);
-      old.amp.gain.setTargetAtTime(0, at, 0.015);
-      for (const s of old.sources) {
-        try {
-          s.stop(at + 0.08);
-        } catch {
-          // Already stopped.
-        }
+      this.cut(old, at);
+      if (old.note) this.cuts?.set(old.note, at);
+    }
+  }
+
+  private cut(old: Live, at: number): void {
+    old.amp.gain.cancelScheduledValues(at);
+    old.amp.gain.setTargetAtTime(0, at, 0.015);
+    for (const s of old.sources) {
+      try {
+        s.stop(at + 0.08);
+      } catch {
+        // Already stopped.
       }
     }
+  }
+
+  // --- Audio stems: a stem has voices to spare where the mix had not, so it is told which to cut ---
+
+  /** Filled in with the notes of playAs() that were cut short to make room, and when. */
+  cuts: Map<PlayNote, number> | null = null;
+
+  /** Play a note as in another rendering, whose `cuts` are given; without them, its own are noted. */
+  playAs(note: PlayNote, at: number, dest: AudioNode, cuts?: Map<PlayNote, number>): void {
+    this.play(note, at, dest);
+    const voice = this.live[this.live.length - 1];
+    voice.note = note;
+    const cutAt = cuts?.get(note);
+    if (cutAt !== undefined) this.cut(voice, cutAt);
   }
 
   private noiseSource(at: number, stopAt: number): AudioBufferSourceNode {

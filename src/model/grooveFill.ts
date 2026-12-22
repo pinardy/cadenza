@@ -104,9 +104,9 @@ export interface GroovePlan {
   unfit: number[];
 }
 
-/** True when a bar of a staff has notes in any voice. */
+/** True when a bar of a staff has notes in any voice, or plays the bars before it (a bar repeat sign). */
 export function hasNotes(measure: Measure | undefined): boolean {
-  return !!measure && voicesOf(measure).some(({ events }) => events.some((e) => e.pitches.length > 0));
+  return !!measure && (!!measure.barRepeat || voicesOf(measure).some(({ events }) => events.some((e) => e.pitches.length > 0)));
 }
 
 /**
@@ -309,6 +309,7 @@ export function fillGroove(src: Score, spot: GrooveSpot, opts: GrooveOptions): {
     measure.events = hands;
     for (const v of VOICES) if (v !== 1) setVoiceEvents(measure, v, v === 2 && feet ? feet : undefined);
     delete measure.slash;
+    delete measure.barRepeat;
     for (const { tick, marks } of kept) {
       // The stroke or rest at that moment, or the one sounding then.
       let at = 0;

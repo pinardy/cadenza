@@ -220,7 +220,7 @@ export const ACTION_LIST: MenuAction[] = [
     detail: 'Your scores are kept in this browser as you work. Save a file to keep a copy or share it.',
   }),
   k('saveAs', 'Save as…', { disabled: needFiles, hidden: (c) => !c.saveInPlace }),
-  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav png jpg jpeg svg' }),
+  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav stems backing practice track minus one png jpg jpeg svg' }),
   // Share: only where this browser can share files.
   a('file.share', 'Share…', () => openShare(), { disabled: needFiles, hidden: () => !canShareFiles(), terms: 'send pdf musicxml midi mp3' }),
   // Share link: the score itself in a link (src/io/shareLink.ts). Any browser can copy one.

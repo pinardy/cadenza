@@ -13,7 +13,7 @@ import { engrave } from '../render/engrave';
 import { addInstrument, closeGrooves, visiblePartIds } from '../state/commands';
 import { hear, stopHearing, writeGroove } from '../state/grooves';
 import { useEditor } from '../state/store';
-import { Choice } from './ExportPanel';
+import { Choice } from './Choice';
 import { Icon } from './icons';
 import { Modal } from './Modal';
 

@@ -484,7 +484,7 @@ export interface PartTarget {
 }
 
 const emptyIn = (part: Part, r: Range, voices?: readonly VoiceNo[]): boolean =>
-  part.measures.slice(r.fromBar, r.toBar + 1).every((m) => voicesOf(m).every(({ voice, events }) => (voices && !voices.includes(voice)) || events.every((e) => !e.pitches.length)));
+  part.measures.slice(r.fromBar, r.toBar + 1).every((m) => !m.barRepeat && voicesOf(m).every(({ voice, events }) => (voices && !voices.includes(voice)) || events.every((e) => !e.pitches.length)));
 
 /** A voice's range on an instrument; null when the instrument cannot take the part. */
 function rangeOn(instrument: string, v: LowerVoice): [number, number] | null {

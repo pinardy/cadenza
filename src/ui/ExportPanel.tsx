@@ -1,8 +1,10 @@
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { MP3_BITRATES, OPUS_BITRATES, opusMime } from '../audio/encodeAudio';
 import { isGroupEnd } from '../model/score';
 import { rangeLabel } from '../model/range';
+import { AudioMakeChoice, audioMakeOf, audioWarning, possible, type AudioChoices, type AudioMakeSettings } from './AudioMakeChoice';
 import {
+  audioChoices,
   canCopyImage,
   copyGraphic,
   exportAudioAs,
@@ -21,6 +23,7 @@ import type { Background } from '../render/exportSvg';
 import type { PdfWhat } from '../io/exportPdfPlan';
 import { sheetLayout, type Imposition, type SheetSize } from '../io/imposition';
 import { PAGE_SIZES, type PageSizeId } from '../model/pages';
+import { Check, Choice } from './Choice';
 import { Modal } from './Modal';
 
 /**
@@ -56,6 +59,7 @@ const last = {
   audio: 'wav' as AudioFormat,
   mp3Kbps: 192,
   opusKbps: 128,
+  make: { what: 'mix', part: null, how: 'without', click: false, countIn: false } as AudioMakeSettings,
   what: 'page' as GraphicsWhat,
   image: 'svg' as 'svg' | 'png' | 'jpg',
   scale: 2 as 1 | 2 | 4,
@@ -76,22 +80,6 @@ const DOUBLE_PAPER: Record<PageSizeId, string> = { a4: 'A3', letter: 'Tabloid, 1
  */
 const sheetFor = (layout: Imposition): SheetSize => (layout === 'booklet' ? 'fit' : 'double');
 
-export function Choice<T extends string | number>({ legend, value, options, onChange }: { legend: string; value: T; options: { id: T; label: string; disabled?: boolean }[]; onChange: (v: T) => void }) {
-  // One name for the group: the arrow keys move between its options, as in any radio group.
-  const name = useId();
-  return (
-    <fieldset className="chips">
-      <legend>{legend}</legend>
-      {options.map((o) => (
-        <label key={String(o.id)} className={`chip${value === o.id ? ' is-on' : ''}${o.disabled ? ' is-disabled' : ''}`}>
-          <input type="radio" name={name} checked={value === o.id} disabled={o.disabled} onChange={() => onChange(o.id)} />
-          {o.label}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
 /** The format: a grid of cards, each with a line on what it is for. */
 function FormatChoice({ value, options, onChange }: { value: Format; options: { id: Format; label: string; detail: string }[]; onChange: (v: Format) => void }) {
   const name = useId();
@@ -111,15 +99,6 @@ function FormatChoice({ value, options, onChange }: { value: Format; options: { 
   );
 }
 
-function Check({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
-  return (
-    <label className={`chip${checked ? ' is-on' : ''}`}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      {children}
-    </label>
-  );
-}
-
 export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const range = useEditor((s) => s.range);
   const hasSelection = useEditor((s) => !!s.selection);
@@ -135,7 +114,9 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const [target, setTargetState] = useState<Target>(() => (last.target && targetOk(last.target) ? last.target : partName ? 'part' : 'score'));
   const [format, setFormat] = useState<Format>(() => (makes(target, last.format) ? last.format : 'pdf'));
   const [compressed, setCompressed] = useState(last.compressed);
-  const [audio, setAudio] = useState<AudioFormat>(last.audio);
+  const [wantedAudio, setAudio] = useState<AudioFormat>(last.audio);
+  const [wantedMake, setMake] = useState(last.make);
+  const [heard, setHeard] = useState<AudioChoices | null>(null);
   const [mp3Kbps, setMp3Kbps] = useState(last.mp3Kbps);
   const [opusKbps, setOpusKbps] = useState(last.opusKbps);
   const [what, setWhat] = useState<GraphicsWhat>(range ? 'passage' : last.what);
@@ -151,6 +132,9 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   const sheet = pdfSheet ?? sheetFor(pdfLayout);
   const [mp3, setMp3] = useState<boolean | null>(null);
   const opus = !!opusMime();
+  const make = possible(wantedMake, heard);
+  // WebM records in real time: far too slow for a file per instrument.
+  const audio = make.what === 'stems' && wantedAudio === 'webm' ? 'wav' : wantedAudio;
 
   useEffect(() => {
     let live = true;
@@ -160,8 +144,18 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
+  // Audio: which instruments are heard, and for how long (only worked out when it is wanted).
+  useEffect(() => {
+    if (format !== 'audio') return;
+    let live = true;
+    void audioChoices().then((c) => live && setHeard(c));
+    return () => {
+      live = false;
+    };
+  }, [format]);
+
   // Keep the choices for next time.
-  Object.assign(last, { target, format, compressed, audio, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, partsPdf, pdfLayout, pdfSheet });
+  Object.assign(last, { target, format, compressed, audio: wantedAudio, make: wantedMake, mp3Kbps, opusKbps, what: what === 'passage' && !range ? last.what : what, image, scale, background, parts, partsPdf, pdfLayout, pdfSheet });
 
   /** A new "what" keeps the format where it can, else goes to PDF, which every choice makes. */
   function setTarget(t: Target) {
@@ -171,7 +165,10 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
 
   const scope = target === 'part' ? 'view' : 'score';
   const pdf: PdfWhat = target === 'parts' ? partsPdf : target === 'part' || !partName ? 'view' : 'score';
-  const audioOk = audio === 'wav' || (audio === 'mp3' ? mp3 === true : opus);
+  const kbps = audio === 'mp3' ? mp3Kbps : opusKbps;
+  const audioMake = audioMakeOf(make, heard);
+  const audioWarns = audioWarning(make, heard, audio, kbps);
+  const audioOk = (audio === 'wav' || (audio === 'mp3' ? mp3 === true : opus)) && !!audioMake && !audioWarns?.stop;
   const passageOk = !!range || hasSelection;
   const graphicsOk = what !== 'passage' || passageOk;
   const partsOk = (parts.musicxml || parts.midi || parts.svg) && (instruments > 0 || parts.full);
@@ -185,7 +182,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
       case 'midi':
         return exportMidiAs({ scope });
       case 'audio':
-        return void exportAudioAs({ format: audio, kbps: audio === 'mp3' ? mp3Kbps : opusKbps });
+        return void (audioMake && exportAudioAs({ format: audio, kbps, make: audioMake }));
       case 'graphics':
         return void exportGraphics({ what, format: image, scale, background: image === 'jpg' ? 'white' : background });
       case 'pdf':
@@ -200,7 +197,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
   // Formats this choice cannot make are left out: say where to find them.
   const elsewhere =
     target !== 'score'
-      ? 'Audio and the Cadenza file are of the whole score: choose Full score for them.'
+      ? 'For audio (one file per instrument too) and the Cadenza file, choose Full score.'
       : partName
         ? `Images are of the view on screen: choose ${partName} part for them, or show the full score.`
         : null;
@@ -251,6 +248,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
 
         {format === 'audio' && (
           <>
+            <AudioMakeChoice value={make} onChange={setMake} heard={heard} />
             <Choice
               legend="Audio format"
               value={audio}
@@ -258,7 +256,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
               options={[
                 { id: 'wav', label: 'WAV' },
                 { id: 'mp3', label: 'MP3', disabled: mp3 === false },
-                { id: 'webm', label: 'WebM (Opus)', disabled: !opus },
+                { id: 'webm', label: 'WebM (Opus)', disabled: !opus || make.what === 'stems' },
               ]}
             />
             {audio !== 'wav' && (
@@ -266,7 +264,7 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
                 <span>Quality</span>
                 <select
                   className="field"
-                  value={audio === 'mp3' ? mp3Kbps : opusKbps}
+                  value={kbps}
                   onChange={(e) => (audio === 'mp3' ? setMp3Kbps : setOpusKbps)(Number(e.target.value))}
                 >
                   {(audio === 'mp3' ? MP3_BITRATES : OPUS_BITRATES).map((k) => (
@@ -279,12 +277,13 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
             )}
             <p className="setup-note">
               {audio === 'wav'
-                ? 'Uncompressed, best quality, large files. The whole score, with the playback instruments.'
+                ? 'Uncompressed, best quality, large files. Made with the playback instruments.'
                 : audio === 'mp3'
                   ? 'Smaller files that play everywhere.'
                   : 'Small files for browsers and most players. Recording takes as long as the music.'}
               {mp3 === false && ' MP3 is not available in this copy of the app.'}
             </p>
+            {audioWarns && <p className="form-error">{audioWarns.text}</p>}
           </>
         )}
 

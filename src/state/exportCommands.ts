@@ -8,6 +8,7 @@
 import { strToU8 } from 'fflate';
 import { hasMp3Encoder, recordOpus } from '../audio/encodeAudio';
 import { encodeMp3InWorker, Mp3Cancelled } from '../audio/mp3Encode';
+import type { PracticeMix, StemSource } from '../audio/stemPlan';
 import { locate } from '../model/score';
 import { titleDetails } from '../model/titlePage';
 import type { Score } from '../model/types';
@@ -88,6 +89,9 @@ export { saveCopy as exportNative } from './saveFile';
 
 export type AudioFormat = 'wav' | 'mp3' | 'webm';
 
+/** What to make: the whole mix, one file per instrument in a zip, or a practice track (see audio/stemPlan.ts). */
+export type AudioMake = { what: 'mix' } | { what: 'stems'; click: boolean; countIn: boolean } | { what: 'practice'; mix: PracticeMix; label: string; click: boolean; countIn: boolean };
+
 let busy = false;
 
 /** Of each format's progress, the share taken by rendering (the rest is encoding or recording). */
@@ -98,10 +102,13 @@ const RENDER_SHARE: Record<AudioFormat, number> = { wav: 1, mp3: 0.7, webm: 0.25
  * stays up for the whole export with the percentage done and Cancel; once dismissed (or replaced by
  * another notice) it is not shown again until the file is saved.
  */
-export async function exportAudioAs(opts: { format: AudioFormat; kbps: number }): Promise<void> {
+export async function exportAudioAs(opts: { format: AudioFormat; kbps: number; make?: AudioMake }): Promise<void> {
   if (busy) return;
   busy = true;
-  const { score } = store.get();
+  const { score, practice } = store.get();
+  const make = opts.make ?? { what: 'mix' };
+  // Clicks sound as the metronome is set (at full volume where it is turned right down).
+  const clicks = make.what === 'mix' ? {} : { click: make.click, countIn: make.countIn, sound: practice.clickSound, volume: practice.clickVolume || 1 };
   const abort = new AbortController();
   let encoding: { cancel(): void } | null = null;
   const actions = [
@@ -113,7 +120,7 @@ export async function exportAudioAs(opts: { format: AudioFormat; kbps: number })
       },
     },
   ];
-  const label = `Making the ${{ wav: 'audio', mp3: 'MP3', webm: 'WebM' }[opts.format]} file…`;
+  const label = make.what === 'stems' ? 'Making a file for each instrument…' : `Making the ${{ wav: 'audio', mp3: 'MP3', webm: 'WebM' }[opts.format]} file…`;
   let shown: EditorState['notice'] = { text: label, kind: 'info', actions };
   store.set({ notice: shown });
   const progress = (fraction: number, note = '') => {
@@ -123,23 +130,35 @@ export async function exportAudioAs(opts: { format: AudioFormat; kbps: number })
   };
   const share = RENDER_SHARE[opts.format];
   try {
+    if (make.what === 'stems') {
+      if (opts.format === 'webm') throw new Error('One file per instrument comes as WAV or MP3.');
+      const [{ renderStems }, { stemNames }, { storedZip }] = await Promise.all([import('../audio/stems'), import('../audio/stemPlan'), import('../io/storedZip')]);
+      let part = '';
+      const files = await renderStems(score, { format: opts.format, kbps: opts.kbps, ...clicks, signal: abort.signal, onStep: (name) => (part = ` (${name})`), onProgress: (f) => progress(f, part) });
+      const names = stemNames(score.title, files.map((f) => f.label), opts.format);
+      download(exportName(score.title, ['Stems'], 'zip'), storedZip(files.map((f, i) => ({ ...f, name: names[i] }))), 'application/zip');
+      notify(`Saved ${files.length} audio file${files.length === 1 ? '' : 's'} in a zip file.`);
+      return;
+    }
     const { renderScoreAudio } = await import('../audio/exportAudio');
-    const { channels, sampleRate } = await renderScoreAudio(score, { onProgress: (f) => progress(f * share), signal: abort.signal });
+    const track = make.what === 'practice' ? { practice: make.mix, ...clicks } : {};
+    const named = make.what === 'practice' ? [make.mix.how === 'without' ? `without ${make.label}` : `${make.label} louder`] : [];
+    const { channels, sampleRate } = await renderScoreAudio(score, { onProgress: (f) => progress(f * share), signal: abort.signal }, track);
     if (opts.format === 'wav') {
       const { encodeWav } = await import('../audio/wav');
-      download(exportName(score.title, [], 'wav'), encodeWav(channels, sampleRate), 'audio/wav');
+      download(exportName(score.title, named, 'wav'), encodeWav(channels, sampleRate), 'audio/wav');
     } else if (opts.format === 'mp3') {
       // MP3: encoded in a worker, its own Cancel ending the job.
       const job = encodeMp3InWorker(channels, sampleRate, opts.kbps, (f) => progress(share + f * (1 - share)));
       encoding = job;
-      download(exportName(score.title, [], 'mp3'), await job.result, 'audio/mpeg');
+      download(exportName(score.title, named, 'mp3'), await job.result, 'audio/mpeg');
     } else {
       // WebM is recorded as it plays, so it takes as long as the music.
       const seconds = Math.round((channels[0]?.length ?? 0) / sampleRate);
       const note = ` (recording takes as long as the music, about ${seconds} seconds)`;
       progress(share, note);
       const blob = await recordOpus(channels, sampleRate, opts.kbps, (f) => progress(share + f * (1 - share), note), abort.signal);
-      download(exportName(score.title, [], 'webm'), new Uint8Array(await blob.arrayBuffer()), 'audio/webm');
+      download(exportName(score.title, named, 'webm'), new Uint8Array(await blob.arrayBuffer()), 'audio/webm');
     }
     notify('Audio file saved.');
   } catch (err) {
@@ -148,6 +167,14 @@ export async function exportAudioAs(opts: { format: AudioFormat; kbps: number })
   } finally {
     busy = false;
   }
+}
+
+/** For the Export dialog: the instruments heard in the mix (each can be a file, or be left out), and its length in seconds. */
+export async function audioChoices(): Promise<{ sources: StemSource[]; seconds: number }> {
+  const { score } = store.get();
+  const [{ audioPlan }, { stemSources }] = await Promise.all([import('../audio/exportAudio'), import('../audio/stemPlan')]);
+  const { notes, seconds } = audioPlan(score);
+  return { sources: stemSources(score, notes), seconds };
 }
 
 /** Whether MP3 can be made here (the encoder package is installed). */
