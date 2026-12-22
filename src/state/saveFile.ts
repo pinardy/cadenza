@@ -6,6 +6,7 @@
 import { download, fileStem, pickFile } from '../io/files';
 import { canSaveInPlace, handleFor, keepHandle, pickOpenHandle, pickSaveHandle, writeText, WriteRefused, type ScoreFileHandle } from '../io/fileAccess';
 import { NATIVE_SCORE } from '../io/fileTypes';
+import { scoreText } from '../model/format';
 import { fileSaved, fileUnlinked } from './fileStatus';
 import { keepStorage } from './persistence';
 import { store } from './store';
@@ -25,7 +26,7 @@ export async function saveScoreFile(as: boolean, copy = false): Promise<void> {
   const { score, scoreId } = store.get();
   const id = scoreId ?? '';
   const name = `${fileStem(score)}.cadenza.json`;
-  const text = JSON.stringify(score);
+  const text = scoreText(score);
   if (!canSaveInPlace()) {
     download(name, text, 'application/json');
     void keepStorage();

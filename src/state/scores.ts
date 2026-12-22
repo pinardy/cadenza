@@ -4,6 +4,7 @@
  */
 import { download, fileStem, parseNative } from '../io/files';
 import { firstSelection, locate, newScore } from '../model/score';
+import { scoreText } from '../model/format';
 import type { Score } from '../model/types';
 import { stopPlayback } from './commands/shared';
 import { setMeta } from './commands/structure';
@@ -330,7 +331,7 @@ export async function restoreScore({ record, wasOpen, history }: Removed): Promi
 }
 
 export async function exportScore(score: Score, kind: 'file' | 'musicxml'): Promise<void> {
-  if (kind === 'file') return download(`${fileStem(score)}.cadenza.json`, JSON.stringify(score), 'application/json');
+  if (kind === 'file') return download(`${fileStem(score)}.cadenza.json`, scoreText(score), 'application/json');
   // MusicXML export is a chunk of its own, fetched when first used.
   const { toMusicXml } = await import('../io/musicxmlExport');
   download(`${fileStem(score)}.musicxml`, toMusicXml(score), 'application/vnd.recordare.musicxml+xml');
@@ -375,6 +376,8 @@ export interface RestoreSummary {
   replaced: number;
   skipped: number;
   damaged: number;
+  /** Left out as they need a newer version of the app. */
+  newer?: number;
   /** Performance: setlists added or replaced. */
   setlists?: number;
 }
@@ -383,7 +386,7 @@ export interface RestoreSummary {
 export async function restoreScores(source: string): Promise<RestoreSummary> {
   if (!library) throw new Error('This browser is not keeping a score library, so a backup cannot be restored here.');
   store.saveNow();
-  const { backup, damaged } = parseBackup(source, (score) => void parseNative(JSON.stringify(score)));
+  const { backup, damaged, newer } = parseBackup(source, (score) => parseNative(JSON.stringify(score)));
   const report = await library.restoreBackup(backup);
   changed();
   // The open score came back newer from the backup: show it (or ask, if there are edits here).
@@ -392,7 +395,7 @@ export async function restoreScores(source: string): Promise<RestoreSummary> {
     if (hasOwnEdits()) store.saveNow();
     else await reloadOpen(null);
   }
-  return { added: report.added.length, replaced: report.replaced.length, skipped: report.skipped.length, damaged, ...(report.setlists ? { setlists: report.setlists } : {}) };
+  return { added: report.added.length, replaced: report.replaced.length, skipped: report.skipped.length, damaged, ...(newer ? { newer } : {}), ...(report.setlists ? { setlists: report.setlists } : {}) };
 }
 
 /** "Added 3 scores. Replaced 1 with a newer copy. Skipped 2 already here." */
@@ -403,6 +406,7 @@ export function restoreMessage(r: RestoreSummary): string {
   if (r.replaced) parts.push(`Replaced ${n(r.replaced)} with a newer copy from the backup.`);
   if (r.skipped) parts.push(`Skipped ${n(r.skipped)} already here (same or newer).`);
   if (r.damaged) parts.push(`Left out ${n(r.damaged)} that could not be read.`);
+  if (r.newer) parts.push(`Left out ${n(r.newer)} made with a newer version of Cadenza: update the app (reload it while online), then restore again.`);
   if (r.setlists) parts.push(`Restored ${r.setlists} setlist${r.setlists === 1 ? '' : 's'}.`);
   return parts.join(' ') || 'The backup has no scores.';
 }

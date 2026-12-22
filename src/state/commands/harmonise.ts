@@ -44,7 +44,7 @@ export function applyHarmony(melody: Melody, chords: PlacedChord[] | null, harmo
 }
 
 /** Play the melody with the chords or the parts, from a tick of the score, without writing anything. */
-export function listenToHarmony(melody: Melody, chords: PlacedChord[] | null, harmony: Harmony | null, from: number, onTick: (tick: number) => void, onEnd: () => void): void {
+export function listenToHarmony(melody: Melody, chords: PlacedChord[] | null, harmony: Harmony | null, from: number, onTick: (tick: number) => void, onEnd: (failed?: boolean) => void): void {
   const s = store.get();
   if (s.playing) stopPlayback();
   const done = harmonised(s.score, melody, chords, harmony);

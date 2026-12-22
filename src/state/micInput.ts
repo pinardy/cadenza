@@ -228,15 +228,24 @@ export async function startMic(mode: MicUse = view.settings.mode, listener?: Mic
     for (const t of stream.getTracks()) t.stop();
     return;
   }
+  let opened: Session;
   try {
-    session = await openSession(mode, stream);
-  } catch {
+    opened = await openSession(mode, stream);
+  } catch (err) {
     for (const t of stream.getTracks()) t.stop();
-    const text = 'The microphone could not be started.';
+    if (ticket !== pending) return;
+    const text = err instanceof SilentClock ? NO_SOUND : 'The microphone could not be started.';
     setView({ phase: 'off', running: null, error: text });
     notify(text, 'error');
     return;
   }
+  if (ticket !== pending) {
+    // Stopped while the sound was starting.
+    for (const t of stream.getTracks()) t.stop();
+    void opened.ctx.close().catch(() => undefined);
+    return;
+  }
+  session = opened;
   session.listener = listener;
   setView({ phase: 'listening' });
   window.addEventListener('keydown', onKeyDown, true);
@@ -273,9 +282,22 @@ class CadenzaMicTap extends AudioWorkletProcessor {
 registerProcessor('cadenza-mic-tap', CadenzaMicTap);
 `;
 
+/** How long the audio clock may take to start, in milliseconds. */
+const START_LIMIT_MS = 4000;
+const NO_SOUND = 'The microphone could not be started, as the sound on this device did not start. Check that speakers or headphones are connected, reload the page, then press Start again.';
+/** The audio clock never started: Firefox with no sound device waits for one for ever. */
+class SilentClock extends Error {}
+
 async function openSession(mode: MicUse, stream: MediaStream): Promise<Session> {
   const ctx = new AudioContext();
-  if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+  if (ctx.state === 'suspended') {
+    const resumed = ctx.resume().catch(() => undefined);
+    await Promise.race([resumed, new Promise((done) => window.setTimeout(done, START_LIMIT_MS))]);
+    if ((ctx.state as AudioContextState) === 'suspended') {
+      void ctx.close().catch(() => undefined);
+      throw new SilentClock();
+    }
+  }
   const source = ctx.createMediaStreamSource(stream);
   const track = stream.getAudioTracks()[0];
   const settings = (track?.getSettings?.() ?? {}) as MediaTrackSettings & { latency?: number };

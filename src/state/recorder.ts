@@ -6,7 +6,7 @@
  * The thinking (pairing keys, quantising, voices, the hand split) is in io/recording.ts.
  */
 import { useSyncExternalStore } from 'react';
-import { player } from '../audio/player';
+import { player, SOUND_FAILED } from '../audio/player';
 import type { QuantiseSettings, TakeEvent } from '../io/recording';
 import { appendBars } from '../model/edit';
 import { barNumber, clefAt, firstSelection, locate } from '../model/score';
@@ -186,7 +186,12 @@ export function startRecording(opts: { playAlong?: boolean } = {}): void {
     heard,
     fromBar,
     (playhead) => store.set({ playhead }),
-    () => finishRecording(),
+    (failed) => {
+      // Without the audio clock the keys played have no times to be written at.
+      if (failed && take) take.events = [];
+      finishRecording();
+      if (failed) notify(SOUND_FAILED, 'error');
+    },
     practice,
   );
   const shift = partShift(score, partId, s.concertPitch);

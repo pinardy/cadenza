@@ -21,6 +21,7 @@
  *    side that is left changes afterwards (then it is written, or brought in, again).
  */
 import { parseNative } from '../io/files';
+import { stamped } from '../model/format';
 import type { Score } from '../model/types';
 
 /** What the last sync saw of one score. */
@@ -105,7 +106,7 @@ export function isFolderScoreFile(name: string): boolean {
 
 /** The text of a score's file in the folder. */
 export function folderFileText(record: { id: string; updatedAt: number; score: Score }, replaces?: string): string {
-  return JSON.stringify({ ...record.score, library: { id: record.id, rev: record.updatedAt, ...(replaces ? { replaces } : {}) } });
+  return JSON.stringify({ ...stamped(record.score), library: { id: record.id, rev: record.updatedAt, ...(replaces ? { replaces } : {}) } });
 }
 
 /** Read a file from the folder: untrusted, so checked like any file the app opens. Throws on a bad one. */

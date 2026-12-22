@@ -299,14 +299,14 @@ export function nextVersionName(versions: Pick<ScoreVersion, 'name'>[]): string 
 }
 
 /** Parse versions from stored data, leaving out anything malformed. `check` throws on a bad score. */
-export function cleanVersions(raw: unknown, check: (score: Score) => void = () => undefined): ScoreVersion[] {
+export function cleanVersions(raw: unknown, check: (score: Score) => Score | void = () => undefined): ScoreVersion[] {
   if (!Array.isArray(raw)) return [];
   const out: ScoreVersion[] = [];
   for (const v of raw as Partial<ScoreVersion>[]) {
     try {
       if (!v || typeof v.id !== 'string' || !v.score) continue;
-      check(v.score);
-      out.push({ id: v.id, name: typeof v.name === 'string' ? v.name : 'Version', at: Number(v.at) || 0, ...(v.auto ? { auto: true } : {}), score: v.score });
+      const score = check(v.score) ?? v.score;
+      out.push({ id: v.id, name: typeof v.name === 'string' ? v.name : 'Version', at: Number(v.at) || 0, ...(v.auto ? { auto: true } : {}), score });
     } catch {
       // A damaged version is left out.
     }

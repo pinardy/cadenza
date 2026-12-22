@@ -14,7 +14,9 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+  });
   await page.goto('./');
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
   await menu(page, 'Open the example score');

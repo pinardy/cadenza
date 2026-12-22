@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newScore } from '../src/model/score';
+import { FORMAT_VERSION } from '../src/model/format';
 import type { Score } from '../src/model/types';
 import type { ScoreFolder } from '../src/io/folderAccess';
 import { parseNative } from '../src/io/files';
@@ -388,6 +389,25 @@ describe('a sync', () => {
     f.files.delete('Notes.json');
     // The plain score file was not rewritten either.
     expect(f.files.get('Good.json')?.text).toBe(JSON.stringify(titled('Good')));
+  });
+
+  it('leaves a file from a newer app alone, says so, and reads it again once the app is updated', async () => {
+    const a = device();
+    const f = memoryFolder({ 'New.json': JSON.stringify({ ...titled('New'), version: FORMAT_VERSION + 1 }) });
+    const etude = await a.library.create(titled('Etude'));
+    await a.sync(f.folder);
+    const before = f.files.get('New.json')?.text;
+    f.log.length = 0;
+    const report = await a.sync(f.folder);
+    expect(report).toMatchObject({ added: 0, unreadable: 0, newer: 1 });
+    expect(syncMessage(report)).toContain('Skipped 1 file made with a newer version of Cadenza: update the app');
+    expect(f.log.join()).toContain('New.json');
+    expect(f.files.get('New.json')?.text).toBe(before);
+    // A score of the library, changed by a newer app on another device: not written over here.
+    const newer = JSON.stringify({ ...titled('Etude', 30), version: FORMAT_VERSION + 1, library: { id: etude.id, rev: 5 } });
+    f.put('Etude.cadenza.json', newer);
+    expect(await a.sync(f.folder)).toMatchObject({ written: 0, updated: 0, newer: 2 });
+    expect(f.files.get('Etude.cadenza.json')?.text).toBe(newer);
   });
 
   it('never deletes: a deleted score keeps its file, a deleted file keeps its score', async () => {

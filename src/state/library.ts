@@ -6,6 +6,7 @@
 import { isGroupEnd } from '../model/score';
 import { titleDetails } from '../model/titlePage';
 import type { Score } from '../model/types';
+import { NewerFormatError, stamped } from '../model/format';
 import { cleanVersions, mergeVersions, type ScoreVersion } from '../model/versions';
 // Performance: setlists live beside the scores and travel in backups.
 import { cleanSetlist, setlistVerdict, sortSetlists, type Setlist } from '../model/setlists';
@@ -552,8 +553,23 @@ export interface RestoreReport {
   setlists?: number;
 }
 
+/** A record as it goes into a backup, each score saying the version of the app it needs. */
+function forFile(record: ScoreRecord): ScoreRecord {
+  const out = copy(record);
+  const stamp = (of: { score: Score }) => {
+    try {
+      of.score = stamped(of.score);
+    } catch {
+      // Damaged: it goes in as it is, so that it does not stop the backup of the others.
+    }
+  };
+  stamp(out);
+  out.versions?.forEach(stamp);
+  return out;
+}
+
 export function makeBackup(records: ScoreRecord[], now: number = Date.now(), setlists: Setlist[] = []): LibraryBackup {
-  const backup: LibraryBackup = { format: BACKUP_FORMAT, version: 1, exportedAt: now, scores: records.map((r) => copy(r)) };
+  const backup: LibraryBackup = { format: BACKUP_FORMAT, version: 1, exportedAt: now, scores: records.map(forFile) };
   if (setlists.length) backup.setlists = setlists.map((l) => copy(l));
   return backup;
 }
@@ -566,9 +582,9 @@ export function mergeVerdict(existing: ScoreRecord | undefined, incoming: ScoreR
 
 /**
  * Read a backup file. Damaged scores are left out (and counted), so one bad score doesn't block the rest.
- * `check` validates a score (parseNative in the app); it throws on a bad one.
+ * `check` validates a score and may give it back mended (parseNative in the app); it throws on a bad one.
  */
-export function parseBackup(source: string, check: (score: Score) => void): { backup: LibraryBackup; damaged: number } {
+export function parseBackup(source: string, check: (score: Score) => Score | void): { backup: LibraryBackup; damaged: number; newer: number } {
   let data: unknown;
   try {
     data = JSON.parse(source);
@@ -580,31 +596,33 @@ export function parseBackup(source: string, check: (score: Score) => void): { ba
   if (d.version !== 1) throw new Error('This backup was made by a newer version of Cadenza. Update the app, then try again.');
   const scores: ScoreRecord[] = [];
   let damaged = 0;
+  let newer = 0;
   for (const r of d.scores as Partial<ScoreRecord>[]) {
     try {
       if (!r || typeof r.id !== 'string' || !r.id || !r.score) throw new Error('No score.');
-      check(r.score);
+      const score = check(r.score) ?? r.score;
       const updatedAt = Number(r.updatedAt) || 0;
       // Review: versions travel in the backup; a damaged one is left out on its own.
       const versions = cleanVersions(r.versions, check);
       scores.push({
         ...(versions.length ? { versions } : {}),
         id: r.id,
-        title: typeof r.title === 'string' ? r.title : r.score.title,
-        composer: typeof r.composer === 'string' ? r.composer : r.score.composer,
+        title: typeof r.title === 'string' ? r.title : score.title,
+        composer: typeof r.composer === 'string' ? r.composer : score.composer,
         createdAt: Number(r.createdAt) || updatedAt,
         updatedAt,
-        score: r.score,
+        score,
       });
-    } catch {
-      damaged++;
+    } catch (err) {
+      if (err instanceof NewerFormatError) newer++;
+      else damaged++;
     }
   }
   const backup: LibraryBackup = { format: BACKUP_FORMAT, version: 1, exportedAt: Number(d.exportedAt) || 0, scores };
   // Performance: setlists; a damaged one is left out on its own.
   const setlists = (Array.isArray(d.setlists) ? d.setlists : []).map(cleanSetlist).filter((l): l is Setlist => !!l);
   if (setlists.length) backup.setlists = setlists;
-  return { backup, damaged };
+  return { backup, damaged, newer };
 }
 
 export function copyTitle(title: string): string {
