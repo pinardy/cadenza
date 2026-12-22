@@ -13,6 +13,7 @@ import { hasExtraVoices } from '../model/voices';
 import { store, useEditor } from '../state/store';
 import { touch } from '../ui/guide';
 import { Icon } from '../ui/icons';
+import { startTour } from '../state/tour';
 // Theory tools: the part-writing check's marks on the score (and typing text under a note), loaded when shown.
 import { CheckMarks, PlayAlongMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
@@ -676,7 +677,11 @@ export function ScoreView() {
             <button type="button" className="link" onClick={openExample}>
               open the example score
             </button>
-            {touch ? '.' : ' to see a finished page.'}
+            {touch ? '.' : ' to see a finished page.'}{' '}
+            <button type="button" className="link" onClick={startTour}>
+              Take the tour
+            </button>
+            .
           </p>
   ) : null;
   // The Piano key shows only a symbol: it is ringed while the hint points at it (keypad.css).

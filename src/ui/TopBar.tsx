@@ -36,6 +36,7 @@ import { NOTE_GLYPHS } from '../render/glyphs';
 import { useFileStatus } from '../state/fileStatus';
 import { store, useEditor } from '../state/store';
 import { newsDue } from './news';
+import { startTour } from '../state/tour';
 import { ArrangeItems, openArrange } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
@@ -319,6 +320,7 @@ function FileMenu({ onNews, onNew, onSetup, onHelp, onLibrary, onTranspose, onKe
           ))}
           <hr />
           {item('Help and shortcuts', onHelp, hint('help'))}
+          {item('Take the tour', startTour)}
           {item('What’s new…', onNews)}
           {item('Open the example score', openExample)}
           {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}

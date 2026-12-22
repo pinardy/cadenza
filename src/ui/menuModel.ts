@@ -15,6 +15,7 @@
  * makes a checkbox (or, with `radio`, a radio) item. `terms` are other words the search answers to.
  */
 import * as cmd from '../state/commands';
+import { startTour } from '../state/tour';
 import type { EditorState } from '../state/store';
 import type { PencilState } from '../state/pencilMarks';
 import { clearViewMarks, setPencil } from '../state/pencilMarks';
@@ -493,6 +494,7 @@ export const ACTION_LIST: MenuAction[] = [
   // --- Help ---
   k('help', 'Help and shortcuts', { terms: 'manual guide keys' }),
   k('commandSearch', 'Search commands…', { terms: 'find command palette' }),
+  a('help.tour', 'Take the tour', () => startTour(), { terms: 'tutorial guide walkthrough learn getting started introduction onboarding how to' }),
   a('help.news', 'What’s new…', (c) => c.app.news(), { terms: 'whats new features changes update release recent' }),
   a('help.keys', 'Change shortcuts…', (c) => c.app.keys(), { terms: 'keyboard shortcuts rebind keymap' }),
 ];
@@ -692,7 +694,7 @@ export const MENUS: TopMenu[] = [
     id: 'help',
     label: 'Help',
     access: 'H',
-    items: ['help', 'commandSearch', 'help.keys', SEP, 'help.news'],
+    items: ['help', 'help.tour', 'commandSearch', 'help.keys', SEP, 'help.news'],
   },
 ];
 
