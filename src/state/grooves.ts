@@ -6,10 +6,10 @@ import type { Score } from '../model/types';
 import { applyRange, stopPlayback, visiblePartIds } from './commands/shared';
 import { store } from './store';
 
-/** Loop a preview score from its first bar until stopHearing(), as written, whatever the practice settings are. */
-export function hear(preview: Score): void {
+/** Loop a preview score from its first bar until stopHearing(), as written, whatever the practice settings are. `onFail`: the sound could not start. */
+export function hear(preview: Score, onFail: () => void): void {
   stopPlayback();
-  player.play(preview, 0, () => undefined, () => undefined, { ...DEFAULT_PRACTICE, loop: true, loopFrom: 0, loopTo: preview.bars.length - 1 });
+  player.play(preview, 0, () => undefined, onFail, { ...DEFAULT_PRACTICE, loop: true, loopFrom: 0, loopTo: preview.bars.length - 1 });
 }
 
 export function stopHearing(): void {

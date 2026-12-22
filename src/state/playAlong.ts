@@ -31,7 +31,7 @@ import {
   type UnitMark,
 } from '../audio/playAlong';
 import { midiName } from '../audio/pitchDetect';
-import { player } from '../audio/player';
+import { player, SOUND_FAILED } from '../audio/player';
 import { countInClicks, practicePlan, type PracticeSettings } from '../audio/practice';
 import { withChordPlay } from '../model/chordplay';
 import { movementAt } from '../model/movements';
@@ -234,7 +234,12 @@ export async function startPlayAlong(request: AlongRequest): Promise<string | nu
       heard,
       from,
       (playhead) => store.set({ playhead }),
-      () => finishPlayAlong(true),
+      (failed) => {
+        if (!failed) return finishPlayAlong(true);
+        // Nothing was judged: no summary.
+        closePlayAlong();
+        store.set({ notice: { text: SOUND_FAILED, kind: 'error' } });
+      },
       practice,
     );
     r.startMs = player.musicStart() ?? r.startMs;

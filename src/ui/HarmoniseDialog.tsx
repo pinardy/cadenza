@@ -27,6 +27,7 @@ import { rangeLabel, type Range } from '../model/range';
 import { keyAt } from '../model/score';
 import type { Score } from '../model/types';
 import { partShift, writtenChordSymbol } from '../model/written';
+import { SOUND_FAILED } from '../audio/player';
 import { applyHarmony, hearChord, listenToHarmony, stopListening, type Harmony } from '../state/commands/harmonise';
 import { useEditor } from '../state/store';
 import { Radio, staffName } from './ArrangeDialogs';
@@ -159,7 +160,10 @@ export default function HarmoniseDialog({ score, range, onClose }: { score: Scor
     if (harmony === undefined) return;
     setError(null);
     setHeard(from);
-    listenToHarmony(melody, symbols, harmony, from, setHeard, () => setHeard(null));
+    listenToHarmony(melody, symbols, harmony, from, setHeard, (failed) => {
+      setHeard(null);
+      if (failed) setError(SOUND_FAILED);
+    });
   };
 
   function submit(e: FormEvent) {

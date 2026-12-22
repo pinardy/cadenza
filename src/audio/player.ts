@@ -24,6 +24,11 @@ const LOOKAHEAD = 1.2;
 const MAX_OUTPUT_DELAY_MS = 500;
 /** How often the scheduler tops up, in milliseconds. */
 const PUMP_MS = 100;
+/** How long the audio clock may take to start (wireless headphones can need a second or two), in milliseconds. */
+const START_LIMIT_MS = 4000;
+
+/** What to tell the user when the sound could not start. */
+export const SOUND_FAILED = 'The sound could not start. Check that speakers or headphones are connected, then try again.';
 
 class Player {
   private ctx: AudioContext | null = null;
@@ -39,12 +44,17 @@ class Player {
   private clickVolume = DEFAULT_CLICK_VOLUME;
   private raf: number | null = null;
   playing = false;
+  /**
+   * After the sound failed to start: the sample rate to try next. Firefox goes on failing at a rate
+   * that failed once for as long as the page is open, even with a device connected since; at another it starts.
+   */
+  private retryRate: number | null = null;
 
   /** `wake`: resume a suspended context (only from a key press or click, where browsers allow it at once). */
   private ensure(wake = true): { ctx: AudioContext; synth: Synth } {
     if (!this.ctx) {
       const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      this.ctx = new Ctor();
+      this.ctx = this.retryRate ? new Ctor({ sampleRate: this.retryRate }) : new Ctor();
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -16;
       comp.ratio.value = 5;
@@ -108,10 +118,27 @@ class Player {
    * Play from a bar. With practice settings, plays slower or faster, loops a run of bars, clicks a
    * metronome and counts in, all on one look-ahead scheduler. Pause and resume: with `fromTick`, starts
    * at that point of the bar, even inside a loop (the first pass skips what comes before it).
+   *
+   * `onEnd` is told `failed` when the sound never started (no sound device, or the browser refuses
+   * one): say SOUND_FAILED. The next play then starts afresh, so it works once a device is there.
    */
-  play(score: Score, fromMeasure: number, onPosition: (p: PlayPosition) => void, onEnd: () => void, settings?: PracticeSettings, fromTick?: number): void {
+  play(score: Score, fromMeasure: number, onPosition: (p: PlayPosition) => void, onEnd: (failed?: boolean) => void, settings?: PracticeSettings, fromTick?: number): void {
     this.stop();
-    const { ctx, synth } = this.ensure();
+    const fail = () => {
+      this.stop();
+      this.drop();
+      onEnd(true);
+    };
+    let ready: ReturnType<Player['ensure']>;
+    try {
+      ready = this.ensure();
+    } catch {
+      // Told a moment later, as when it goes wrong further on: callers are still setting up. stop() cancels it.
+      this.playing = true;
+      this.timer = window.setTimeout(fail);
+      return;
+    }
+    const { ctx, synth } = ready;
     // Sampled sounds: start fetching this score's packs; the synth covers until each one is ready.
     prepareScore(score);
     const plan: PlayPlan = practicePlan(score, fromMeasure, settings ?? DEFAULT_PRACTICE);
@@ -167,7 +194,20 @@ class Player {
       }
     };
     pump();
-    this.timer = window.setInterval(pump, PUMP_MS);
+    // The clock stands still until the sound device runs; with none it never moves (Firefox).
+    const stood = ctx.currentTime;
+    let waited: number | null = 0;
+    this.timer = window.setInterval(() => {
+      if (waited !== null) {
+        if (ctx.currentTime !== stood) waited = null;
+        else if (!document.hidden) waited += PUMP_MS;
+        if (waited !== null && waited >= START_LIMIT_MS) {
+          fail();
+          return;
+        }
+      }
+      pump();
+    }, PUMP_MS);
 
     let shownPass = -1;
     let nextPos = 0;
@@ -274,6 +314,16 @@ class Player {
     this.bus = null;
     this.mix = null;
     this.synth?.reset();
+  }
+
+  /** Let go of an audio context that will not run: the next sound makes a new one. */
+  private drop(): void {
+    if (this.ctx) this.retryRate = this.ctx.sampleRate - 100;
+    void this.ctx?.close().catch(() => undefined);
+    this.ctx = null;
+    this.master = null;
+    this.synth = null;
+    this.impulse = null;
   }
 }
 

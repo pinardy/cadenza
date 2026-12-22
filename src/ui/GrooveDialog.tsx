@@ -11,6 +11,7 @@ import { realParts } from '../model/staves';
 import type { Score, TimeSig } from '../model/types';
 import { engrave } from '../render/engrave';
 import { addInstrument, closeGrooves, visiblePartIds } from '../state/commands';
+import { SOUND_FAILED } from '../audio/player';
 import { hear, stopHearing, writeGroove } from '../state/grooves';
 import { useEditor } from '../state/store';
 import { Choice } from './Choice';
@@ -117,9 +118,13 @@ function GrooveForm() {
 
   // Hear it: what is shown, looped; a change of choices starts the new one.
   const [hearing, setHearing] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!hearing || !preview) return;
-    hear(preview);
+    hear(preview, () => {
+      setHearing(false);
+      setFailed(true);
+    });
     return stopHearing;
   }, [hearing, preview]);
 
@@ -208,11 +213,23 @@ function GrooveForm() {
       </div>
       <Preview score={preview} label={`${groove.name}, ${VARIATIONS[variation].toLowerCase()}${fillEvery ? ', then a fill' : ''}`} />
       <div className="row wrap groove-hear">
-        <button type="button" className="btn" onClick={() => setHearing(!hearing)}>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            setFailed(false);
+            setHearing(!hearing);
+          }}
+        >
           <Icon name={hearing ? 'stop' : 'play'} />
           {hearing ? 'Stop' : 'Hear it'}
         </button>
         {swingNote && <p className="setup-note">{swingNote}</p>}
+        {failed && (
+          <p className="form-error" role="alert">
+            {SOUND_FAILED}
+          </p>
+        )}
       </div>
       {variations.length > 1 && (
         <Choice legend="Pattern" value={variation} onChange={(v) => set({ variation: v })} options={(['simple', 'main', 'busy'] as const).filter((v) => variations.includes(v)).map((v) => ({ id: v, label: VARIATIONS[v] }))} />

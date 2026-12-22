@@ -3,7 +3,7 @@
  * performance lock), the selection and range helpers, auditioning, and starting and stopping the
  * player. Only a few names here are public; src/state/commands.ts re-exports those by name.
  */
-import { player } from '../../audio/player';
+import { player, SOUND_FAILED } from '../../audio/player';
 import { loopRange } from '../../audio/practice';
 import { markTarget } from '../../model/cursor';
 import type { EditResult } from '../../model/edit';
@@ -206,7 +206,10 @@ export function startPlaybackAt(bar: number, tick?: number): void {
     s.score,
     bar,
     (playhead) => store.set({ playhead }),
-    () => store.set({ playing: false, playhead: null }),
+    (failed) => {
+      store.set({ playing: false, playhead: null });
+      if (failed) notify(SOUND_FAILED, 'error');
+    },
     s.practice,
     resume ? tick : undefined,
   );
