@@ -51,6 +51,15 @@ export function addInstrument(id: string): void {
   apply(edit.addInstrument(store.get().score, id));
 }
 
+/** Drum groove…: fill bars of a drum kit staff with a groove (src/ui/GrooveDialog.tsx). */
+export function openGrooves(): void {
+  store.set({ grooveDialog: true });
+}
+
+export function closeGrooves(): void {
+  store.set({ grooveDialog: false });
+}
+
 export function removePart(partId: string): void {
   const res = edit.removePart(store.get().score, partId);
   // Staves: an ossia goes with its staff, and doesn't count as an instrument.

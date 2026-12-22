@@ -316,9 +316,9 @@ describe('percussion in MusicXML', () => {
 describe('percussion keys', () => {
   it('has a Drums category with notehead and drum sound groups that fit the phone', () => {
     const drums = KEYPAD.find((c) => c.id === 'drums')!;
-    expect(drums.groups.map((g) => g.id)).toEqual(['noteheads', 'drumSounds']);
+    expect(drums.groups.map((g) => g.id)).toEqual(['noteheads', 'groove', 'drumSounds']);
     expect(drums.groups[0].keys.map((k) => k.args)).toEqual([[null], ['x'], ['circle-x'], ['diamond'], ['slash'], ['triangle']]);
-    expect(drums.groups[1].keys.map((k) => k.hint)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `drumSound.${n}`));
+    expect(drums.groups[2].keys.map((k) => k.hint)).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((n) => `drumSound.${n}`));
   });
 
   it('finds the cursor note after drum entry', () => {

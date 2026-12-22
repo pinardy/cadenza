@@ -8,6 +8,7 @@
  */
 import { fretEvent, type Tuning } from '../model/guitar';
 import { bendCurve, harmonicMidi, slideCurve, VIBRATO_CENTS } from '../model/guitarTech';
+import { GHOST_LEVEL } from '../model/percussion';
 import type { NoteEvent, Pitch } from '../model/types';
 import type { PlayNote } from './timeline';
 
@@ -58,7 +59,7 @@ export class GuitarVoice {
       }
     }
     if (!g && !ev.harmonic) return;
-    if (g?.ghost) for (const n of notes) n.gain *= 0.45;
+    if (g?.ghost) for (const n of notes) n.gain *= GHOST_LEVEL;
     if (g?.dead) {
       for (const n of notes) {
         n.dead = true;

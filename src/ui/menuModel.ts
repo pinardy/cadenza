@@ -23,6 +23,8 @@ import { openMicPanel } from '../state/micInput';
 import { locate, isGroupEnd } from '../model/score';
 import { realParts } from '../model/staves';
 import { displayShift } from '../model/written';
+import { isFretted } from '../model/guitar';
+import { isPercussion } from '../model/percussion';
 import { INTERVALS, intervalOrdinal } from '../model/intervals';
 import { layoutKeyOf, SCORE_LAYOUT, viewLayout } from '../model/layouts';
 import { STAFF_SIZES, type StaffSizeId } from '../model/pages';
@@ -119,6 +121,11 @@ export interface TopMenu {
 // --- Why an item can't run ----------------------------------------------------------------------
 
 const needSel = (c: MenuCtx) => (c.s.selection || c.s.range ? null : 'Select a note or passage first.');
+/** Ghost notes: only guitars and percussion have them. */
+const needGhostStaff = (c: MenuCtx) => {
+  const ids = c.s.range?.partIds ?? [c.s.selection?.partId];
+  return c.s.score.parts.some((p) => ids.includes(p.id) && (isFretted(p.instrument) || isPercussion(p.instrument))) ? null : 'Ghost notes are for drums and guitars.';
+};
 const needRange = (c: MenuCtx) => (c.s.range ? null : 'Select a passage first: Shift + → from a note, or Shift-click another note.');
 const needFiles = (c: MenuCtx) => (c.embedded ? 'Open Cadenza in its own tab to save, export or print files.' : null);
 const needParts = (c: MenuCtx) => (instruments(c).length > 1 ? null : 'The score has one instrument.');
@@ -322,6 +329,8 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.ossiaRemove', 'Remove ossia', () => cmd.removeOssia(), { disabled: needSel, terms: 'ossia delete' }),
   k('beatSlashes', 'Beat slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
   k('rhythmSlashes', 'Rhythm slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
+  a('notes.groove', 'Drum groove…', () => cmd.openGrooves(), { terms: 'drums beat pattern rhythm fill rock swing shuffle bossa percussion kit' }),
+  a('notes.ghost', 'Ghost note', () => cmd.guitarTech('ghost'), { disabled: all(needSel, needGhostStaff), terms: 'drums guitar brackets soft' }),
   // Stems and beams
   k('flipStem', 'Flip stem', { disabled: needSel, terms: 'stem direction up down' }),
   a('stems.up', 'Stem up', () => cmd.setStem('up'), { disabled: needSel, terms: 'stem direction' }),
@@ -560,6 +569,8 @@ export const MENUS: TopMenu[] = [
       'crossStaffDown',
       { sub: 'ossia', label: 'Ossia', items: ['notes.ossiaPassage', 'notes.ossiaEmpty', 'notes.ossiaRemove'] },
       { sub: 'slashes', label: 'Slashes', items: ['beatSlashes', 'rhythmSlashes'] },
+      'notes.groove',
+      'notes.ghost',
       { sub: 'stemsBeams', label: 'Stems and beams', items: ['flipStem', 'stems.up', 'stems.down', 'stems.auto', SEP, 'beamStart', 'beamJoin', 'beamNone', 'beams.auto'] },
     ],
   },

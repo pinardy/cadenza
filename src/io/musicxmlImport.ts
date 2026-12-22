@@ -874,6 +874,8 @@ function readPart(
             const before = prev.gtr?.strings ?? new Array<number>(prev.pitches.length).fill(0);
             prev.gtr = { ...(prev.gtr ?? {}), strings: [...before, tabString] };
           }
+          // Percussion: our ghost brackets go round everything struck together, so one ghost note of several is not one.
+          if (prev.gtr?.ghost && percOf(staffIdx) && el.getElementsByTagName('notehead')[0]?.getAttribute('parentheses') !== 'yes') delete prev.gtr;
           // Lines and ornaments: every note of an arpeggiated chord carries <arpeggiate>.
           const arp = el.getElementsByTagName('arpeggiate')[0];
           if (arp && !prev.arpeggio) prev.arpeggio = arp.getAttribute('direction') === 'up' ? 'up' : arp.getAttribute('direction') === 'down' ? 'down' : 'plain';

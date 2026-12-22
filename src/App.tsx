@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ScoreView } from './render/ScoreView';
-import { closeGoToBar, dismissNotice, toggleProperties, toggleSidePanel } from './state/commands';
+import { closeGoToBar, closeGrooves, dismissNotice, toggleProperties, toggleSidePanel } from './state/commands';
 import { useEditor } from './state/store';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
@@ -48,6 +48,7 @@ const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.Mi
 // Performance mode
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
 // Go to bar
+const GrooveDialog = lazy(() => import('./ui/GrooveDialog').then((m) => ({ default: m.GrooveDialog })));
 const GoToBarDialog = lazy(() => import('./ui/GoToBarDialog').then((m) => ({ default: m.GoToBarDialog })));
 // Properties panel (desktop, and wide tablets): a chunk of its own, since phones never show it.
 const PropertiesPanel = lazy(() => import('./ui/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
@@ -70,6 +71,15 @@ function MicSheetShell() {
 
 function PerformanceShell() {
   return usePerformance((s) => s.on) ? <PerformanceView /> : null;
+}
+
+function GrooveShell() {
+  const open = useEditor((s) => s.grooveDialog);
+  return (
+    <OverlayBoundary resetKey={open} onError={closeGrooves}>
+      {open && <GrooveDialog />}
+    </OverlayBoundary>
+  );
 }
 
 function GoToBarShell() {
@@ -258,6 +268,7 @@ export function App() {
       <ArrangeHost />
       <BarDialogHost />
       <FilterHost />
+      <GrooveShell />
       <GoToBarShell />
       <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'keys' && <KeysDialog onClose={close} />}

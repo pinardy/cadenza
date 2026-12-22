@@ -36,7 +36,7 @@ import { guessSystems, SystemBreaker, type Sys } from './breaks';
 import { barNumber, capacityAt, clefAt, keyAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
 import type { Articulation, Clef, NoteEvent, NoteHead, Part, Pitch, Score, TimeSig, TupletRef, VoiceNo } from '../model/types';
-import { headOf, isPercussion, staffLines } from '../model/percussion';
+import { headOf, isGhost, isPercussion, staffLines } from '../model/percussion';
 import { displayKeyAt, displayScore } from '../model/written';
 import { drawSpanners, noSpanners } from './spanners';
 // Lines and ornaments
@@ -63,7 +63,7 @@ import type { SlashKind } from '../model/types';
 import { isFretted, showsDiagrams, tuningOf } from '../model/guitar';
 import { DIAGRAM_ROOM, drawChordDiagram, drawTabNotes, makeTabStave, tabBottom, tabExtent, tabHitBox, tabInfo, tabTop, type TabInfo } from './guitar';
 // Guitar techniques
-import { addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
+import { addGhostBrackets, addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
 import { drawTabSlashes } from './guitar';
 import { nextInVoice } from '../model/gliss';
 import type { TabNote } from './vexflow';
@@ -500,6 +500,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
       addStringMarks(ev, note, stem);
       // Guitar techniques: tapping, vibrato, artificial harmonics, ghost brackets (and bends without tablature).
       if (ev.gtr && isFretted(part.instrument)) addGuitarMarks(ev, note, stem, !!tabInfo(part));
+      // Percussion: ghost notes are in brackets too.
+      else if (isGhost(ev) && isPercussion(part.instrument)) addGhostBrackets(note);
       // Lines and ornaments: mordents, turns, jazz marks, breath marks, the tr of a trill line.
       addLineMarks(ev, note, stem);
     }
@@ -1081,7 +1083,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   // Voice 1 of a two-voice bar keeps its stems, and the slurs at their tips, high: lift the tempo clear of them.
   // Nested tuplets: their stacked brackets above the first bar need the tempo higher still.
   const nestedAbove = built[0][0].some((l) => l.events.some((e) => (e.innerTuplets?.length ?? 0) > 0) && l.notes.some((n) => n.getStemDirection() === 1));
-  const tempoShift = (built[0][0].length > 1 ? -34 : -22) - (nestedAbove ? 16 : 0);
+  // So does the bracket or number of a triplet on high stems-up notes (a shuffle on the hi-hat) under the mark.
+  const bracketAbove = built[0][0].some((l) => l.events.slice(0, 2).some((e, i) => !!e.tuplet && !!l.notes[i] && l.notes[i].getStemDirection() === 1 && l.notes[i].getKeyLine(l.notes[i].getKeys().length - 1) >= 5));
+  const tempoShift = (built[0][0].length > 1 ? -34 : -22) - (nestedAbove || bracketAbove ? 16 : 0);
 
   // Page layout: each system as drawn, so page view can move it onto its page.
   const drawn: DrawnSystem[] = [];

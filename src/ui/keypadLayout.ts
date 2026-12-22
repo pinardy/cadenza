@@ -1187,6 +1187,16 @@ const percussion: KeyCategory = {
       ],
     },
     {
+      id: 'groove',
+      label: 'Grooves',
+      phone: 2,
+      desk: 3,
+      keys: [
+        { id: 'groove', label: 'Drum groove: fill bars with a beat', face: { icon: 'drum' }, caption: 'Groove', span: 2, className: 'key-labelled', cmd: 'openGrooves', quiet: true },
+        guitarKey('ghost', 'Ghost note: in brackets, played softly', { sample: '(x)', cls: 'key-sample-gtr' }, undefined, { id: 'drum.ghost', only: 'desk' }),
+      ],
+    },
+    {
       id: 'drumSounds',
       label: 'Drum sounds',
       phone: 8,
