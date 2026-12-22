@@ -26,7 +26,31 @@ export async function traceRejections(page: Page): Promise<void> {
     if (m.text().startsWith('[trace]')) notes.push(m.text());
   });
   await page.addInitScript(() => {
-    const say = (text: string) => console.warn(`[trace] ${Math.round(performance.now())}ms ${text}`);
+    // What a page notes while it is being left never reaches the test's console, so the notes are also kept
+    // in storage and said again by the page that loads next.
+    const KEPT = 'e2e-trace';
+    const kept = (): string[] => {
+      try {
+        return JSON.parse(localStorage.getItem(KEPT) ?? '[]') as string[];
+      } catch {
+        return [];
+      }
+    };
+    for (const line of kept()) console.warn(`${line} (said again after the reload)`);
+    try {
+      localStorage.removeItem(KEPT);
+    } catch {
+      // No storage: the console alone.
+    }
+    const say = (text: string) => {
+      const line = `[trace] ${Math.round(performance.now())}ms ${text}`;
+      console.warn(line);
+      try {
+        localStorage.setItem(KEPT, JSON.stringify([...kept(), line].slice(-30)));
+      } catch {
+        // No storage: the console alone.
+      }
+    };
     const brief = (r: unknown) => {
       const e = r as { name?: string; message?: string; stack?: string; constructor?: { name?: string } } | null;
       return `${e?.constructor?.name ?? typeof r} ${e?.name ?? ''}: ${e?.message ?? String(r)}${e?.stack ? `\n${e.stack.slice(0, 800)}` : ''}`;
@@ -63,5 +87,19 @@ export async function traceRejections(page: Page): Promise<void> {
     watch(window, 'fetch', 'fetch');
     window.addEventListener('unhandledrejection', (e) => say(`unhandled rejection: ${brief(e.reason)}`));
     window.addEventListener('pagehide', () => say('page hidden (leaving or reloading)'));
+    window.addEventListener('error', (e) => say(`error event: ${e.message} at ${e.filename}:${e.lineno}`));
+    // Workers have their own errors: say when one starts, and what it reports.
+    const NativeWorker = window.Worker;
+    if (typeof NativeWorker === 'function') {
+      window.Worker = new Proxy(NativeWorker, {
+        construct(target, args: ConstructorParameters<typeof Worker>) {
+          const worker = new target(...args);
+          const url = String(args[0]).slice(-60);
+          say(`worker started: ${url}`);
+          worker.addEventListener('error', (e) => say(`worker ${url} error: ${e.message}`));
+          return worker;
+        },
+      });
+    }
   });
 }
