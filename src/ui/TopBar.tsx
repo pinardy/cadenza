@@ -19,7 +19,7 @@ import { exportPdfView, printScore } from '../state/commands';
 import { noteNamesAsLyrics, respell, respellToKey, runCheck, toggleQuarterKeys } from '../state/commands';
 import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
 // Filters and templates
-import { openFilter } from '../state/commands';
+import { guitarTech, openFilter, openGrooves } from '../state/commands';
 import { openFindReplace } from '../state/commands';
 // Go to bar
 import { openGoToBar } from '../state/commands';
@@ -27,6 +27,7 @@ import { openGoToBar } from '../state/commands';
 import { toggleReinput } from '../state/commands';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { realParts } from '../model/staves';
+import { isPercussion } from '../model/percussion';
 import { embedded } from '../env';
 import { canSaveInPlace } from '../io/fileAccess';
 import { isGroupEnd } from '../model/score';
@@ -109,6 +110,8 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
   const timeline = useReview((s) => s.timeline);
   // Staves: cross-staff notes, cues and ossias work on the selected note or passage.
   const hasTarget = useEditor((s) => !!s.selection || !!s.range);
+  // Drum grooves: phones have no key for ghost notes.
+  const onDrums = useEditor((s) => s.score.parts.some((p) => p.id === s.selection?.partId && isPercussion(p.instrument)));
   const hasClip = useEditor((s) => !!s.clipboard);
   const reinputOn = useEditor((s) => !!s.reinput);
   const quarterKeys = useEditor((s) => s.quarterKeys);
@@ -260,6 +263,8 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {onTranspose && item('Transpose…', onTranspose)}
               {item('Find and replace…', openFindReplace, hint('findReplace'))}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
+              {item('Drum groove…', openGrooves)}
+              {onDrums && item('Ghost note', () => guitarTech('ghost'))}
               {(hasTarget || reinputOn) && item(reinputOn ? 'Stop re-input' : 'Re-input pitches', toggleReinput, hint('reinput'))}
               {!hasRange && item('Harmonise…', () => openArrange('harmonise'))}
               {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}

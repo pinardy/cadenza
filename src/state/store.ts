@@ -91,6 +91,8 @@ export interface EditorState {
   filtered: FilteredSelection | null;
   /** The Filter dialog is open. */
   filterDialog: boolean;
+  /** The Drum groove dialog is open. */
+  grooveDialog: boolean;
   /** The Go to bar dialog is open. */
   goToBarDialog: boolean;
   // --- Find and replace ---
@@ -313,6 +315,7 @@ function initialState(): EditorState {
     check: null,
     filtered: null,
     filterDialog: false,
+    grooveDialog: false,
     goToBarDialog: false,
     findReplace: false,
     sidePanel: prefs.sidePanel !== false,

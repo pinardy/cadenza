@@ -12,7 +12,7 @@ import { TICKS_PER_QUARTER, barTicks, eventTicks, isCompound } from '../model/du
 import { buildMeasure } from '../model/edit';
 import { instrumentById, instrumentFromName } from '../model/instruments';
 import { clampKey, spellMidi } from '../model/pitch';
-import { drumKit, isFeet, isPercussion, pitchForGm } from '../model/percussion';
+import { drumKit, GHOST_LEVEL, isFeet, isGhost, isPercussion, pitchForGm } from '../model/percussion';
 import { soundingKey } from '../audio/player';
 import { capacityAt, emptyMeasure, instrumentBlocks, lane, pickupTicks, uid } from '../model/score';
 import { EXTRA_VOICES, VOICES, setVoiceEvents, voicesOf } from '../model/voices';
@@ -243,7 +243,8 @@ export function partNotes(score: Score, part: Part): SoundingNote[] {
         const start = starts[m] + swungAt;
         const nextHeld = new Map<number, SoundingNote>();
         if (ev.pitches.length) {
-          const velocity = velocityFor(gains[nth++]);
+          // Percussion: ghost notes are soft here too.
+          const velocity = velocityFor(gains[nth++] * (kit && isGhost(ev) ? GHOST_LEVEL : 1));
           const clip = noteClip(ev, slurred.has(ev.id), false);
           const tiedIn = ev.pitches.some((p) => held.has(midi(p)));
           const graces = tiedIn ? [] : (ev.graces ?? []).filter((g) => g.pitches.length);

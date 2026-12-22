@@ -271,7 +271,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
     {
       title: 'Strings, ornaments and lines',
       points: [
-        'Strings has bowings, pizz. and arco, harmonics, tremolos, string numbers and fingering again. It shows when the score has strings, harp or guitars; Drums, when it has percussion.',
+        'Strings has bowings, pizz. and arco, harmonics, tremolos, string numbers and fingering again. It shows when the score has strings, harp or guitars; Drums, when it has percussion: its Groove key fills bars with a beat.',
         `A two-note tremolo${touch ? '' : ' (Alt + T)'} joins a note and the next one: enter both at half the value first.`,
         'Ornament has mordents, turns, trills, arpeggios, octave lines and jazz falls, doits, scoops and plops. Breath marks are in Marks, beside the fermata.',
         'An octave line runs to the next note, or over a selected passage. The notes still sound as written.',

@@ -7,6 +7,7 @@
  */
 import { isFretted } from '../model/guitar';
 import { hopoLetter } from '../model/guitarTech';
+import { isPercussion } from '../model/percussion';
 import type { GuitarTech, NoteEvent, Part } from '../model/types';
 import { VOICES } from '../model/voices';
 import { lane } from '../model/score';
@@ -129,7 +130,8 @@ export function readTabString(note: Element): number {
 
 /**
  * Once the part's instrument is known: on a guitar or bass, x noteheads are dead notes; on any
- * other staff, guitar slides go back to glissandi and the rest of the guitar marks go.
+ * other staff, guitar slides go back to glissandi and the rest of the guitar marks go (a drum staff
+ * keeps its ghost notes).
  */
 export function settleGuitarTech(part: Part): void {
   const fretted = isFretted(part.instrument);
@@ -148,7 +150,9 @@ export function settleGuitarTech(part: Part): void {
         }
         if (!ev.gtr) continue;
         if (ev.gtr.slide && !ev.gliss) ev.gliss = 'straight';
-        delete ev.gtr;
+        // Percussion: ghost notes stay.
+        if (ev.gtr.ghost && isPercussion(part.instrument)) ev.gtr = { ghost: true };
+        else delete ev.gtr;
       }
     }
   }

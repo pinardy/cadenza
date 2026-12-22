@@ -5,7 +5,7 @@
 import { TICKS_PER_QUARTER, eventTicks } from '../model/durations';
 import { instrumentById, type Timbre } from '../model/instruments';
 import { midi as pitchMidi } from '../model/pitch';
-import { drumKit, drumNote, type DrumKit } from '../model/percussion';
+import { drumKit, drumNote, GHOST_LEVEL, isGhost, type DrumKit } from '../model/percussion';
 import { nextInVoice } from '../model/gliss';
 import { capacityAt, lane, readingBars } from '../model/score';
 import { VOICES, voicesOf } from '../model/voices';
@@ -378,7 +378,8 @@ function timelineOf(score: Score, fromMeasure: number): Timeline {
             return n;
           };
           const nextHeld = new Map<number, PlayNote>();
-          const gain = ev.pitches.length ? gains[nth++] : 1;
+          // Percussion: ghost notes are struck softly.
+          const gain = (ev.pitches.length ? gains[nth++] : 1) * (kit && isGhost(ev) ? GHOST_LEVEL : 1);
           // Staccato and marcato clip the note, sustained instruments detach it a little unless it is
           // slurred or tenuto; ties carry on regardless (see noteClip).
           const legato = slurred.has(ev.id);

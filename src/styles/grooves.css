@@ -1,0 +1,51 @@
+/* Drum groove… (src/ui/GrooveDialog.tsx): the preview on paper, and larger targets for fingers. */
+.modal-dialog:has(.groove-form) {
+  width: min(600px, calc(100vw - 20px));
+}
+
+.groove-form .labelled .groove-about {
+  font-weight: 400;
+}
+
+/* White in dark mode too, like the page the groove goes on. */
+.groove-paper {
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.groove-score {
+  min-height: 110px;
+}
+
+.groove-score svg {
+  display: block;
+}
+
+.groove-hear {
+  gap: 8px 12px;
+}
+
+.groove-hear .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.groove-hear .setup-note {
+  flex: 1 1 220px;
+}
+
+.groove-busy {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+@media (pointer: coarse) {
+  .groove-form .chip,
+  .groove-form .btn {
+    min-height: 44px;
+  }
+}
