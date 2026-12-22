@@ -47,7 +47,9 @@ export function PlayAlongSection({ onClose }: { onClose: () => void }) {
   const hasKeyboard = useHasKeyboard();
   const [error, setError] = useState<string | null>(null);
 
-  const { mode, input } = settings;
+  const { mode } = settings;
+  // Until one is chosen: a MIDI keyboard that is plugged in, or else the on-screen keys, which need nothing.
+  const input = settings.picked ? settings.input : midi.kind === 'connected' ? 'midi' : settings.input;
   const own = input === 'mic' ? 'mic' : 'keys';
   const sound = settings.sound[own];
 
@@ -82,6 +84,7 @@ export function PlayAlongSection({ onClose }: { onClose: () => void }) {
 
   const start = async () => {
     setError(null);
+    if (input !== settings.input) setAlongSettings({ input });
     const problem = await startPlayAlong({ partIds, place: place.place });
     if (problem) setError(problem);
     else onClose();
@@ -132,7 +135,7 @@ export function PlayAlongSection({ onClose }: { onClose: () => void }) {
             aria-checked={input === i.id}
             onClick={() => {
               setError(null);
-              setAlongSettings({ input: i.id });
+              setAlongSettings({ input: i.id, picked: true });
             }}
           >
             {i.label}
@@ -188,9 +191,12 @@ export function PlayAlongSection({ onClose }: { onClose: () => void }) {
           {error}
         </p>
       )}
-      <button type="button" className="btn btn-primary along-start" disabled={starting} onClick={() => void start()}>
-        {starting ? 'Waiting for permission…' : 'Start'}
-      </button>
+      {/* Kept in view at the bottom of the sheet: the choices above are a long scroll on a phone. */}
+      <div className="along-start-row">
+        <button type="button" className="btn btn-primary along-start" disabled={starting} onClick={() => void start()}>
+          {starting ? 'Waiting for permission…' : 'Start'}
+        </button>
+      </div>
     </section>
   );
 }

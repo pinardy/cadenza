@@ -471,3 +471,14 @@
     display: none !important;
   }
 }
+
+/* Start stays at the bottom of the sheet while its choices scroll under it. */
+.along-start-row {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  margin: 0 -4px;
+  padding: 12px 4px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(to bottom, transparent, var(--surface) 12px);
+}

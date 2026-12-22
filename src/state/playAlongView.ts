@@ -21,6 +21,8 @@ export interface AlongSound {
 export interface AlongSettings {
   mode: AlongMode;
   input: AlongInput;
+  /** The input was chosen in the sheet. Until then it is the on-screen keys, or a MIDI keyboard once one is connected. */
+  picked: boolean;
   /** What is heard while playing in time. The microphone has its own: it would hear the other parts as playing. */
   sound: { mic: AlongSound; keys: AlongSound };
   /** The right note in another octave counts. Microphones often hear one octave out. */
@@ -33,7 +35,8 @@ export interface AlongSettings {
 
 export const DEFAULT_ALONG: AlongSettings = {
   mode: 'wait',
-  input: 'midi',
+  input: 'keys',
+  picked: false,
   sound: { mic: { others: false, click: true }, keys: { others: true, click: true } },
   anyOctave: { mic: true, keys: false },
   hearKeys: true,
@@ -88,14 +91,15 @@ const SETTINGS_KEY = 'cadenza:playalong:v1';
 
 function loadSettings(): AlongSettings {
   const d = DEFAULT_ALONG;
-  // Browsers without MIDI (Safari) start with the microphone.
-  const hasMidi = typeof navigator !== 'undefined' && 'requestMIDIAccess' in navigator;
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<AlongSettings>;
     const sound = (k: 'mic' | 'keys'): AlongSound => ({ others: s.sound?.[k]?.others ?? d.sound[k].others, click: s.sound?.[k]?.click ?? d.sound[k].click });
+    const picked = s.input === 'mic' || s.input === 'keys' || (s.input === 'midi' && s.picked === true);
     return {
       mode: s.mode === 'time' ? 'time' : 'wait',
-      input: s.input === 'mic' || s.input === 'keys' || s.input === 'midi' ? s.input : hasMidi ? 'midi' : 'mic',
+      // A MIDI keyboard saved before the choice was recorded was only the old default: most people have none.
+      input: picked ? s.input! : d.input,
+      picked,
       sound: { mic: sound('mic'), keys: sound('keys') },
       anyOctave: { mic: s.anyOctave?.mic ?? d.anyOctave.mic, keys: s.anyOctave?.keys ?? d.anyOctave.keys },
       hearKeys: s.hearKeys !== false,

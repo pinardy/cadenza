@@ -904,3 +904,9 @@ kbd {
 .cursor.in-voice4 {
   color: rgba(194, 24, 122, 0.7);
 }
+
+.paper-hint-key {
+  display: inline-block;
+  vertical-align: -4px;
+  color: var(--text);
+}

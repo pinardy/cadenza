@@ -147,6 +147,7 @@ input[type='range'] {
 
 .grow {
   flex: 1 1 auto;
+  min-width: 0;
 }
 
 .btn {
@@ -1208,4 +1209,35 @@ button.inst-family-head[aria-expanded='true']::after {
   border-radius: 8px;
   color: var(--text);
   font-size: 14px;
+}
+
+/* Help → What's new. */
+.news-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.news-item {
+  padding: 14px 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.news-item:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.news-item h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+}
+
+.news-item p {
+  margin: 0 0 10px;
+  line-height: 1.45;
+}
+
+.news-item .btn {
+  min-height: 40px;
 }

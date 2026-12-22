@@ -164,7 +164,8 @@ export function startRecording(opts: { playAlong?: boolean } = {}): void {
   const s = store.get();
   const loc = locate(s.score, s.selection);
   if (!loc || !s.selection) {
-    notify('Select a bar to record into first: click a note or rest on the staff.');
+    const coarse = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+    notify(`Select a bar to record into first: ${coarse ? 'tap' : 'click'} a note or rest on the staff.`);
     return;
   }
   if (s.playing) stopPlayback();

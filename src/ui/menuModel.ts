@@ -56,6 +56,7 @@ export interface AppActions {
   film(): void;
   mixer(): void;
   exportDialog(): void;
+  news(): void;
   /** The docked side panel with the keypad (desktop only; without it View → Keypad panel is left out). */
   sidePanel?: { shown: boolean; toggle(): void };
   /** The Properties panel (desktop only; without it View → Properties is left out). */
@@ -492,6 +493,7 @@ export const ACTION_LIST: MenuAction[] = [
   // --- Help ---
   k('help', 'Help and shortcuts', { terms: 'manual guide keys' }),
   k('commandSearch', 'Search commands…', { terms: 'find command palette' }),
+  a('help.news', 'What’s new…', (c) => c.app.news(), { terms: 'whats new features changes update release recent' }),
   a('help.keys', 'Change shortcuts…', (c) => c.app.keys(), { terms: 'keyboard shortcuts rebind keymap' }),
 ];
 
@@ -690,7 +692,7 @@ export const MENUS: TopMenu[] = [
     id: 'help',
     label: 'Help',
     access: 'H',
-    items: ['help', 'commandSearch', 'help.keys'],
+    items: ['help', 'commandSearch', 'help.keys', SEP, 'help.news'],
   },
 ];
 
