@@ -8,6 +8,7 @@
  */
 import type { Layout } from '../render/engrave';
 import { hasMovements } from '../model/movements';
+import { usePlayAlong } from '../state/playAlongView';
 import { loadRecording } from '../state/recorder';
 import { useReview } from '../state/review';
 import { useEditor } from '../state/store';
@@ -15,6 +16,7 @@ import { preloadable } from './preloadable';
 
 const LazyCheckPanel = preloadable(() => import('./CheckPanel').then((m) => m.CheckPanel));
 const LazyCheckMarks = preloadable(() => import('./CheckPanel').then((m) => m.CheckMarks));
+const LazyPlayAlongMarks = preloadable(() => import('./PlayAlongMarks').then((m) => m.PlayAlongMarks));
 const LazyFilterHost = preloadable(() => import('./FilterDialog').then((m) => m.FilterHost));
 const LazyFilterBar = preloadable(() => import('./FilterDialog').then((m) => m.FilterBar));
 const LazyTimeline = preloadable(() => import('./Timeline').then((m) => m.Timeline));
@@ -31,6 +33,11 @@ export function CheckPanel() {
 /** The check's marks on the score, while a check is open. */
 export function CheckMarks(props: { layout: Layout; host: HTMLElement | null }) {
   return useEditor((s) => !!s.check) ? <LazyCheckMarks {...props} /> : null;
+}
+
+/** Play-along practice's marks on the notes, while there are any (or a next note to point at). */
+export function PlayAlongMarks(props: { layout: Layout }) {
+  return usePlayAlong((v) => v.marks.size > 0 || v.nextKeys.length > 0) ? <LazyPlayAlongMarks {...props} /> : null;
 }
 
 /** The Filter dialog, while open. */
@@ -68,7 +75,7 @@ export function FindReplacePanel() {
   return useEditor((s) => s.findReplace) ? <LazyFindReplacePanel /> : null;
 }
 
-const ALL = [LazyCheckPanel, LazyCheckMarks, LazyFilterHost, LazyFilterBar, LazyTimeline, LazyMovementSwitcher, LazyTextEntryInScore, LazyTextEntryBar, LazyFindReplacePanel];
+const ALL = [LazyCheckPanel, LazyCheckMarks, LazyPlayAlongMarks, LazyFilterHost, LazyFilterBar, LazyTimeline, LazyMovementSwitcher, LazyTextEntryInScore, LazyTextEntryBar, LazyFindReplacePanel];
 
 /** Fetch every part above once the page has nothing else to do. */
 export function preloadOnIdle(): void {

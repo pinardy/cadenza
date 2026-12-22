@@ -17,6 +17,8 @@ export interface PracticeSettings {
   /** Bars to loop, 0-based and inclusive. */
   loopFrom: number;
   loopTo: number;
+  /** Play the loop's bars once and stop (play-along practice). */
+  once?: boolean;
   metronome: boolean;
   /** Bars of clicks before the music starts: 0 or 1. */
   countIn: number;
@@ -224,6 +226,6 @@ export function practicePlan(score: Score, fromMeasure: number, settings: Practi
     clicks,
     countIn: count.clicks,
     preroll: count.length,
-    loop: settings.loop,
+    loop: settings.loop && !settings.once,
   };
 }
