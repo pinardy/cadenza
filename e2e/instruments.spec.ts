@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { told } from './trace';
 
 // More instruments: a new score with an organ (two manuals and a pedal staff) and a harp.
 
 test('creates a score with an organ and a harp, showing all their staves', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   await page.goto('./');
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
   const bar = page.getByRole('menubar');

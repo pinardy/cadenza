@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Harmonise: suggest chords for the example's melody, swap one, and write chords or four-part harmony.
 
@@ -28,7 +29,7 @@ test.beforeEach(async ({ page }) => {
 
 test('suggests chords, swaps one and writes them over the melody', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   const dialog = await openHarmonise(page);
   const first = dialog.getByRole('button', { name: 'Bar 1, beat 1: D', exact: true });
   await first.click();

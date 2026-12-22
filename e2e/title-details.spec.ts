@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // The title page (subtitle, lyricist, arranger, dedication, copyright) in the built app, on desktop and on a phone.
 
@@ -10,7 +11,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   await page.goto('./');
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
 });

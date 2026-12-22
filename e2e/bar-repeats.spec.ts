@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Bar repeat signs (%): made from the menu on a computer and from Score setup on a phone, drawn in place
 // of the bar's rest, following the bar they repeat, and written out as notes.
@@ -17,7 +18,7 @@ let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   page.on('filechooser', () => undefined);
   await page.addInitScript(() => Reflect.deleteProperty(window, 'showOpenFilePicker'));
   await page.goto('./');

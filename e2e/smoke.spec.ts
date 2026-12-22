@@ -1,4 +1,5 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
+import { told, traceRejections, withTrace } from './trace';
 
 // Smoke tests of the built app in a real browser (`npm run build`, then `npm run e2e`).
 // They run on desktop (Chromium; in CI also Firefox and WebKit) and on a phone (`isMobile`: iPhone 13 in
@@ -20,8 +21,9 @@ test.beforeEach(async ({ page }) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => {
-    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+    if (!BROWSER_NOISE.test(e.message)) errors.push(told(e));
   });
+  await traceRejections(page);
   // Catch file choosers from the start: turned on at the first waitForEvent, it can miss that chooser.
   page.on('filechooser', () => undefined);
   // Files are picked with <input type=file>, which Playwright can fill (it cannot fill the File System Access picker).
@@ -30,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
 });
 
-test.afterEach(() => expect(errors).toEqual([]));
+test.afterEach(() => expect(withTrace(errors)).toEqual([]));
 
 /** Open a menu: on desktop (1280 × 720 with a mouse) the menu bar's, else (phone) the File drawer. */
 async function openMenu(page: Page, name = 'File') {

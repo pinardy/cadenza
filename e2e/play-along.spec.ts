@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Play-along practice in the built app (`npm run build`, then `npm run e2e`), on desktop and on a
 // phone, played on a made-up MIDI keyboard. The matching itself is tested in tests/play-along.test.ts.
@@ -23,7 +24,7 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   await page.addInitScript(() => {
     type Message = { data: Uint8Array; timeStamp: number };
     const input = { name: 'Test keys', state: 'connected', onmidimessage: null as ((e: Message) => void) | null };

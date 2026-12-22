@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told, traceRejections, withTrace } from './trace';
 
 // Share a score by link (src/io/shareLink.ts): the link carries the score in its fragment, so it
 // opens in a browser that has never seen it. Runs on the built app, on desktop and on a phone.
@@ -10,7 +11,7 @@ function watchErrors(page: Page) {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
 }
 
 const ready = (page: Page) => expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
@@ -18,6 +19,7 @@ const ready = (page: Page) => expect(page.getByRole('button', { name: 'Play from
 test.beforeEach(async ({ page }) => {
   errors = [];
   watchErrors(page);
+  await traceRejections(page);
   // The clipboard: keep what is copied where the test can read it (browsers differ in what they let a test read).
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'clipboard', {
@@ -29,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   await ready(page);
 });
 
-test.afterEach(() => expect(errors).toEqual([]));
+test.afterEach(() => expect(withTrace(errors)).toEqual([]));
 
 /** A menu item: in the menu bar on desktop, in the File drawer on a phone. */
 async function menu(page: Page, item: string) {
@@ -84,6 +86,7 @@ test('a copied link opens the score in a browser that has never seen it', async 
   try {
     const other = await context.newPage();
     watchErrors(other);
+    await traceRejections(other);
     await other.goto(link);
     await ready(other);
     await expect(other.getByRole('status')).toContainText('Opened “Ode to Joy” from a link');
