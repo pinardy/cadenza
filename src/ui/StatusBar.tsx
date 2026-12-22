@@ -217,7 +217,7 @@ function ViewMenu({ label }: { label: string }) {
       role={checked === undefined ? 'menuitem' : 'menuitemradio'}
       aria-checked={checked}
       tabIndex={-1}
-      className="menubar-item"
+      className="menubar-item is-plain"
       onClick={() => {
         run();
         setOpen(false);

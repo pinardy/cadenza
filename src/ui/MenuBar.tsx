@@ -24,6 +24,7 @@ import { useReview } from '../state/review';
 import { ariaShortcutFor, hintFor, isMac, PRINT_HINT, useBindings } from './keymapStore';
 import { itemsOf, moveInMenu, typeAhead, useMenuKeys, type MenuStart } from './menuKeys';
 import { hintIdOf, labelOf, MENUS, runAction, shownItems, type AppActions, type MenuAction, type MenuCtx, type ShownNode, type TopMenu } from './menuModel';
+import { menuIcon } from './menuIcons';
 import { commandLayer } from './useShortcuts';
 
 /** What the menu items read: subscribed only while a menu (or the command search) is open. */
@@ -398,6 +399,9 @@ export function Items({ nodes, ctx, bindings, run, sub, setSub, prefix }: ItemsP
                 }}
               >
                 <span className="menubar-check" aria-hidden="true" />
+                <span className="menubar-icon" aria-hidden="true">
+                  {menuIcon(`sub:${n.sub.sub}`)}
+                </span>
                 <span className="menubar-label">{n.sub.label}</span>
                 <span className="menubar-chevron" aria-hidden="true">
                   ›
@@ -440,6 +444,9 @@ function Item({ action, ctx, bindings, run, onHover }: { action: MenuAction; ctx
     >
       <span className="menubar-check" aria-hidden="true">
         {checked ? (action.radio ? '●' : '✓') : ''}
+      </span>
+      <span className="menubar-icon" aria-hidden="true">
+        {menuIcon(action.id)}
       </span>
       <span className="menubar-label">{labelOf(action, ctx)}</span>
       {hint && <span className="menubar-hint">{hint}</span>}
