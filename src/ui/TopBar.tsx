@@ -39,6 +39,7 @@ import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
 import { openShare, ShareDialogHost } from './ShareDialog';
+import { openTitlePage } from './TitlePage';
 import { canShareFiles } from '../io/share';
 import { hintFor, isMac, PRINT_HINT, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { useMenuKeys } from './menuKeys';
@@ -218,6 +219,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
           {item('Open file…', () => void openFile(), hint('open'))}
           {/* Phones have no Setup button in the top bar: it's here. */}
           {item('Score setup…', onSetup)}
+          {item('Title page…', () => openTitlePage())}
           {item('Save as template', () => saveOpenAsTemplate(''))}
           {item('Go to bar…', openGoToBar, hint('goToBar'))}
           {/* Performance mode */}

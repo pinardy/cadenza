@@ -45,6 +45,8 @@ import { MARK_LINE_STEP, markedVoices, voiceMarkOffset } from './markLines';
 import { VOICES, voiceEvents, voicesOf, voiceStem } from '../model/voices';
 import { addTextRoom, freeStack, hasSystemText, removeTextRoom, SystemText, TEMPO_ROOM, textRoom, type FreeTextBox, type TextLines } from './text';
 import { shownFreeTexts } from '../model/freetext';
+import { titleBlock, type PageHeader } from './titleBlock';
+import { TITLE_DETAILS } from '../model/titlePage';
 import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PaginateOptions, type PageSizeId, type StaffSizeId } from '../model/pages';
 import { addStringMarks, dropDrawnMarks } from './stringmarks';
 import { rehearsalLabels } from '../model/textmarks';
@@ -2552,7 +2554,7 @@ class Contents {
 }
 
 /** Score fields that are not drawn in systems: the title block is laid out with the pages, the rest is not drawn. */
-const NOT_IN_SYSTEMS = new Set(['parts', 'bars', 'title', 'composer', 'layouts', 'mix', 'chordPlay', 'film']);
+const NOT_IN_SYSTEMS = new Set(['parts', 'bars', 'title', 'composer', ...TITLE_DETAILS, 'layouts', 'mix', 'chordPlay', 'film']);
 
 function scoreKey(score: Score, opts: EngraveOptions, sizes: unknown[]): string {
   const fields = (o: object, skip: (k: string) => boolean) =>
@@ -2627,16 +2629,6 @@ export interface PageBox {
   height: number;
 }
 
-/** Page 1's title block, for the title and composer boxes laid over it on screen. */
-export interface PageHeader {
-  x: number;
-  w: number;
-  titleY: number;
-  titleSize: number;
-  composerY: number;
-  composerSize: number;
-}
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Room between pages on the desk, in layout units. */
 const PAGE_GAP = 36;
@@ -2659,24 +2651,13 @@ function svgText(parent: Element, text: string, x: number, y: number, size: numb
   parent.appendChild(el);
 }
 
-/** Page 1's title block: the title centred, the part name at the left and the composer at the right under it. */
-function titleBlock(g: PageGeometry) {
-  const mmU = (mm: number) => mm / g.mm;
-  const titleSize = mmU(7.5);
-  const composerSize = mmU(4);
-  // The block keeps its room when empty, so the title can be typed in on screen.
-  const titleY = g.margin + titleSize * 0.8;
-  const composerY = titleY + titleSize * 0.45 + composerSize;
-  const headerH = composerY + composerSize * 0.6 + mmU(3) - g.margin;
-  return { titleSize, composerSize, titleY, composerY, headerH };
-}
-
 /** How systems are put on pages: the room on each page, the breaks asked for and the gaps dragged by hand (per system). */
 function pagePlanOptions(g: PageGeometry, score: Score, opts: EngraveOptions, lastMeasure: number[], gaps: number[]): PaginateOptions {
   const avail = g.height - 2 * g.margin;
   const breakOf = (m: number) => strongerBreak(movementBreakAfter(score, m), opts.layout ? opts.layout.breaks?.[m] : score.bars[m]?.breakAfter);
+  const { headerH, footH } = titleBlock(g, score, opts.partName);
   return {
-    firstAvail: avail - titleBlock(g).headerH,
+    firstAvail: avail - headerH - footH,
     avail,
     pageBreakAfter: (s) => breakOf(lastMeasure[s]) === 'page',
     maxGap: 25 / g.mm,
@@ -2713,8 +2694,8 @@ function layoutPages(
   const left = g.margin;
   const right = g.width - g.margin;
   const centre = g.width / 2;
-  const { titleSize, composerSize, titleY, composerY, headerH } = titleBlock(g);
-  layout.header = { x: left, w: right - left, titleY, titleSize, composerY, composerSize };
+  const { headerH, texts, ...header } = titleBlock(g, score, opts.partName);
+  layout.header = header;
 
   const heights = [...drawn.map((d) => d.height), ...(more?.heights ?? [])].map((h) => h - TRIM_TOP - TRIM_BOTTOM);
   const lastMeasure = [...layout.systems.map((s) => s.lastMeasure), ...(more?.lastMeasure ?? [])];
@@ -2743,7 +2724,7 @@ function layoutPages(
     layout.pages?.push({ top, width: g.width, height: g.height });
     const x = left - MARGIN;
     const yIns = page.systems.map((_, k) => g.margin + (pi === 0 ? headerH : 0) + page.ys[k] - TRIM_TOP);
-    const sig = JSON.stringify([pi, g, headerH, score.title, score.composer, opts.partName, page.systems, yIns]);
+    const sig = JSON.stringify([pi, g, headerH, score.title, opts.partName, pi === 0 ? texts : null, page.systems, yIns]);
     const old = before?.[pi]?.sig === sig ? before[pi] : undefined;
     const svg = old?.svg ?? document.createElementNS(SVG_NS, 'svg');
     const groups: (SVGGElement | null)[] = old?.groups ?? [];
@@ -2754,9 +2735,7 @@ function layoutPages(
       svg.setAttribute('role', 'img');
       svg.setAttribute('aria-label', `Page ${pi + 1}`);
       if (pi === 0) {
-        if (score.title) svgText(svg, score.title, centre, titleY, titleSize, 'middle');
-        if (score.composer) svgText(svg, score.composer, right, composerY, composerSize, 'end');
-        if (opts.partName) svgText(svg, opts.partName, left, composerY, composerSize, 'start');
+        for (const t of texts) svgText(svg, t.text, t.x, t.y, t.size, t.anchor, t.italic ? 'italic' : '');
       } else {
         // Later pages: the page number at the outer corner and the title, small, in the middle.
         const hy = g.margin - mmU(5);

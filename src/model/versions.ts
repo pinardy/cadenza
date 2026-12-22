@@ -6,6 +6,7 @@
  * Pure: no DOM, no React.
  */
 import { barNumber } from './score';
+import { TITLE_DETAIL_LABELS, TITLE_DETAILS } from './titlePage';
 import type { BarAttrs, Measure, NoteEvent, Score } from './types';
 
 export interface ScoreVersion {
@@ -205,6 +206,7 @@ export function diffScores(before: Score, after: Score): ScoreDiff {
   const notes: string[] = [];
   if (before.title !== after.title) notes.push(`Title: “${before.title || 'Untitled score'}” is now “${after.title || 'Untitled score'}”.`);
   if (before.composer !== after.composer) notes.push('Composer changed.');
+  for (const k of TITLE_DETAILS) if ((before[k] ?? '') !== (after[k] ?? '')) notes.push(`${TITLE_DETAIL_LABELS[k]} changed.`);
   if (before.tempo !== after.tempo) notes.push(`Tempo: ${before.tempo} is now ${after.tempo}.`);
   const common = after.parts.filter((p) => before.parts.some((q) => q.id === p.id)).map((p) => p.id);
   for (const p of after.parts) if (!common.includes(p.id)) notes.push(`${p.name || 'An instrument'} added.`);

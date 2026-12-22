@@ -8,6 +8,7 @@ import { samePitch, spellMidi } from '../model/pitch';
 import { fretEvent, tabMode, tuningOf, type FretPos } from '../model/guitar';
 // Guitar techniques
 import { guitarHeadXml, guitarTechXml } from './guitarXml';
+import { titleCreatorsXml, titleCreditsXml } from './titleXml';
 import { hasMovements, isMovementEnd, isMovementStart, movementBreakAfter, strongerBreak } from '../model/movements';
 import { barNumber, capacityAt, clefAt, clefAtEnd, instrumentBlocks, pickupTicks, timeAt } from '../model/score';
 // Staves: cross-staff notes, cues and ossias.
@@ -557,7 +558,9 @@ export function toMusicXml(stored: Score, movement?: { number: number; title: st
   }
   xml += '  <identification>\n';
   if (score.composer) xml += `    <creator type="composer">${esc(score.composer)}</creator>\n`;
+  xml += titleCreatorsXml(score);
   xml += '    <encoding><software>Cadenza</software></encoding>\n  </identification>\n';
+  xml += titleCreditsXml(score);
   xml += '  <part-list>\n';
   partBlocks.forEach((block, i) => {
     const perc = percPart(block[0].instrument, i);

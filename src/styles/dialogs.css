@@ -581,6 +581,39 @@ input[type='range'] {
   gap: 14px 12px;
 }
 
+/* --- Title page --- */
+.title-page > .setup-note {
+  margin: 0;
+}
+
+.title-page .setup-note {
+  font-weight: 400;
+}
+
+.title-page .field::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.title-page-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 12px;
+}
+
+.title-page-copyright {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.title-page-copyright .field {
+  flex: 1 1 200px;
+  font-family: inherit;
+  resize: none;
+}
+
 .new-score-grid {
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
 }

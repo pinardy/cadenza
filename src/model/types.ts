@@ -471,6 +471,14 @@ export interface Score {
   id: string;
   title: string;
   composer: string;
+  // --- Title page: printed around the title on page 1, each left out when empty. See titlePage.ts. ---
+  subtitle?: string;
+  /** Who wrote the words. */
+  lyricist?: string;
+  arranger?: string;
+  dedication?: string;
+  /** The copyright line at the foot of page 1; may run over several lines. */
+  copyright?: string;
   /** Quarter notes per minute. */
   tempo: number;
   bars: BarAttrs[];

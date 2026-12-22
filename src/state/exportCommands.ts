@@ -9,6 +9,7 @@ import { strToU8 } from 'fflate';
 import { hasMp3Encoder, recordOpus } from '../audio/encodeAudio';
 import { encodeMp3InWorker, Mp3Cancelled } from '../audio/mp3Encode';
 import { locate } from '../model/score';
+import { titleDetails } from '../model/titlePage';
 import type { Score } from '../model/types';
 import type { CropPassage } from '../render/exportCrop';
 import type { Layout } from '../render/engrave';
@@ -310,7 +311,7 @@ async function pdfFiles(what: PdfWhat, imposition?: PdfImposition): Promise<{ fi
       const marks = pencil.print ? (pages: SVGSVGElement[], layout: Layout) => drawPencilOnPages(pages, layout, s.score, pdfMarkView(s, view), pencil.partsInScore) : undefined;
       return { label: view.kind === 'part' ? view.label : undefined, pages: pdfPageSvgs(s.score, pdfJob(s, view), marks) };
     });
-    files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, size: s.page.pageSize, sections, outline: file.outline, imposition });
+    files[file.name] = await buildPdf({ title: s.score.title, composer: s.score.composer, details: titleDetails(s.score), size: s.page.pageSize, sections, outline: file.outline, imposition });
   }
   return { files, zip: plan.zip };
 }

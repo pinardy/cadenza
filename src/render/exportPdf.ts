@@ -18,6 +18,7 @@ import { jsPDF } from 'jspdf';
 import { svg2pdf } from 'svg2pdf.js';
 import { impose, sheetLayout, type Imposition, type SheetSize } from '../io/imposition';
 import { PAGE_SIZES, type PageSizeId } from '../model/pages';
+import type { TitleDetail } from '../model/titlePage';
 import { DEFAULT_FAMILY, familiesFor, familyNamed, familyOfPdfName, loadFonts, PDF_FAMILIES, registerForMeasuring, type FaceStyle, type FontReader, type LoadedFont, type PdfFamily } from './pdfFonts';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -177,6 +178,8 @@ export interface PdfSection {
 export interface PdfRequest {
   title: string;
   composer: string;
+  /** The other title-page lines, for the PDF's own details. */
+  details?: Partial<Record<TitleDetail, string>>;
   size: PageSizeId;
   sections: PdfSection[];
   /** Add a bookmark for each labelled section. */
@@ -254,7 +257,15 @@ export async function buildPdf(req: PdfRequest, deps: PdfDeps = {}): Promise<Uin
     const sheet = req.imposition ? sheetLayout({ w, h }, req.imposition.sheet) : null;
     const doc = new jsPDF({ unit: 'mm', format: sheet ? [sheet.w, sheet.h] : [w, h], orientation: sheet ? 'landscape' : 'portrait', compress: true, putOnlyUsedFonts: true });
     for (const font of loaded) addFont(doc, font, faces.get(font.file)!);
-    doc.setDocumentProperties({ title: plainText(req.title) || 'Untitled score', author: plainText(req.composer), creator: 'Cadenza', subject: 'Sheet music' });
+    const { subtitle, lyricist, arranger, copyright } = req.details ?? {};
+    const listed = (...texts: (string | undefined)[]) => texts.map((t) => plainText((t ?? '').replace(/\n/g, ' '))).filter(Boolean);
+    doc.setDocumentProperties({
+      title: plainText(req.title) || 'Untitled score',
+      author: listed(req.composer, lyricist, arranger).join('; '),
+      creator: 'Cadenza',
+      // A PDF's details have no line of their own for a subtitle or the rights.
+      subject: listed('Sheet music', subtitle, copyright).join('. '),
+    });
     doc.setCreationDate(new Date());
 
     let page = 0;

@@ -10,6 +10,8 @@
 import type { PdfGlyph, PdfLine, PdfPage, PdfShape } from './types';
 import { isMusicFont, musicFontText, symbolOf, type Artic, type HeadType, type MetUnit, type Sym } from './symbols';
 import { TICKS_PER_QUARTER } from '../../model/durations';
+import { instrumentFromName } from '../../model/instruments';
+import type { TitleDetail } from '../../model/titlePage';
 
 // --- Staves --------------------------------------------------------------------------------------
 
@@ -276,6 +278,7 @@ export function recognise(pages: PdfPage[]): Recognised {
   let musicGlyphs = 0;
   let noteCount = 0;
   const texts: { page: number; words: Word[] }[] = [];
+  let title: TitlePage | null = null;
   const unread: Unread = { cues: 0, graces: 0, hairpins: 0, endings: 0 };
 
   pages.forEach((page, pageNo) => {
@@ -299,6 +302,9 @@ export function recognise(pages: PdfPage[]): Recognised {
     if (!staves.length) return;
     const braces = syms.filter((p) => p.s.k === 'brace').map((p) => p.g);
     const pageSystems = findSystems(staves, page, braces);
+    // The title page's lines are not read again as text of the music.
+    if (pageNo === 0) title = titleOf(words, pageSystems[0][0], pageSystems.at(-1)!.at(-1)!);
+    const inMusic = title ? words.filter((w) => !title?.used.some((u) => Math.abs(u.y - w.y) < 1 && w.x >= u.x - 0.5 && w.x1 <= u.x1 + 0.5)) : words;
     pageSystems.forEach((sys, k) => {
       // What lies between two systems goes to the nearer one.
       const above = pageSystems[k - 1];
@@ -307,7 +313,7 @@ export function recognise(pages: PdfPage[]): Recognised {
         top: above ? (bottom(above[above.length - 1]) + top(sys[0])) / 2 : -Infinity,
         bottom: below ? (bottom(sys[sys.length - 1]) + top(below[0])) / 2 : Infinity,
       };
-      const measures = readSystem(sys, syms, page, words, unread, reach);
+      const measures = readSystem(sys, syms, page, pageNo === 0 ? inMusic : words, unread, reach);
       for (const m of measures) for (const st of m.staves) for (const it of st.items) if (it.kind === 'chord') noteCount += it.heads.length;
       systems.push({ staves: sys, page: pageNo, measures });
     });
@@ -341,7 +347,8 @@ export function recognise(pages: PdfPage[]): Recognised {
     } else groups.push([i]);
   }
   const names = partNames(first.staves, groups, texts[first.page].words);
-  const title = titleOf(texts[0]?.words ?? [], systems[0].staves[0]);
+  // A cover page: its largest words are the title.
+  title ??= titleOf(texts[0]?.words ?? [], systems[0].staves[0], null);
   const usable = fillStaves(systems, first, texts, warnings);
 
   pairHairpins(usable);
@@ -417,12 +424,45 @@ function phrases(words: Word[]): Word[] {
   return out;
 }
 
-function titleOf(words: Word[], firstStaff: Staff): { title: string; composer: string } {
-  const above = phrases(words.filter((w) => w.y < top(firstStaff) - firstStaff.sp * 2));
-  if (!above.length) return { title: '', composer: '' };
+/** What is printed around the title on page 1 (src/model/titlePage.ts says what goes where). */
+type TitlePage = { title: string; composer: string; used: Word[] } & Partial<Record<TitleDetail, string>>;
+
+/** `lastStaff`: the page's last, or null to look for no more than a title and a composer. */
+function titleOf(words: Word[], firstStaff: Staff, lastStaff: Staff | null): TitlePage {
+  const sp = firstStaff.sp;
+  const above = phrases(words.filter((w) => w.y < top(firstStaff) - sp * 2));
+  const middle = (w: Word) => (w.x + w.x1) / 2;
+  // The copyright line: centred under the music, and only when it says that is what it is.
+  const foot = lastStaff ? phrases(words.filter((w) => w.y > bottom(lastStaff) + sp * 4)).filter((w) => Math.abs(middle(w) - (lastStaff.x0 + lastStaff.x1) / 2) < sp * 8) : [];
+  const from = foot.findIndex((w) => /[©℗]|\(c\)|copyright/i.test(w.text));
+  const rights = from < 0 ? [] : foot.slice(from);
+  const copyright = rights.map((w) => w.text).join('\n');
+  if (!above.length) return { title: '', composer: '', copyright, used: rights };
   const biggest = above.reduce((a, b) => (b.size > a.size ? b : a));
-  const right = above.filter((w) => w !== biggest && w.x1 > firstStaff.x1 - 4 * firstStaff.sp && w.y > biggest.y);
-  return { title: biggest.text, composer: right[0]?.text ?? '' };
+  const right = above.filter((w) => w !== biggest && w.x1 > firstStaff.x1 - 4 * sp && w.y > biggest.y);
+  const composer = right[0]?.text ?? '';
+  if (!lastStaff) return { title: biggest.text, composer, used: [] };
+  const rest = above.filter((w) => w !== biggest && !right.includes(w));
+  const centred = rest.filter((w) => Math.abs(middle(w) - middle(biggest)) < sp * 3);
+  // Under the title, big type, or a line above the composer's, is a subtitle; the rest is a tempo or a direction.
+  const subtitle = centred.filter((w) => w.y > biggest.y && (w.size > sp * 2.6 || (!!right[0] && w.y < right[0].y - 1)));
+  const dedication = centred.filter((w) => w.y < biggest.y);
+  const arranger = right.slice(1).find((w) => right[0].y < w.y && w.y < right[0].y + right[0].size * 2.2);
+  // At the left, no lower than the line under the composer: who wrote the words, or in a part the name of its instrument.
+  // The first system is often set in, so the margin is where the last one starts.
+  const margin = Math.min(firstStaff.x0, lastStaff.x0);
+  const lyricist = rest.find((w) => !!right[0] && w.y > biggest.y && w.y < right[0].y + right[0].size * 1.6 && Math.abs(w.x - margin) < sp * 3 && w.style === 'plain' && !instrumentFromName(w.text));
+  const text = (list: (Word | undefined)[]) => list.map((w) => w?.text ?? '').join(' ');
+  return {
+    title: biggest.text,
+    composer,
+    arranger: text([arranger]),
+    subtitle: text(subtitle),
+    dedication: text(dedication),
+    lyricist: text([lyricist]),
+    copyright,
+    used: [...subtitle, ...dedication, ...rights, ...(arranger ? [arranger] : []), ...(lyricist ? [lyricist] : [])],
+  };
 }
 
 function partNames(staves: Staff[], groups: number[][], words: Word[]): string[] {
@@ -1374,11 +1414,14 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: number[][], names: string[], title: { title: string; composer: string }, warnings: string[]): string {
+function toXml(systems: { staves: Staff[]; measures: Measure[] }[], groups: number[][], names: string[], title: TitlePage, warnings: string[]): string {
   const div = TICKS_PER_QUARTER;
   let out = `<?xml version="1.0" encoding="UTF-8"?><score-partwise version="4.0">`;
   if (title.title) out += `<work><work-title>${esc(title.title)}</work-title></work>`;
-  if (title.composer) out += `<identification><creator type="composer">${esc(title.composer)}</creator></identification>`;
+  const creators = (['composer', 'lyricist', 'arranger'] as const).map((k) => (title[k] ? `<creator type="${k}">${esc(title[k])}</creator>` : '')).join('');
+  const rights = title.copyright ? `<rights>${esc(title.copyright)}</rights>` : '';
+  if (creators || rights) out += `<identification>${creators}${rights}</identification>`;
+  for (const k of ['subtitle', 'dedication'] as const) if (title[k]) out += `<credit><credit-type>${k}</credit-type><credit-words>${esc(title[k])}</credit-words></credit>`;
   out += '<part-list>';
   groups.forEach((g, i) => (out += `<score-part id="P${i + 1}"><part-name>${esc(names[i] || (g.length > 1 ? 'Piano' : `Staff ${i + 1}`))}</part-name></score-part>`));
   out += '</part-list>';

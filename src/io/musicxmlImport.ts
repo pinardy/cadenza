@@ -50,6 +50,7 @@ import { dropDefaultStrings, isFretted, isFrettedBass, tuningOf, tuningsFor } fr
 import { readGuitarTech, readTabString, settleGuitarTech } from './guitarXml';
 // Theory tools: figured bass and Roman numerals.
 import { readFiguredBass, readRoman } from './theoryXml';
+import { creditTitle, readTitleDetails } from './titleXml';
 import { migrateLayouts, SCORE_LAYOUT, setStaffGap, setSystemGap, STAFF_DISTANCE_BASE, SYSTEM_DISTANCE_BASE } from '../model/layouts';
 
 const DYNAMIC_NAMES: Record<string, Dynamic> = {
@@ -1124,7 +1125,7 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   const title =
     text(child(root, 'work'), 'work-title') ??
     text(root, 'movement-title') ??
-    root.getElementsByTagName('credit-words')[0]?.textContent?.trim() ??
+    creditTitle(root) ??
     '';
   const composer =
     Array.from(root.getElementsByTagName('creator'))
@@ -1142,11 +1143,14 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
     warnings.push(`${counts.short} notes finer than a 64th (128ths, 256ths, dotted 64ths) were rounded to 64ths${out}.`);
   }
 
+  // Movements: the title of a score's first movement is that movement's, not a subtitle.
+  const inMovements = bars.some((b, m) => m > 0 && b.movement);
   const score: Score = {
     version: 1,
     id: uid(),
     title,
     composer,
+    ...readTitleDetails(root, title, composer, inMovements ? null : text(root, 'movement-title')),
     tempo: Math.max(20, Math.min(300, Math.round(tempo ?? 96))),
     bars,
     parts,
