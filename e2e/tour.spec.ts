@@ -84,3 +84,53 @@ test('a step can be skipped, the tour ended, and started again from the menu', a
   await page.getByRole('menuitem', { name: 'Take the tour' }).click();
   await expect(tour).toContainText('Step 1 of 6');
 });
+
+test('the Record tour follows a take from Help to the last step', async ({ page, isMobile }) => {
+  const bar = page.getByRole('menubar');
+  if (await bar.isVisible()) await bar.getByRole('menuitem', { name: 'Help', exact: true }).click();
+  else await page.getByRole('button', { name: 'File menu' }).click();
+  await page.getByRole('menuitem', { name: 'Help and shortcuts' }).click();
+  await page.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: 'Tour: Record a take' }).click();
+  const tour = page.getByRole('region', { name: 'Tour' });
+  await expect(tour).toContainText('Step 1 of 3');
+  await expect(tour.getByRole('heading')).toHaveText('Press Record');
+  await expect(page.locator('.tool-record')).toHaveClass(/tour-target/);
+
+  if (isMobile) await page.getByRole('region', { name: 'Keypad' }).getByRole('button', { name: 'Piano keys' }).click();
+  await page.getByRole('button', { name: 'Record from the selected bar' }).click();
+  await expect(tour.getByRole('heading')).toHaveText('Play, then stop');
+  await expect(page.locator('.recording-bar')).toContainText('Recording bar 1');
+  if (isMobile) {
+    await page.getByRole('button', { name: 'C5', exact: true }).click({ delay: 350 });
+    await page.locator('.recording-bar').getByRole('button', { name: 'Stop' }).click();
+  } else {
+    await page.keyboard.press('a', { delay: 350 });
+    await page.keyboard.press('Space');
+  }
+  await expect(tour.getByRole('heading')).toHaveText('Keep it or take it back');
+  await tour.getByRole('button', { name: 'Finish' }).click();
+  await expect(tour).toBeHidden();
+});
+
+test('the Play along tour walks from Practice to the first note', async ({ page }) => {
+  await page.getByRole('button', { name: 'open the example score' }).click();
+  await expect.poll(() => page.locator('.engraving .vf-notehead').count()).toBeGreaterThan(20);
+  const bar = page.getByRole('menubar');
+  if (await bar.isVisible()) await bar.getByRole('menuitem', { name: 'Help', exact: true }).click();
+  else await page.getByRole('button', { name: 'File menu' }).click();
+  await page.getByRole('menuitem', { name: 'Help and shortcuts' }).click();
+  await page.getByRole('dialog', { name: 'Help' }).getByRole('button', { name: 'Tour: Play along' }).click();
+  const tour = page.getByRole('region', { name: 'Tour' });
+  await expect(tour.getByRole('heading')).toHaveText('Open Practice');
+
+  await page.getByRole('button', { name: /^Practice/ }).click();
+  const sheet = page.getByRole('dialog', { name: 'Practice' });
+  await expect(tour.getByRole('heading')).toHaveText('Open Play along');
+  await sheet.locator('summary', { hasText: 'Play along' }).click();
+  await expect(tour.getByRole('heading')).toHaveText('Start');
+  await sheet.getByRole('button', { name: 'Start' }).click();
+  await expect(tour.getByRole('heading')).toHaveText('Play the notes');
+  await expect(page.getByRole('region', { name: 'Play along' })).toBeVisible();
+  await tour.getByRole('button', { name: 'Finish' }).click();
+  await expect(tour).toBeHidden();
+});

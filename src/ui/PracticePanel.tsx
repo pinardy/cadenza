@@ -245,6 +245,7 @@ function PracticeFold({ id, title, summary, children }: { id: string; title: str
   return (
     <details
       className="setup-section practice-fold"
+      data-fold={id}
       open={foldOpen[id] ?? false}
       onToggle={(e) => {
         foldOpen[id] = e.currentTarget.open;

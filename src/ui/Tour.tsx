@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { store } from '../state/store';
-import { endTour, goToTourStep, useTourStep } from '../state/tour';
+import { endTour, goToTourStep, useTourAt } from '../state/tour';
 import { touch } from './guide';
-import { TOUR, type TourSight } from './tourSteps';
+import { TOURS, type TourSight, type TourStep } from './tourSteps';
+
+const onScreen = (el: Element) => el.getClientRects().length > 0;
 
 function sight(): TourSight {
   const s = store.get();
@@ -13,20 +15,21 @@ function sight(): TourSight {
     notes,
     tab: document.querySelector('.keypad-tab.is-on')?.id.replace('keypad-tab-', '') ?? null,
     exporting: !!document.querySelector('dialog[open][aria-label="Export"]'),
+    sees: (selector) => [...document.querySelectorAll(selector)].some(onScreen),
   };
 }
 
-const onScreen = (el: Element) => el.getClientRects().length > 0;
 
 /** The guided tour's card over the score, and the ring around the control each step points at. */
 export function Tour() {
-  const at = useTourStep();
-  return at === null ? null : <TourCard key={at} at={at} />;
+  const tour = useTourAt();
+  const steps = tour && TOURS[tour.id]?.steps;
+  return tour && steps?.[tour.step] ? <TourCard key={`${tour.id}:${tour.step}`} at={tour.step} steps={steps} /> : null;
 }
 
-function TourCard({ at }: { at: number }) {
-  const step = TOUR[at];
-  const last = at === TOUR.length - 1;
+function TourCard({ at, steps }: { at: number; steps: TourStep[] }) {
+  const step = steps[at];
+  const last = at === steps.length - 1;
   const [done, setDone] = useState(false);
 
   // Watch for the step being done, and keep the ring on its control as menus and tabs open and close.
@@ -64,7 +67,7 @@ function TourCard({ at }: { at: number }) {
     <section className={`tour${done ? ' is-done' : ''}`} role="region" aria-label="Tour">
       <header className="tour-head">
         <p className="tour-count">
-          Step {at + 1} of {TOUR.length}
+          Step {at + 1} of {steps.length}
         </p>
         <h2 className="tour-title">{step.title}</h2>
       </header>

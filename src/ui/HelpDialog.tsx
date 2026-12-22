@@ -5,6 +5,7 @@ import { touch } from './guide';
 import { GROUPS, formatBinding, helpRows, type Group } from './keymap';
 import { isMac, labelOptions, useBindings, useHasKeyboard } from './keymapStore';
 import { Modal } from './Modal';
+import { TOURS } from './tourSteps';
 import { useDesktop } from './useDesktop';
 
 /**
@@ -340,19 +341,23 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
         <div className="help-panel" id="help-panel" role="tabpanel" aria-labelledby={`help-tab-${tab}`}>
           {tab === 'start' && (
             <>
-              <div className="row help-tour">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => {
-                    onClose();
-                    startTour();
-                  }}
-                >
-                  Take the tour
-                </button>
-                <span className="setup-note">Six short steps in the app itself.</span>
-              </div>
+              <ul className="help-tours">
+                {Object.entries(TOURS).map(([id, t], i) => (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      className={i === 0 ? 'btn btn-primary' : 'btn'}
+                      onClick={() => {
+                        onClose();
+                        startTour(id);
+                      }}
+                    >
+                      {i === 0 ? t.name : `Tour: ${t.name}`}
+                    </button>
+                    <span className="setup-note">{t.about}</span>
+                  </li>
+                ))}
+              </ul>
               <h3 className="help-head">Write your first notes</h3>
               <ol className="help-steps">
                 {steps.map((step) => (

@@ -57,6 +57,13 @@
     padding: 8px 14px;
   }
 
+  /* The play-along and recording bars take the top of the stage: the card moves to its foot. */
+  :has(> .along-bar) > .tour,
+  :has(> .recording-bar) > .tour {
+    top: auto;
+    bottom: 8px;
+  }
+
   .tour-head {
     display: flex;
     gap: 8px;

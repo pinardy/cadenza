@@ -9,6 +9,8 @@ export interface TourSight {
   tab: string | null;
   /** The Export dialog is open. */
   exporting: boolean;
+  /** Whether something matching this CSS selector is on screen now. */
+  sees: (selector: string) => boolean;
 }
 
 export interface TourStep {
@@ -68,3 +70,76 @@ export const TOUR: TourStep[] = [
     targets: [],
   },
 ];
+
+/** A short tour of one feature, started from Help. */
+export interface TourInfo {
+  name: string;
+  /** One line under its button in Help. */
+  about: string;
+  steps: TourStep[];
+}
+
+const HAS_NOTES = 'It needs notes to follow: open the example score from Help first if yours is empty.';
+
+export const TOURS: Record<string, TourInfo> = {
+  core: { name: 'Take the tour', about: 'Six short steps in the app itself.', steps: TOUR },
+  along: {
+    name: 'Play along',
+    about: 'The app listens as you play and marks each note.',
+    steps: [
+      {
+        title: 'Open Practice',
+        keys: `Click Practice, beside the tempo at the top. ${HAS_NOTES}`,
+        touch: `Tap Practice, beside the tempo at the top. ${HAS_NOTES}`,
+        targets: ['.tool-practice'],
+        done: (_, b) => b.sees(".practice-fold[data-fold='along']"),
+      },
+      {
+        title: 'Open Play along',
+        keys: 'Click Play along to unfold it. Choose your part, and how you will play: a MIDI keyboard, the microphone or the on-screen keys.',
+        touch: 'Tap Play along to unfold it. Choose your part and how you will play.',
+        targets: [".practice-fold[data-fold='along'] > summary"],
+        done: (_, b) => b.sees(".practice-fold[data-fold='along'][open]"),
+      },
+      {
+        title: 'Start',
+        keys: 'Wait for me stays on each note until you play it; In time counts you in and plays on. Then press Start.',
+        touch: 'Wait for me stays on each note until you play it; In time plays on. Then tap Start.',
+        targets: ['.along-start-row .btn'],
+        done: (_, b) => b.sees('.along-bar'),
+      },
+      {
+        title: 'Play the notes',
+        keys: 'Play each note the bar asks for. At the end, marks show which were right, early, late, wrong or missed, and the weak bars can be practised again. Stop ends it.',
+        touch: 'Play each note it asks for. At the end, marks show how each one went, and the weak bars can be practised again.',
+        targets: [],
+      },
+    ],
+  },
+  record: {
+    name: 'Record a take',
+    about: 'Play in time with the click and have it written down.',
+    steps: [
+      {
+        title: 'Press Record',
+        keys: 'Select the bar to start at, then click the red Record button at the top. You get one bar of clicks first.',
+        touch: 'Tap the bar to start at, then the red Record button at the top. You get one bar of clicks first.',
+        targets: ['.tool-record'],
+        done: (_, b) => b.sees('.recording-bar'),
+      },
+      {
+        title: 'Play, then stop',
+        keys: 'Play on a MIDI keyboard, the on-screen piano or the letter keys (A S D F … are the white keys). Press Space to stop.',
+        touch: 'Play on the on-screen piano or a MIDI keyboard. Tap Stop when you are done.',
+        targets: ['.recording-bar button', '.tool-record'],
+        done: (a, b) => !b.sees('.recording-bar') && b.s.score !== a.s.score,
+      },
+      {
+        title: 'Keep it or take it back',
+        keys: 'The take is written at the note values it was played in. Undo (Ctrl + Z) takes back the whole take in one step.',
+        touch: 'The take is written at the note values it was played in. Undo takes back the whole take in one step.',
+        targets: [],
+      },
+    ],
+  },
+};

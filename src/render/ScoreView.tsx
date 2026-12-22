@@ -678,7 +678,7 @@ export function ScoreView() {
               open the example score
             </button>
             {touch ? '.' : ' to see a finished page.'}{' '}
-            <button type="button" className="link" onClick={startTour}>
+            <button type="button" className="link" onClick={() => startTour()}>
               Take the tour
             </button>
             .
