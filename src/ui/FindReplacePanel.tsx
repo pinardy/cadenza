@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { FIND_KINDS, findText, stepMatch, type FindKind, type FindMatch } from '../model/findReplace';
 import { movementAt, hasMovements } from '../model/movements';
 import { barNumber } from '../model/score';
+import { TITLE_DETAIL_LABELS, TITLE_DETAILS } from '../model/titlePage';
 import type { Score } from '../model/types';
 import { closeFindReplace, replaceMatches, showMatch } from '../state/commands';
 import { store, useEditor } from '../state/store';
@@ -17,13 +18,14 @@ const KIND_LABELS: Record<FindKind, [label: string, title: string]> = {
   lyrics: ['Lyrics', 'Lyrics, every verse. Syllables joined by a hyphen are read as one word'],
   chords: ['Chords', 'Chord symbols. Type b and # for flats and sharps: Bb finds B♭'],
   text: ['Text', 'Tempo and expression text, rehearsal marks, staff and system text'],
-  titles: ['Titles', 'The title, the composer and movement titles'],
+  titles: ['Titles', 'The title, the composer, the other title-page lines and movement titles'],
   figures: ['Figures', 'Figured bass and Roman numerals'],
 };
 
 const FIELD_LABELS: Record<FindMatch['field'], string> = {
   title: 'Title',
   composer: 'Composer',
+  ...TITLE_DETAIL_LABELS,
   movement: 'Movement title',
   rehearsal: 'Rehearsal mark',
   freeText: 'Text',
@@ -38,10 +40,13 @@ const FIELD_LABELS: Record<FindMatch['field'], string> = {
 /** What was typed last (this visit), offered again when the panel is opened. */
 const last = { find: '', replace: '', kinds: [...FIND_KINDS] as FindKind[], matchCase: false, wholeWord: false };
 
+/** A match on the title page rather than in the music. */
+const onTitlePage = (m: FindMatch) => m.field === 'title' || m.field === 'composer' || (TITLE_DETAILS as readonly string[]).includes(m.field);
+
 /** Where a match is, in words: "Lyric, verse 2 · bar 5 · Soprano". */
 function whereOf(score: Score, m: FindMatch): string {
   const what = m.field === 'lyric' && (m.verse ?? 1) > 1 ? `Lyric, verse ${m.verse}` : FIELD_LABELS[m.field];
-  if (m.field === 'title' || m.field === 'composer') return what;
+  if (onTitlePage(m)) return what;
   const movement = hasMovements(score) ? `movement ${movementAt(score, m.measureIdx).index + 1}, ` : '';
   const part = m.partIdx >= 0 ? ` · ${score.parts[m.partIdx]?.name ?? ''}` : '';
   return `${what} · ${movement}bar ${barNumber(score, m.measureIdx)}${part}`;
@@ -63,10 +68,12 @@ function keepClear(panel: HTMLElement | null, match: FindMatch, flip: () => void
   window.setTimeout(() => {
     const desk = document.querySelector<HTMLElement>('.desk');
     if (!panel || !desk) return;
-    const title = match.field === 'title' || match.field === 'composer';
+    const title = onTitlePage(match);
     if (title) desk.scrollTo({ top: 0, behavior: 'instant' });
+    // The copyright line is at the foot of page 1, or after the music.
+    if (match.field === 'copyright') desk.querySelector('[data-title-field="copyright"]')?.scrollIntoView({ block: 'center', behavior: 'instant' });
     const mark = title
-      ? desk.querySelector(match.field === 'title' ? '.paper-title' : '.paper-composer')
+      ? desk.querySelector(match.field === 'title' ? '.paper-title' : match.field === 'composer' ? '.paper-composer' : `[data-title-field="${match.field}"]`)
       : (desk.querySelector('.item-hit.is-selected, .free-text-hit.is-selected') ?? desk.querySelector('.cursor'));
     if (!mark || !isUnder(panel, mark)) return;
     const over = panel.getBoundingClientRect();

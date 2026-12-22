@@ -30,6 +30,7 @@ import {
   type ScrollKey,
   type TurnOptions,
 } from '../model/performance';
+import { titleDetails } from '../model/titlePage';
 import { setlistPosition } from '../model/setlists';
 import { engrave, type Layout } from '../render/engrave';
 import { layoutForView, togglePlayback, visiblePartIds } from '../state/commands';
@@ -440,6 +441,7 @@ function Performing() {
   }
 
   const title = score.title.trim() || 'Untitled score';
+  const credits = titleDetails(score);
   const where = scrolling ? (layout ? `${Math.round(progress(scrollRef.current) * 100)}% through` : '') : pageLabel(at, total, perView);
 
   return (
@@ -458,11 +460,19 @@ function Performing() {
         <div className="perf-scroll" ref={scrollRef} onScroll={onScroll}>
           <div className="perf-sheet" style={{ width: scrollWidth }}>
             <header className="perf-head">
+              {credits.dedication && <p className="perf-credit is-italic">{credits.dedication}</p>}
               <h1>{title}</h1>
+              {credits.subtitle && <p className="perf-credit">{credits.subtitle}</p>}
               {(score.composer || partName) && (
                 <p>
                   {partName && <span>{partName}</span>}
                   {score.composer && <span>{score.composer}</span>}
+                </p>
+              )}
+              {(credits.lyricist || credits.arranger) && (
+                <p>
+                  <span>{credits.lyricist}</span>
+                  <span>{credits.arranger}</span>
                 </p>
               )}
             </header>
@@ -470,6 +480,7 @@ function Performing() {
               <div className="perf-flow" ref={hostRef} />
               {layout && !marksHidden && <PencilMarks layout={layout} score={score} view={markView} partsInScore={partsInScore} />}
             </div>
+            {credits.copyright && <footer className="perf-foot">{credits.copyright}</footer>}
           </div>
         </div>
       ) : (

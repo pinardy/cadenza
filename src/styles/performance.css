@@ -88,6 +88,24 @@ body.is-performing .app > :not(.perf) {
   font-size: 16px;
 }
 
+.perf-head .perf-credit {
+  display: block;
+  margin: 2px 16px;
+  font-size: 18px;
+}
+
+.perf-head .perf-credit.is-italic {
+  font-style: italic;
+}
+
+.perf-foot {
+  margin: 16px;
+  font-family: var(--score-text);
+  font-size: 14px;
+  text-align: center;
+  white-space: pre-line;
+}
+
 .perf-flow {
   position: relative;
 }

@@ -31,6 +31,7 @@ import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../mo
 import { HOUSE_STYLES, houseOf } from '../render/house';
 import { openArrange } from './ArrangeDialog';
 import { openBarDialog } from './BarDialog';
+import { openTitlePage } from './TitlePage';
 import { openShare } from './ShareDialog';
 import { canShareFiles } from '../io/share';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
@@ -446,6 +447,7 @@ export const ACTION_LIST: MenuAction[] = [
   }),
   a('layout.multiRests', 'Multi-bar rests in parts', (c) => cmd.setPageSettings({ multiRests: !c.s.page.multiRests }), { checked: (c) => c.s.page.multiRests, terms: 'multirest' }),
   a('layout.cues', 'Cues in the score', () => cmd.toggleCuesInScore(), { checked: (c) => !!c.s.score.cuesInScore }),
+  a('layout.titlePage', 'Title page…', () => openTitlePage(), { terms: 'subtitle lyricist words author arranger dedication copyright credits title composer score info' }),
   a('layout.setup', 'Score setup…', (c) => c.app.setup(), { terms: 'instruments title composer paper settings' }),
 
   // --- Review ---
@@ -633,6 +635,7 @@ export const MENUS: TopMenu[] = [
       'layout.multiRests',
       'layout.cues',
       SEP,
+      'layout.titlePage',
       'layout.setup',
     ],
   },

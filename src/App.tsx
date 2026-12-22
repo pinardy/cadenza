@@ -11,6 +11,7 @@ import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
 import { BarDialogHost } from './ui/BarDialog';
+import { TitlePageHost } from './ui/TitlePage';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
@@ -257,6 +258,7 @@ export function App() {
       </OverlayBoundary>
       <ArrangeHost />
       <BarDialogHost />
+      <TitlePageHost />
       <FilterHost />
       <GoToBarShell />
       <OverlayBoundary resetKey={overlay} onError={close}>

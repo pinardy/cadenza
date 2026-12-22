@@ -17,7 +17,9 @@ import { CheckMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
 import { engravePrint, setPageZoom, startEngrave, type DrawTarget, type EngraveJob, type EngraveOptions, type Layout } from './engrave';
 import { drawInSlices, type SliceDriver } from './slices';
-import { houseFontsReady, houseOf, loadHouseFonts } from './house';
+import { HOUSE_STYLES, houseFontsReady, houseOf, loadHouseFonts } from './house';
+import { hasTitleDetails } from '../model/titlePage';
+import { HeadDetail, PageDetailFields } from '../ui/TitleDetails';
 import { FilmLayer } from './FilmLayer';
 import { ReviewLayer } from '../ui/ReviewLayer';
 // --- Drag items (feat/dragx): marks moved by hand ---
@@ -86,6 +88,20 @@ export function ScoreView() {
       live = false;
     };
   }, [house]);
+  // Title page: long lines are broken by their width, so they are laid out again once the title font has loaded.
+  const measured = !!page.pageView && hasTitleDetails(score);
+  useEffect(() => {
+    const font = `16px ${HOUSE_STYLES[house].fonts.title}`;
+    if (!measured || !document.fonts || document.fonts.check(font)) return;
+    let live = true;
+    void document.fonts.load(font).then(
+      () => live && setFontsLoaded((n) => n + 1),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [measured, house]);
   const pageOpts = useMemo(() => (page.pageView ? { size: page.pageSize, staff: viewStaff } : undefined), [page.pageView, page.pageSize, viewStaff]);
   const scale = pageOpts ? pageScale(page, viewStaff, width, zoom) : zoom;
   /** Page view does not engrave again for a new zoom or window width: the pages are only resized. */
@@ -668,6 +684,7 @@ export function ScoreView() {
       <div className={`paper${pageOpts ? ' is-pages' : ''}`}>
         {pageOpts ? null : (
         <header className="paper-head">
+          <HeadDetail field="dedication" />
           <input
             className="paper-title"
             value={score.title}
@@ -675,6 +692,7 @@ export function ScoreView() {
             aria-label="Title"
             onChange={(e) => setMeta({ title: e.target.value })}
           />
+          <HeadDetail field="subtitle" />
           <input
             className="paper-composer"
             value={score.composer}
@@ -682,6 +700,10 @@ export function ScoreView() {
             aria-label="Composer"
             onChange={(e) => setMeta({ composer: e.target.value })}
           />
+          <div className="paper-names">
+            <HeadDetail field="lyricist" />
+            <HeadDetail field="arranger" />
+          </div>
           {partName && <p className="paper-part">{partName}</p>}
         </header>
         )}
@@ -714,6 +736,7 @@ export function ScoreView() {
             {layout && <CheckMarks layout={layout} host={hostRef.current} />}
             <div className="engraving" ref={hostRef} aria-hidden="true" />
             {layout?.header && <PageTitleFields header={layout.header} zoom={z} title={score.title} composer={score.composer} />}
+            {layout?.header && <PageDetailFields header={layout.header} zoom={z} />}
             {layout && <TextEntryInScore layout={layout} />}
             {/* Text leftovers: staff and system text: tap targets and the box for typing one. */}
             {layout && <FreeTextLayer layout={layout} host={hostRef.current} />}
@@ -741,6 +764,7 @@ export function ScoreView() {
             {layout && <PencilLayer layout={layout} />}
           </div>
         </div>
+        {!pageOpts && <HeadDetail field="copyright" />}
         {!pageOpts && hint}
       </div>
       {createPortal(<div className="print-pages" ref={printRef} aria-hidden="true" />, document.body)}

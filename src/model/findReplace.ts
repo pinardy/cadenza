@@ -1,7 +1,7 @@
 /**
  * Find and replace in the words of a score: lyrics (every verse), chord symbols, text (tempo and
- * expression text, rehearsal marks, staff and system text), titles (title, composer, movement
- * titles) and figures (figured bass, Roman numerals).
+ * expression text, rehearsal marks, staff and system text), titles (title, composer, the other
+ * title-page lines, movement titles) and figures (figured bass, Roman numerals).
  *
  * findText lists the matches in reading order (bar by bar, staff by staff, moment by moment);
  * replaceText writes a new score with some or all of them replaced. Nothing here touches editor
@@ -18,6 +18,7 @@ import { capacityAt, clone } from './score';
 import { metronomeSigns, VERSE_KINDS, type VerseKind } from './text';
 import { rehearsalLabels } from './textmarks';
 import { cleanFigures, cleanRoman } from './theory';
+import { TITLE_DETAILS, type TitleDetail } from './titlePage';
 import type { FreeText, NoteEvent, Score, VoiceNo } from './types';
 import { voicesOf } from './voices';
 
@@ -36,6 +37,7 @@ export interface FindOptions {
 export type FindField =
   | 'title'
   | 'composer'
+  | TitleDetail
   | 'movement'
   | 'rehearsal'
   | 'freeText'
@@ -64,7 +66,7 @@ export interface FindMatch {
   /** The match is text.slice(start, end). */
   start: number;
   end: number;
-  /** Bar index (0 for the score's title and composer). */
+  /** Bar index (0 for what is on the title page). */
   measureIdx: number;
   /** Staff index, or -1 for what belongs to no staff (titles, rehearsal marks, system text). */
   partIdx: number;
@@ -93,6 +95,11 @@ export interface ReplaceResult {
 const FIELD_KIND: Record<FindField, FindKind> = {
   title: 'titles',
   composer: 'titles',
+  subtitle: 'titles',
+  lyricist: 'titles',
+  arranger: 'titles',
+  dedication: 'titles',
+  copyright: 'titles',
   movement: 'titles',
   rehearsal: 'text',
   freeText: 'text',
@@ -106,17 +113,23 @@ const FIELD_KIND: Record<FindField, FindKind> = {
 
 /** Order of the texts at one moment of one staff, top of the page to the bottom. */
 const FIELD_RANK: Record<FindField, number> = {
-  title: 0,
-  composer: 1,
-  movement: 2,
-  rehearsal: 3,
-  tempo: 4,
-  freeText: 5,
-  chord: 6,
-  lyric: 7,
-  expr: 8,
-  figured: 9,
-  roman: 10,
+  // Title page, top to bottom; the copyright line is last on the page but found with the rest.
+  dedication: 0,
+  title: 1,
+  subtitle: 2,
+  lyricist: 3,
+  composer: 4,
+  arranger: 5,
+  copyright: 6,
+  movement: 7,
+  rehearsal: 8,
+  tempo: 9,
+  freeText: 10,
+  chord: 11,
+  lyric: 12,
+  expr: 13,
+  figured: 14,
+  roman: 15,
 };
 
 // --- Matching ------------------------------------------------------------------------------------
@@ -205,6 +218,10 @@ function places(score: Score, kinds: Set<FindKind>): Place[] {
   if (kinds.has('titles')) {
     if (score.title) out.push({ ...top, id: 'title', field: 'title', text: score.title });
     if (score.composer) out.push({ ...top, id: 'composer', field: 'composer', text: score.composer });
+    for (const field of TITLE_DETAILS) {
+      const text = score[field];
+      if (text) out.push({ ...top, id: field, field, text });
+    }
     score.bars.forEach((bar, m) => {
       if (bar.movement?.title) out.push({ ...top, id: `movement:${m}`, field: 'movement', measureIdx: m, text: bar.movement.title });
     });
@@ -389,6 +406,21 @@ export function replaceText(src: Score, matches: readonly FindMatch[], replaceme
         if (score[first.field] !== first.text) skip();
         else {
           score[first.field] = tidy(splice(first.text, ranges, replacement));
+          replaced += count;
+        }
+        break;
+      }
+      case 'subtitle':
+      case 'lyricist':
+      case 'arranger':
+      case 'dedication':
+      case 'copyright': {
+        if (score[first.field] !== first.text) skip();
+        else {
+          // Line by line: a copyright notice may have several.
+          const next = splice(first.text, ranges, replacement).split('\n').map(tidy).join('\n').trim();
+          if (next) score[first.field] = next;
+          else delete score[first.field];
           replaced += count;
         }
         break;

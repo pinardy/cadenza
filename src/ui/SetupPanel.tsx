@@ -9,6 +9,7 @@ import { barNumber, isGroupEnd, keyAt, locate, timeAt } from '../model/score';
 import { keyLabel, keyName } from '../model/pitch';
 import { timeId } from '../model/durations';
 import { openBarDialog } from './BarDialog';
+import { openTitlePage } from './TitlePage';
 import type { Clef, Score, TimeSig } from '../model/types';
 import { addInstrument, movePart, removePart, renamePart, setClef, setView, setZoom, toggleConcertPitch, toggleMute, drumSound } from '../state/commands';
 // Properties panel: the selected bar's settings (shared with Properties on desktop)
@@ -185,6 +186,23 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
           requestAnimationFrame(() => requestAnimationFrame(scrollToBarSettings));
         }}
       />
+
+      {/* --- Title page: a dialog of its own, where all its lines can be read together --- */}
+      <SetupSection id="titlepage" title="Title page">
+        <p className="setup-note">Title, subtitle, composer, arranger, lyricist, dedication and copyright, printed on the first page.</p>
+        <div className="row wrap">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              onClose();
+              openTitlePage();
+            }}
+          >
+            Edit title page…
+          </button>
+        </div>
+      </SetupSection>
 
       {/* --- Movements --- */}
       <SetupSection id="movements" title="Movements" summary={movementSummary}>

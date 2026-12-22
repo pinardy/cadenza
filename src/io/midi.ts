@@ -16,6 +16,7 @@ import { drumKit, isFeet, isPercussion, pitchForGm } from '../model/percussion';
 import { soundingKey } from '../audio/player';
 import { capacityAt, emptyMeasure, instrumentBlocks, lane, pickupTicks, uid } from '../model/score';
 import { EXTRA_VOICES, VOICES, setVoiceEvents, voicesOf } from '../model/voices';
+import { titleDetails } from '../model/titlePage';
 import type { BarAttrs, Clef, Dynamic, Measure, NoteEvent, Part, PedalMark, Pitch, Score, TimeSig, VoiceNo } from '../model/types';
 import {
   allocateLanes,
@@ -139,6 +140,15 @@ function u16(n: number): number[] {
 
 function text(s: string): number[] {
   return Array.from(new TextEncoder().encode(s));
+}
+
+/** Text from another program: UTF-8, or Latin-1 when it is not that (© is often a single byte). */
+function latinOrUtf8(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }
 
 /** One timed event in a track. Lower `order` goes first at the same tick (note-offs before note-ons). */
@@ -321,6 +331,12 @@ export function toMidi(written: Score): Uint8Array {
     { tick: 0, order: 0, bytes: meta(0x03, text(score.title.trim() || 'Untitled score')) },
     { tick: 0, order: 1, bytes: meta(0x51, u32(Math.round(60_000_000 / score.tempo)).slice(1)) },
   ];
+  // Title page: the copyright notice (first in the file, as the format asks), and the other lines as text.
+  const details = titleDetails(score);
+  if (details.copyright) conductor.unshift({ tick: 0, order: 0, bytes: meta(0x02, text(details.copyright)) });
+  for (const line of [details.subtitle, details.lyricist, details.arranger, details.dedication]) {
+    if (line) conductor.push({ tick: 0, order: 1, bytes: meta(0x01, text(line)) });
+  }
   score.bars.forEach((bar: BarAttrs, m) => {
     const tick = m === 0 ? 0 : at(starts[m]);
     if (bar.time) conductor.push({ tick, order: 2, bytes: timeSigMeta(bar.time) });
@@ -819,6 +835,7 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
   const times: { tick: number; time: TimeSig }[] = [];
   const keys: { tick: number; key: number }[] = [];
   const names: string[] = [];
+  let copyright = '';
   let drums = 0;
   let controllers = false;
   // Notes and sustain pedal by track and channel; format 0 files keep everything in one track.
@@ -839,6 +856,8 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
           keys.push({ tick: toModel(ev.tick), key: clampKey(ev.data[0] > 127 ? ev.data[0] - 256 : ev.data[0]) });
         } else if (ev.type === 0x03 && names[track] === undefined) {
           names[track] = new TextDecoder().decode(ev.data).trim();
+        } else if (ev.type === 0x02 && !copyright) {
+          copyright = latinOrUtf8(ev.data).replace(/\0/g, '').trim();
         }
         continue;
       }
@@ -1028,6 +1047,7 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
     id: uid(),
     title,
     composer: '',
+    ...(copyright ? { copyright } : {}),
     tempo: Math.max(20, Math.min(300, Math.round(plan.start))),
     bars: grid.bars,
     parts,

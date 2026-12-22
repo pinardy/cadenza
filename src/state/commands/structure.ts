@@ -6,6 +6,7 @@ import { setTextMark } from '../../model/text';
 import type { BarMarker, Clef, Score, TimeSig } from '../../model/types';
 import { store } from '../store';
 import { dropOrphanOssias, realParts } from '../../model/staves';
+import { withTitles, type TitleFields } from '../../model/titlePage';
 import * as edit from '../../model/edit';
 import * as structure from '../../model/structure';
 import * as movements from '../../model/movements';
@@ -15,11 +16,18 @@ import { apply, applyRange, notify, partIndex, select, selectedBar, startPlaybac
 
 // --- Score details, bars, parts ----------------------------------------------------------------
 
-export function setMeta(patch: Partial<Pick<Score, 'title' | 'composer' | 'tempo'>>): void {
+export function setMeta(patch: Partial<TitleFields & Pick<Score, 'tempo'>>): void {
   const s = store.get();
-  const score = { ...s.score, ...patch };
+  // Title page: a line left empty is left out of the score.
+  const score = withTitles(s.score, patch);
   if (patch.tempo !== undefined) score.tempo = Math.max(20, Math.min(300, Math.round(patch.tempo) || 96));
   apply({ score, selection: s.selection }, `meta:${Object.keys(patch).join()}`);
+}
+
+/** Title page dialog: every line changed there, as one undo step of its own. */
+export function setTitlePage(patch: Partial<TitleFields>): void {
+  const s = store.get();
+  apply({ score: withTitles(s.score, patch), selection: s.selection });
 }
 
 export function addBarAtEnd(): void {

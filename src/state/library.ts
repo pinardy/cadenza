@@ -4,6 +4,7 @@
  * No React and no editor state here; src/state/scores.ts connects the library to the editor.
  */
 import { isGroupEnd } from '../model/score';
+import { titleDetails } from '../model/titlePage';
 import type { Score } from '../model/types';
 import { cleanVersions, mergeVersions, type ScoreVersion } from '../model/versions';
 // Performance: setlists live beside the scores and travel in backups.
@@ -744,12 +745,12 @@ export function instrumentSummary(score: Score, max = 3): string {
   return `${names.slice(0, max - 1).join(', ')} and ${names.length - (max - 1)} more`;
 }
 
-/** Records whose title, composer or instruments contain every word of the query. */
+/** Records whose title, composer, other title-page lines or instruments contain every word of the query. */
 export function searchRecords(records: ScoreRecord[], query: string): ScoreRecord[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return records;
   return records.filter((r) => {
-    const text = `${r.title} ${r.composer} ${r.score.parts.map((p) => p.name).join(' ')}`.toLowerCase();
+    const text = `${r.title} ${r.composer} ${Object.values(titleDetails(r.score)).join(' ')} ${r.score.parts.map((p) => p.name).join(' ')}`.toLowerCase();
     return words.every((w) => text.includes(w));
   });
 }
