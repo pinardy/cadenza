@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { exampleScore } from '../src/model/example';
 import { newScore } from '../src/model/score';
 import type { Score } from '../src/model/types';
@@ -258,5 +258,54 @@ describe('the editor and the library', () => {
     await scores.restoreScore(removed!);
     expect(store.get().scoreId).toBe(firstId);
     expect((await lib.list()).map((r) => r.title).sort()).toEqual(['Legacy, edited', 'Second']);
+  });
+
+  describe('opening while someone is already typing', () => {
+    /** The page as it opens on `saved` (or nothing), with `during` done before the library is ready. */
+    async function open(saved: Score | null, records: ScoreRecord[], during: (store: typeof import('../src/state/store').store) => void) {
+      vi.resetModules();
+      localStorage.clear();
+      sessionStorage.clear();
+      if (saved) localStorage.setItem('cadenza:score:v1', JSON.stringify(saved));
+      if (records.length) {
+        localStorage.setItem(CURRENT_KEY, records[0].id);
+        // The page's own copy is no newer than the record.
+        localStorage.setItem('cadenza:library:savedAt', '1');
+      }
+      const { store } = await import('../src/state/store');
+      const scores = await import('../src/state/scores');
+      await scores.startScores(async () => {
+        during(store);
+        return memoryBackend(records);
+      });
+      const list = async () => (await scores.listScores()).map((r) => `${r.id === store.get().scoreId ? '> ' : ''}${r.title}/${r.composer}`).sort();
+      return { store, list };
+    }
+    const type = (store: typeof import('../src/state/store').store) => {
+      const { score, selection } = store.get();
+      store.set({ score: { ...score, composer: 'typed' }, past: [{ score, selection }] });
+    };
+    const record = (score: Score): ScoreRecord => ({ id: 'a', title: score.title, composer: score.composer, createdAt: 1, updatedAt: 1, score }) as ScoreRecord;
+
+    it('keeps what was typed in a new score, and can undo it', async () => {
+      const { store, list } = await open(null, [], type);
+      expect(store.get().score.composer).toBe('typed');
+      expect(store.get().past).toHaveLength(1);
+      expect(await list()).toEqual([expect.stringMatching(/^> .*\/typed$/)]);
+    });
+
+    it('saves it in the score it was typed in', async () => {
+      const saved = titled('Mine');
+      const { store, list } = await open(saved, [record(saved)], type);
+      expect(store.get().scoreId).toBe('a');
+      expect(await list()).toEqual(['> Mine/typed']);
+    });
+
+    it('never writes over a stored score it was not typed in', async () => {
+      const newer = titled('Newer in another tab');
+      expect(await (await open(titled('Mine'), [record(newer)], type)).list()).toEqual(['> Mine/typed', 'Newer in another tab/']);
+      const saved = titled('Mine');
+      expect(await (await open(saved, [record(saved)], (store) => store.set({ score: titled('Imported') }))).list()).toEqual(['> Imported/', 'Mine/']);
+    });
   });
 });

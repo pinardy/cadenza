@@ -48,6 +48,13 @@ function session(): Storage | null {
   }
 }
 
+/** True when `score` is `before` with edits, which share the bars they leave alone; false when another score took its place. */
+function madeFrom(score: Score, before: Score): boolean {
+  if (score.bars === before.bars) return true;
+  const kept = new Set(before.parts.flatMap((p) => p.measures));
+  return score.parts.some((p) => p.measures.some((m) => kept.has(m)));
+}
+
 /** Start the library. With no IndexedDB the editor keeps one score in localStorage, as before. */
 export async function startScores(
   backend: () => Promise<LibraryBackend> = () => indexedDbBackend(),
@@ -58,6 +65,7 @@ export async function startScores(
   undoHistories: () => Promise<HistoryBackend | null> = () => indexedDbHistories().catch(() => null),
 ): Promise<void> {
   const kv = storage();
+  const shown = store.get().score;
   try {
     if (!kv) throw new Error('No localStorage.');
     const lib = new Library(await backend(), Date.now, await setlists());
@@ -68,12 +76,19 @@ export async function startScores(
     lib.onRemoteChange(onRemote);
     store.persist = persist;
     watchHistory();
-    const s = store.get();
-    if (opening.score === s.score) {
+    const { score } = store.get();
+    synced = opening.score;
+    if (score !== shown) {
+      // Typed while the library was opening: what was typed stays, with its undo history. It is saved as
+      // the score it was typed in, if that is the one opened; otherwise as one of its own, beside it.
+      const same = !opening.stored || (madeFrom(score, shown) && JSON.stringify(shown) === JSON.stringify(opening.score));
+      const id = same ? opening.id : newId();
+      store.set({ scoreId: id, library: 'on' });
+      persist(id, score);
+    } else if (opening.score === score) {
       store.set({ scoreId: opening.id, library: 'on' });
       void loadHistory(opening.id, opening.score);
     } else switchTo(opening.id, opening.score, { library: 'on' });
-    synced = opening.score;
     // Ask the browser not to clear the library when space runs low (src/state/persistence.ts).
     void keepStorage();
   } catch {
