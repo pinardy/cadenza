@@ -14,6 +14,7 @@ import { BASE_TICKS, GRID, barTicks, fillRests, splitNote, valueForTicks, type N
 import { keyAlter } from '../model/pitch';
 import { measureRest, uid } from '../model/score';
 import { normalizeSpans } from '../model/spans';
+import type { TitleDetail } from '../model/titlePage';
 import type { Articulation, BarAttrs, Clef, Dynamic, Measure, NoteEvent, Pitch, Score, Step, TimeSig } from '../model/types';
 
 const WHOLE = BASE_TICKS.w;
@@ -154,6 +155,8 @@ interface AbcBar {
 export interface AbcTune {
   title: string;
   composer: string;
+  /** The other title-page lines the file has. */
+  details: Partial<Record<TitleDetail, string>>;
   tempo: number | null;
   time: TimeSig;
   key: number;
@@ -246,6 +249,7 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
   const lines = text.replace(/\r\n?/g, '\n').split('\n');
   let title = '';
   let composer = '';
+  const details: AbcTune['details'] = {};
   let tempo: number | null = null;
   let time: TimeSig | null = null;
   let headerTime: TimeSig | null = null;
@@ -294,9 +298,14 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
     switch (name) {
       case 'T':
         if (!title) title = v;
+        // A second title at the top is the subtitle; one inside the tune names a section.
+        else if (header && v) details.subtitle ??= v;
         break;
       case 'C':
-        if (!composer) composer = v;
+        // ABC has one field for everyone who made the tune; the words say who did what.
+        if (/^(arr\b|arranged\b)/i.test(v)) details.arranger ??= v;
+        else if (/^(words|lyrics|text)\b/i.test(v)) details.lyricist ??= v;
+        else if (!composer) composer = v;
         break;
       case 'M': {
         const m = parseMeter(v, warn);
@@ -384,17 +393,25 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
 
   /** Read one note's pitch at s[i]: accidentals, letter, octave marks. */
   const readPitch = (s: string, i: number): [Pitch, number] | null => {
-    const m = /^(\^\^|\^|__|_|=)?([A-Ga-g])([,']*)/.exec(s.slice(i));
+    // Quarter-tones: ^/ or ^1/2 is half a sharp, _3/2 a flat and a half.
+    const m = /^(?:(\^\^|__|=)|([\^_])(\d*\/\d*)?)?([A-Ga-g])([,']*)/.exec(s.slice(i));
     if (!m) return null;
-    const letter = m[2];
+    const letter = m[4];
     const step = letter.toUpperCase() as Step;
     let octave = letter === step ? 4 : 5;
-    for (const c of m[3]) octave += c === "'" ? 1 : -1;
-    const acc = m[1];
+    for (const c of m[5]) octave += c === "'" ? 1 : -1;
+    const acc = m[1] ?? m[2];
     const memo = `${step}${octave}`;
     let alter: number;
     if (acc) {
       alter = acc === '^^' ? 2 : acc === '^' ? 1 : acc === '__' ? -2 : acc === '_' ? -1 : 0;
+      if (m[3]) {
+        const [num, den] = m[3].split('/');
+        const size = (Number(num) || 1) / (Number(den) || 2);
+        const nearest = Math.min(2, Math.round(size * 2) / 2);
+        if (nearest !== size) warn('Microtones are rounded to the nearest quarter-tone.');
+        alter = alter * nearest || 0;
+      }
       barAccidentals.set(memo, alter);
     } else alter = barAccidentals.get(memo) ?? keyAlter(step, fifths);
     return [{ step, alter, octave }, i + m[0].length];
@@ -593,6 +610,8 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
   for (const raw of lines) {
     const line = raw.trim();
     if (!line || line.startsWith('%')) {
+      const rights = /^%%\s*(?:abc-)?copyright\s+(.+)$/i.exec(line);
+      if (rights) details.copyright = [details.copyright, rights[1].trim()].filter(Boolean).join('\n');
       // A blank line ends a tune.
       if (!line && inBody && (bars.length || bar.items.length)) break;
       continue;
@@ -629,6 +648,7 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
   return {
     title,
     composer,
+    details,
     tempo,
     time: headerTime ?? { beats: 4, beatType: 4 },
     key: key.fifths,
@@ -783,6 +803,7 @@ export function fromAbc(text: string, options: AbcOptions = {}): AbcResult {
     id: uid(),
     title: tune.title,
     composer: tune.composer,
+    ...tune.details,
     tempo: tune.tempo ?? 96,
     bars: attrs,
     parts: [{ id: uid(), name: inst === 'violin' ? 'Violin' : inst === 'cello' ? 'Cello' : 'Viola', instrument: inst, clef: tune.clef, measures }],

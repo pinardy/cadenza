@@ -8,6 +8,7 @@
  */
 import { fretEvent, type Tuning } from '../model/guitar';
 import { bendCurve, harmonicMidi, slideCurve, VIBRATO_CENTS } from '../model/guitarTech';
+import { GHOST_LEVEL } from '../model/percussion';
 import type { NoteEvent, Pitch } from '../model/types';
 import type { PlayNote } from './timeline';
 
@@ -58,7 +59,7 @@ export class GuitarVoice {
       }
     }
     if (!g && !ev.harmonic) return;
-    if (g?.ghost) for (const n of notes) n.gain *= 0.45;
+    if (g?.ghost) for (const n of notes) n.gain *= GHOST_LEVEL;
     if (g?.dead) {
       for (const n of notes) {
         n.dead = true;
@@ -79,7 +80,8 @@ export class GuitarVoice {
       const n6 = this.tuning.strings.length;
       notes.forEach((n, i) => {
         const pos = places[i];
-        if (pos) n.midi = harmonicMidi(this.tuning.strings[n6 - pos.string], pos.fret, !!g?.artificial);
+        // Quarter-tones: the fret is the semitone below, so the rest of the pitch goes back on.
+        if (pos) n.midi = harmonicMidi(this.tuning.strings[n6 - pos.string], pos.fret, !!g?.artificial) + (n.midi - Math.floor(n.midi));
         else n.midi += 12;
         n.bell = true;
       });

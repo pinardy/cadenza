@@ -43,7 +43,8 @@ import { glissAt } from '../model/gliss';
 import { circled } from '../model/textmarks';
 import { nextVoice } from '../model/voices';
 import type { VoiceNo } from '../model/types';
-import { ARTICULATION_GLYPHS, DYNAMIC_GLYPHS, GLYPHS, GRACE_GLYPHS, NOTE_GLYPHS } from '../render/glyphs';
+import { ARTICULATION_GLYPHS, DYNAMIC_GLYPHS, GLYPHS, GRACE_GLYPHS, NOTE_GLYPHS, QUARTER_GLYPHS } from '../render/glyphs';
+import { hasQuarterTones } from '../model/quarterTones';
 import * as Commands from '../state/commands';
 import { PEDAL_GLYPHS } from '../render/text';
 import { isTremoloPair } from '../model/tremolo';
@@ -145,8 +146,8 @@ export interface KeyCategory {
    * 'phone' for a category whose arrow keys show on the desktop keypad only.
    */
   nav: boolean | 'phone';
-  /** Show the category only for scores this is true of (instrument-specific categories). */
-  shows?: (score: Score) => boolean;
+  /** Show the category only for scores this is true of (instrument-specific categories), or when asked for (`quarterKeys`). */
+  shows?: (score: Score, quarterKeys: boolean) => boolean;
   groups: KeyGroup[];
 }
 
@@ -1187,6 +1188,16 @@ const percussion: KeyCategory = {
       ],
     },
     {
+      id: 'groove',
+      label: 'Grooves',
+      phone: 2,
+      desk: 3,
+      keys: [
+        { id: 'groove', label: 'Drum groove: fill bars with a beat', face: { icon: 'drum' }, caption: 'Groove', span: 2, className: 'key-labelled', cmd: 'openGrooves', quiet: true },
+        guitarKey('ghost', 'Ghost note: in brackets, played softly', { sample: '(x)', cls: 'key-sample-gtr' }, undefined, { id: 'drum.ghost', only: 'desk' }),
+      ],
+    },
+    {
       id: 'drumSounds',
       label: 'Drum sounds',
       phone: 8,
@@ -1214,11 +1225,76 @@ const percussion: KeyCategory = {
   ],
 };
 
-export const KEYPAD: KeyCategory[] = [notes, marks, lines, text, ornamentKeys, strings, percussion];
+// --- Quarter-tones -------------------------------------------------------------------------------
+// A category of its own, so the everyday sharps and flats on Notes keep their room. It shows once the
+// score has a quarter-tone, or when turned on (Notes > Accidental > Quarter-tone keys).
 
-/** The categories this score shows: Strings and Drums only when it has a part that uses them. */
-export function categoriesFor(score: Score): KeyCategory[] {
-  return KEYPAD.filter((c) => !c.shows || c.shows(score));
+/** The accidentals in order of pitch, with the everyday ones among them: no trip back to Notes. */
+const QUARTER_KEYS: [number, string, string][] = [
+  [-1.5, 'quarter.flatHalf', 'Flat and a half: three quarter-tones down'],
+  [-1, 'quarter.flat', 'Flat'],
+  [-0.5, 'quarter.halfFlat', 'Half flat: a quarter-tone down'],
+  [0, 'quarter.natural', 'Natural'],
+  [0.5, 'quarter.halfSharp', 'Half sharp: a quarter-tone up'],
+  [1, 'quarter.sharp', 'Sharp'],
+  [1.5, 'quarter.sharpHalf', 'Sharp and a half: three quarter-tones up'],
+];
+
+const quarterTones: KeyCategory = {
+  id: 'quarter',
+  name: '¼ tones',
+  title: 'Quarter-tones: half sharps and flats',
+  guide: 'notes',
+  nav: true,
+  shows: (score, quarterKeys) => quarterKeys || hasQuarterTones(score),
+  groups: [
+    {
+      id: 'quarterAccidentals',
+      label: 'Accidentals',
+      phone: 8,
+      desk: 4,
+      keys: QUARTER_KEYS.map(
+        ([alter, id, label]): KeyDef => ({
+          id,
+          label,
+          face: { glyph: QUARTER_GLYPHS[String(alter)] ?? GLYPHS[alter < 0 ? 'flat' : alter > 0 ? 'sharp' : 'natural'], cls: 'glyph-acc' },
+          className: alter < 0 ? 'key-flat' : undefined,
+          cmd: 'accidental',
+          args: [alter],
+          hint: alter === -1 ? 'flat' : alter === 0 ? 'natural' : alter === 1 ? 'sharp' : undefined,
+          on: (c) => c.alter === alter && c.fromKey !== alter,
+          disabled: needs.note,
+        }),
+      ),
+    },
+    {
+      id: 'quarterMove',
+      label: 'Move by a quarter-tone',
+      phone: 8,
+      desk: 4,
+      keys: ([-1, 1] as const).map(
+        (dir): KeyDef => ({
+          id: dir < 0 ? 'quarter.down' : 'quarter.up',
+          label: `${dir < 0 ? 'Down' : 'Up'} a quarter-tone`,
+          face: { icon: dir < 0 ? 'down' : 'up' },
+          caption: dir < 0 ? 'Down' : 'Up',
+          span: 2,
+          className: 'key-labelled',
+          cmd: 'quarterTone',
+          args: [dir],
+          hint: dir < 0 ? 'quarterDown' : 'quarterUp',
+          disabled: needs.noteOrRange,
+        }),
+      ),
+    },
+  ],
+};
+
+export const KEYPAD: KeyCategory[] = [notes, marks, lines, text, ornamentKeys, strings, percussion, quarterTones];
+
+/** The categories this score shows: Strings and Drums only when it has a part that uses them, ¼ tones when it has any (or `quarterKeys` asks). */
+export function categoriesFor(score: Score, quarterKeys = false): KeyCategory[] {
+  return KEYPAD.filter((c) => !c.shows || c.shows(score, quarterKeys));
 }
 
 /** Every key, with its category and group: for tests and lookups. */

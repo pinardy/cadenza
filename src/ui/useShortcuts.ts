@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useLayoutEffect } from 'react';
 import { embedded } from '../env';
 import * as cmd from '../state/commands';
 import { store } from '../state/store';
@@ -34,7 +34,8 @@ export function commandLayer(onHelp: () => void): CommandLayer {
  * Help → Change shortcuts. Add new shortcuts there, not here.
  */
 export function useShortcuts(onHelp: () => void): void {
-  useEffect(() => {
+  // Before the first paint: a key pressed as soon as the score shows is not lost.
+  useLayoutEffect(() => {
     const layer = commandLayer(onHelp);
     onSequenceMiss((text) => store.set({ notice: { text, kind: 'info' } }));
     function onKey(e: KeyboardEvent) {

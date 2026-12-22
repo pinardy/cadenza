@@ -32,11 +32,12 @@ import {
 } from './vexflow';
 import { BASE_TICKS, barTicks, eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
+import { ACC_CODES, applyQuarterAccidentals, hasQuarterNotes } from './quarterAccidentals';
 import { guessSystems, SystemBreaker, type Sys } from './breaks';
 import { barNumber, capacityAt, clefAt, keyAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
 import type { Articulation, Clef, NoteEvent, NoteHead, Part, Pitch, Score, TimeSig, TupletRef, VoiceNo } from '../model/types';
-import { headOf, isPercussion, staffLines } from '../model/percussion';
+import { headOf, isGhost, isPercussion, staffLines } from '../model/percussion';
 import { displayKeyAt, displayScore } from '../model/written';
 import { drawSpanners, noSpanners } from './spanners';
 // Lines and ornaments
@@ -45,6 +46,8 @@ import { MARK_LINE_STEP, markedVoices, voiceMarkOffset } from './markLines';
 import { VOICES, voiceEvents, voicesOf, voiceStem } from '../model/voices';
 import { addTextRoom, freeStack, hasSystemText, removeTextRoom, SystemText, TEMPO_ROOM, textRoom, type FreeTextBox, type TextLines } from './text';
 import { shownFreeTexts } from '../model/freetext';
+import { titleBlock, type PageHeader } from './titleBlock';
+import { TITLE_DETAILS } from '../model/titlePage';
 import { isEmptyBar, multiRestGroups, pageGeometry, paginate, type PageGeometry, type PaginateOptions, type PageSizeId, type StaffSizeId } from '../model/pages';
 import { addStringMarks, dropDrawnMarks } from './stringmarks';
 import { rehearsalLabels } from '../model/textmarks';
@@ -56,6 +59,8 @@ import { shortName, shownStaves } from '../model/staffHiding';
 import { alignMarkLines, clearance, Skyline, type Box, type MarkItem } from './skyline';
 import { houseFonts, houseFontsReady, houseOf, spacingFactor, swapFamily, useHouse } from './house';
 import { DYNAMIC_GLYPHS } from './glyphs';
+import { signLooks, sourceBar } from '../model/barRepeats';
+import { drawRepeatSign, SIGN_NUMBER_ROOM, signRuns, type SignBox } from './barRepeats';
 import { exprTextWidth } from './text';
 import { barReminders } from '../model/accidentals';
 // --- Guitar and rhythm section ---
@@ -63,8 +68,10 @@ import type { SlashKind } from '../model/types';
 import { isFretted, showsDiagrams, tuningOf } from '../model/guitar';
 import { DIAGRAM_ROOM, drawChordDiagram, drawTabNotes, makeTabStave, tabBottom, tabExtent, tabHitBox, tabInfo, tabTop, type TabInfo } from './guitar';
 // Guitar techniques
-import { addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
+import { addGhostBrackets, addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
 import { drawTabSlashes } from './guitar';
+// Capo and number charts
+import { chordLooks, isCapoText, lookOf, type ChordLooks } from './chordLooks';
 import { nextInVoice } from '../model/gliss';
 import type { TabNote } from './vexflow';
 import { drawNoteNames } from './theory';
@@ -500,6 +507,8 @@ function buildLane(score: Score, part: Part, measureIdx: number, events: NoteEve
       addStringMarks(ev, note, stem);
       // Guitar techniques: tapping, vibrato, artificial harmonics, ghost brackets (and bends without tablature).
       if (ev.gtr && isFretted(part.instrument)) addGuitarMarks(ev, note, stem, !!tabInfo(part));
+      // Percussion: ghost notes are in brackets too.
+      else if (isGhost(ev) && isPercussion(part.instrument)) addGhostBrackets(note);
       // Lines and ornaments: mordents, turns, jazz marks, breath marks, the tr of a trill line.
       addLineMarks(ev, note, stem);
     }
@@ -611,18 +620,17 @@ function buildBar(score: Score, part: Part, measureIdx: number, key: number, loo
   lanes.sort((a, b) => order(a) - order(b));
   hangClefChanges(score, part, measureIdx, lanes);
   // Accidentals carry through the bar across all its voices.
-  Accidental.applyAccidentals(
-    lanes.map((l) => l.voice),
-    keyName(key),
-  );
+  if (hasQuarterNotes(lanes)) applyQuarterAccidentals(lanes, key);
+  else
+    Accidental.applyAccidentals(
+      lanes.map((l) => l.voice),
+      keyName(key),
+    );
   if (!isPercussion(part.instrument)) for (const lane of lanes) addCourtesy(lane, reminders);
   return lanes;
 }
 
 // --- Courtesy accidentals ------------------------------------------------------------------------
-
-/** VexFlow's accidental codes, by alteration. */
-const ACC_CODES: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': 'n', '1': '#', '2': '##' };
 
 /** Force the accidentals the bar rules leave out where a note asks (or a reminder is due), bracketed when asked. */
 function addCourtesy(lane: BuiltLane, reminders?: Set<string>): void {
@@ -829,12 +837,15 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
  */
 export function startEngrave(container: HTMLElement, stored: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
   // Transposing instruments: draw written pitch, each staff with its own key signature.
-  const score = displayScore(stored, !!opts.concertPitch);
+  // Capo and number charts: the chord symbols as this view shows them.
+  const looks = chordLooks(displayScore(stored, !!opts.concertPitch), opts.visible, !!opts.concertPitch, opts.layout?.chords);
+  const score = looks.score;
   // Performance: what is in force at each bar is found once per step, not searched for at every bar.
-  return readingBars(score, () => engraveJob(container, stored, score, opts, first));
+  return readingBars(score, () => engraveJob(container, stored, looks, opts, first));
 }
 
-function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+function engraveJob(container: HTMLElement, stored: Score, looks: ChordLooks, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+  const score = looks.score;
   running.get(container)?.cancel();
   // Performance: what this container showed after the last call, to reuse (forgotten until this call succeeds).
   const before = opts.incremental ? drawnBefore.get(container) : undefined;
@@ -885,7 +896,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const hidden = new Set([...restRuns].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + 1 + i)));
   const endOf = (m: number) => restRuns.get(m) ?? m;
   // Guitar and rhythm section: tablature per staff, worked out from the sounding (stored) pitches.
-  const tabs: (TabInfo | null)[] = parts.map((p) => tabInfo(p));
+  const tabs: (TabInfo | null)[] = parts.map((p) => tabInfo(p, looks.capoOf(p)));
   const sounding = new Map<string, NoteEvent>();
   for (const p of stored.parts)
     if (tabs[parts.findIndex((q) => q.id === p.id)]) for (const m of p.measures) for (const v of voicesOf(m)) for (const ev of v.events) sounding.set(ev.id, ev);
@@ -926,17 +937,28 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     }
     return byBar;
   });
+  // Bar repeats: each staff's repeat signs. They depend on the bars around, so they are part of the keys below.
+  const allSigns = parts.map(signLooks);
+  // The staves of one instrument share the number over a sign: it stands over the top one, clear of the barline between them.
+  const signs = allSigns.map((list, pi) => {
+    const above = parts[pi].group && parts[pi - 1]?.group === parts[pi].group ? allSigns[pi - 1] : undefined;
+    return above ? list.map((s, m) => (s && above[m]?.number === s.number ? { ...s, number: 0 } : s)) : list;
+  });
+  const signKey = (pi: number, m: number) => {
+    const s = signs[pi][m];
+    return s ? `%${s.span}.${m - s.first}.${s.number}` : '';
+  };
   const pickup = pickupTicks(score) ?? 0;
   /**
    * What a bar's notes are built from: its content and what is in force there. Performance: this is
    * asked of every bar at every engraving, so it only joins short ids (see `Contents`).
    */
   const barKey = (m: number): string => {
-    let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}`;
+    let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}|${looks.tag(m)}`;
     for (const p of stored.parts) k += `|${contents.id(p.measures[m])}`;
-    for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}`;
+    for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}|${signKey(pi, m)}`;
     // Courtesy accidentals: reminders depend on the bar before.
-    if (reminders && m > 0) for (const p of parts) k += `|${contents.id(p.measures[m - 1])}|${partKey(p, m - 1)}`;
+    if (reminders && m > 0) for (const p of parts) k += `|${contents.id(p.measures[sourceBar(score, p, m - 1) ?? m - 1])}|${partKey(p, m - 1)}`;
     return k;
   };
   const naturals = new Map<string, number>();
@@ -1040,6 +1062,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     pageW,
     margin: MARGIN,
     joined: (m) => hidden.has(m),
+    together: (m) => signs.some((s) => !!s[m] && s[m].first < m),
     forced: (m) => !!breakOf(m),
     indented: (m) => showNames && isMovementStart(score, m),
   });
@@ -1081,7 +1104,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   // Voice 1 of a two-voice bar keeps its stems, and the slurs at their tips, high: lift the tempo clear of them.
   // Nested tuplets: their stacked brackets above the first bar need the tempo higher still.
   const nestedAbove = built[0][0].some((l) => l.events.some((e) => (e.innerTuplets?.length ?? 0) > 0) && l.notes.some((n) => n.getStemDirection() === 1));
-  const tempoShift = (built[0][0].length > 1 ? -34 : -22) - (nestedAbove ? 16 : 0);
+  // So does the bracket or number of a triplet on high stems-up notes (a shuffle on the hi-hat) under the mark.
+  const bracketAbove = built[0][0].some((l) => l.events.slice(0, 2).some((e, i) => !!e.tuplet && !!l.notes[i] && l.notes[i].getStemDirection() === 1 && l.notes[i].getKeyLine(l.notes[i].getKeys().length - 1) >= 5));
+  const tempoShift = (built[0][0].length > 1 ? -34 : -22) - (nestedAbove || bracketAbove ? 16 : 0);
 
   // Page layout: each system as drawn, so page view can move it onto its page.
   const drawn: DrawnSystem[] = [];
@@ -1109,10 +1134,10 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     const k: unknown[] = [systemIdx, isLastSystem(systemIdx), sys.first, sys.last, sys.x, sys.avail, sys.number, !!sys.movementStart];
     k.push(movementTitleAt(score, sys.first), timeSpec(timeAt(score, sys.first)), shown[systemIdx]?.join(), tempoShift, openingText, sys.last === barCount - 1);
     for (let mm = sys.first - 1; mm <= sys.last + 1; mm++) {
-      k.push(contents.id(stored.bars[mm]));
+      k.push(contents.id(stored.bars[mm]), looks.tag(mm));
       for (const p of stored.parts) k.push(contents.id(p.measures[mm]));
       if (mm < sys.first || mm > sys.last) continue;
-      k.push(natural[mm], mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
+      k.push(natural[mm], signs.map((_, pi) => signKey(pi, mm)).join(), mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
     }
     parts.forEach((p, pi) => {
       k.push(clefAt(p, sys.first), partKey(p, sys.first), sys.first > 0 ? partKey(p, sys.first - 1) : '', clefAt(p, sys.last + 1));
@@ -1312,6 +1337,10 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       for (const lanes of built[mm]) if (lanes.length > 1) for (const l of lanes) for (const n of l.notes) n.renderOptions.draw = true;
       // Staves: the rests around a cue are not drawn.
       for (const lanes of built[mm]) for (const l of lanes) l.events.forEach((ev, i) => ev.cue && !ev.pitches.length && (l.notes[i].renderOptions.draw = false));
+      // Bar repeats: the rests a repeat sign stands on are not drawn; the sign is, once the staves are.
+      built[mm].forEach((lanes, g) => {
+        if (signs[g][mm]) for (const l of lanes) for (const n of l.notes) n.renderOptions.draw = false;
+      });
       const bars = vis.map((g) => built[mm][g]);
       staves.forEach((stave, pi) => {
         const top0 = stave.getYForLine(0);
@@ -1320,6 +1349,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         const tabInfo0 = spTabs[pi];
         if (tabInfo0) rels[pi].add({ x: stave.getX(), y: 0, w: stave.getWidth(), h: tabBottom(tabInfo0, 0) });
         if (end > mm) return;
+        if (signs[vis[pi]][mm]?.number) rels[pi].add({ x, y: -SIGN_NUMBER_ROOM, w: width, h: SIGN_NUMBER_ROOM });
         // Staves: an ossia over this bar stands above the staff.
         if (ossiaBar(pi, mm)) rels[pi].add({ x: stave.getX(), y: ossiaTop(stave) - top0 - 12, w: stave.getWidth(), h: 12 + OSSIA_ROOM - 20 });
         for (const l of bars[pi]) {
@@ -1589,6 +1619,21 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         firstTabs = tabStaves;
       }
     }
+    // Bar repeats: the signs, over the barlines now drawn.
+    const signBoxes = new Map<string, SignBox>();
+    sp.forEach((part, pi) => {
+      const tab = spTabs[pi];
+      for (const sign of signRuns(signs[vis[pi]], placed)) {
+        const { bars, look } = sign;
+        const stave = bars[0].staves[pi];
+        const lines = tab?.mode === 'only' ? [] : [{ top: stave.getYForLine(0), bottom: stave.getYForLine(4) }];
+        if (tab) lines.push({ top: tabTop(tab, stave.getYForLine(0)), bottom: tabBottom(tab, stave.getYForLine(0)) });
+        const eventIds = bars.flatMap((b) => voicesOf(part.measures[b.mm]).flatMap((v) => v.events.map((e) => e.id)));
+        const { box, ink } = drawRepeatSign(ctx, look, sign.x, lines, eventIds);
+        if (ink) skies[pi].add(ink);
+        for (const b of bars) signBoxes.set(`${pi}|${b.mm}`, { ...box, y: box.y + dy });
+      }
+    });
     // Slurs, string numbers and octave lines as they will be drawn, then each staff's dynamics lines, clear of all that ink
     // (under the tab staff, where there is one).
     sp.forEach((_, pi) => {
@@ -1656,9 +1701,11 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
                 ...hitBox(note, rest, voiceNo, split, on.getYForLine(0) + dy, on.getYForLine(4) + dy, dy),
                 // Guitar and rhythm section: tablature only is tapped on the tab staff.
                 ...(tabOnly && tab ? tabHitBox(tab, stave.getYForLine(0), dy) : {}),
+                // Bar repeats: the sign stands for a bar's one rest.
+                ...(events.length === 1 ? signBoxes.get(`${pi}|${mm}`) : {}),
               });
             }
-            if (diagramRoom[pi] && ev.chordSymbol) diagrams.push({ pi, text: ev.chordSymbol, x: ev.measureRest ? noteStartX : note.getNoteHeadBeginX() });
+            if (diagramRoom[pi] && ev.chordSymbol) diagrams.push({ pi, text: lookOf(ev).shape, x: ev.measureRest ? noteStartX : note.getNoteHeadBeginX() });
             const graceBase = { partId: part.id, eventId: ev.id, measureIdx: mm, tick, systemIdx, voice: voiceNo, isRest: false };
             if (!real) graces[ei].forEach((g, gi) => layout.events.push({ ...graceBase, grace: ev.graces?.[gi]?.id, ...graceBox(g, dy) }));
             tick += eventTicks(ev, cap);
@@ -1715,6 +1762,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     if (systemIdx === 0 && !openingText) text.reserveSystemLine(systemNoteStart - 30, systemNoteStart + 50);
     // Lines and ornaments: pedal marks as bracket lines, carried from system to system.
     if (score.pedalLines) text.pedalLine = { held: vis.map((g) => pedalDown[g]), left: systemNoteStart - 6, right: rightEdge - 2 };
+    text.diagrams = diagrams.map((d) => ({ pi: d.pi, x: d.x, h: DIAGRAM_ROOM - 14 }));
     const lines = text.draw(
       ctx,
       // Staves: text above a staff with an ossia goes above the ossia.
@@ -1739,7 +1787,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         romanY: l.romanY + dy,
       }),
     );
-    for (const b of text.freeBoxes) layout.freeTexts.push({ ...b, y: b.y + dy, systemIdx });
+    for (const b of text.freeBoxes) if (!isCapoText(b.id)) layout.freeTexts.push({ ...b, y: b.y + dy, systemIdx });
     // Guitar and rhythm section: chord diagrams over the chord symbols (their room was kept above; they are ink too).
     for (const d of diagrams) {
       const part = sp[d.pi];
@@ -2552,7 +2600,7 @@ class Contents {
 }
 
 /** Score fields that are not drawn in systems: the title block is laid out with the pages, the rest is not drawn. */
-const NOT_IN_SYSTEMS = new Set(['parts', 'bars', 'title', 'composer', 'layouts', 'mix', 'chordPlay', 'film']);
+const NOT_IN_SYSTEMS = new Set(['parts', 'bars', 'title', 'composer', ...TITLE_DETAILS, 'layouts', 'mix', 'chordPlay', 'film']);
 
 function scoreKey(score: Score, opts: EngraveOptions, sizes: unknown[]): string {
   const fields = (o: object, skip: (k: string) => boolean) =>
@@ -2627,16 +2675,6 @@ export interface PageBox {
   height: number;
 }
 
-/** Page 1's title block, for the title and composer boxes laid over it on screen. */
-export interface PageHeader {
-  x: number;
-  w: number;
-  titleY: number;
-  titleSize: number;
-  composerY: number;
-  composerSize: number;
-}
-
 const SVG_NS = 'http://www.w3.org/2000/svg';
 /** Room between pages on the desk, in layout units. */
 const PAGE_GAP = 36;
@@ -2659,24 +2697,13 @@ function svgText(parent: Element, text: string, x: number, y: number, size: numb
   parent.appendChild(el);
 }
 
-/** Page 1's title block: the title centred, the part name at the left and the composer at the right under it. */
-function titleBlock(g: PageGeometry) {
-  const mmU = (mm: number) => mm / g.mm;
-  const titleSize = mmU(7.5);
-  const composerSize = mmU(4);
-  // The block keeps its room when empty, so the title can be typed in on screen.
-  const titleY = g.margin + titleSize * 0.8;
-  const composerY = titleY + titleSize * 0.45 + composerSize;
-  const headerH = composerY + composerSize * 0.6 + mmU(3) - g.margin;
-  return { titleSize, composerSize, titleY, composerY, headerH };
-}
-
 /** How systems are put on pages: the room on each page, the breaks asked for and the gaps dragged by hand (per system). */
 function pagePlanOptions(g: PageGeometry, score: Score, opts: EngraveOptions, lastMeasure: number[], gaps: number[]): PaginateOptions {
   const avail = g.height - 2 * g.margin;
   const breakOf = (m: number) => strongerBreak(movementBreakAfter(score, m), opts.layout ? opts.layout.breaks?.[m] : score.bars[m]?.breakAfter);
+  const { headerH, footH } = titleBlock(g, score, opts.partName);
   return {
-    firstAvail: avail - titleBlock(g).headerH,
+    firstAvail: avail - headerH - footH,
     avail,
     pageBreakAfter: (s) => breakOf(lastMeasure[s]) === 'page',
     maxGap: 25 / g.mm,
@@ -2713,8 +2740,8 @@ function layoutPages(
   const left = g.margin;
   const right = g.width - g.margin;
   const centre = g.width / 2;
-  const { titleSize, composerSize, titleY, composerY, headerH } = titleBlock(g);
-  layout.header = { x: left, w: right - left, titleY, titleSize, composerY, composerSize };
+  const { headerH, texts, ...header } = titleBlock(g, score, opts.partName);
+  layout.header = header;
 
   const heights = [...drawn.map((d) => d.height), ...(more?.heights ?? [])].map((h) => h - TRIM_TOP - TRIM_BOTTOM);
   const lastMeasure = [...layout.systems.map((s) => s.lastMeasure), ...(more?.lastMeasure ?? [])];
@@ -2743,7 +2770,7 @@ function layoutPages(
     layout.pages?.push({ top, width: g.width, height: g.height });
     const x = left - MARGIN;
     const yIns = page.systems.map((_, k) => g.margin + (pi === 0 ? headerH : 0) + page.ys[k] - TRIM_TOP);
-    const sig = JSON.stringify([pi, g, headerH, score.title, score.composer, opts.partName, page.systems, yIns]);
+    const sig = JSON.stringify([pi, g, headerH, score.title, opts.partName, pi === 0 ? texts : null, page.systems, yIns]);
     const old = before?.[pi]?.sig === sig ? before[pi] : undefined;
     const svg = old?.svg ?? document.createElementNS(SVG_NS, 'svg');
     const groups: (SVGGElement | null)[] = old?.groups ?? [];
@@ -2754,9 +2781,7 @@ function layoutPages(
       svg.setAttribute('role', 'img');
       svg.setAttribute('aria-label', `Page ${pi + 1}`);
       if (pi === 0) {
-        if (score.title) svgText(svg, score.title, centre, titleY, titleSize, 'middle');
-        if (score.composer) svgText(svg, score.composer, right, composerY, composerSize, 'end');
-        if (opts.partName) svgText(svg, opts.partName, left, composerY, composerSize, 'start');
+        for (const t of texts) svgText(svg, t.text, t.x, t.y, t.size, t.anchor, t.italic ? 'italic' : '');
       } else {
         // Later pages: the page number at the outer corner and the title, small, in the middle.
         const hy = g.margin - mmU(5);

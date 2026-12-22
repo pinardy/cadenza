@@ -30,6 +30,8 @@ export interface BreakRules {
   margin: number;
   /** Page layout: bar m is part of the multi-bar rest started before it, so no system starts there. */
   joined?: (m: number) => boolean;
+  /** Bar repeats: bar m belongs with the bar before it (a sign over both), so no system starts there if it can be helped. */
+  together?: (m: number) => boolean;
   /** Page layout: the user asked for a new system after bar m. */
   forced?: (m: number) => boolean;
   /** Movements: a system starting at bar m is indented like the first (it shows the instrument names again). */
@@ -67,7 +69,7 @@ export class SystemBreaker {
   }
 
   private add(): void {
-    const { barCount, natural, start, inline, firstX, x, pageW, margin, joined = () => false, forced = () => false, indented = () => false } = this.rules;
+    const { barCount, natural, start, inline, firstX, x, pageW, margin, joined = () => false, together = () => false, forced = () => false, indented = () => false } = this.rules;
     const m = this.nextBar;
     const sysX = this.systems.length === 0 || indented(m) ? firstX : x;
     const avail = pageW - sysX - margin;
@@ -77,6 +79,12 @@ export class SystemBreaker {
       last += 1;
       used += inline(last) + natural(last);
     }
+    // Bar repeats: a sign over several bars moves to the next system whole, unless it alone is too long for one.
+    if (!forced(last)) {
+      let cut = last;
+      while (cut > m && cut + 1 < barCount && together(cut + 1)) cut -= 1;
+      if (cut + 1 < barCount && !together(cut + 1)) last = cut;
+    }
     this.systems.push({ first: m, last, x: sysX, avail });
     this.nextBar = last + 1;
     if (this.done) this.evenOut();
@@ -84,7 +92,7 @@ export class SystemBreaker {
 
   /** Even out the last two systems so the final line is not left with a bar or two. */
   private evenOut(): void {
-    const { natural, start, inline, joined = () => false, forced = () => false } = this.rules;
+    const { natural, start, inline, joined = () => false, together = () => false, forced = () => false } = this.rules;
     const systems = this.systems;
     const fullness = (sys: Sys) => {
       let w = start(sys.first) + natural(sys.first);
@@ -97,7 +105,7 @@ export class SystemBreaker {
     while (prev.last > prev.first) {
       // Page layout: a multi-bar rest moves as one.
       let from = prev.last;
-      while (from > prev.first && joined(from)) from -= 1;
+      while (from > prev.first && (joined(from) || together(from))) from -= 1;
       if (from === prev.first) break;
       const before = Math.abs(fullness(prev) - fullness(last));
       const movedPrev = { ...prev, last: from - 1 };

@@ -5,7 +5,7 @@
  */
 import { useEffect, useLayoutEffect, useRef, type ChangeEvent, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { Layout } from '../render/engrave';
-import { chooseText, commitText, setTextDraft, suggestNumeral, switchVerse } from '../state/commands';
+import { chooseText, chordEntryNote, commitText, setTextDraft, suggestNumeral, switchVerse } from '../state/commands';
 import { EXPRESSION_WORDS, TEMPO_WORDS } from '../model/tempo';
 import { VERSE_KINDS, type TextKind } from '../model/text';
 import { store, useEditor } from '../state/store';
@@ -90,6 +90,16 @@ function TextChoices({ kind }: { kind: TextKind }) {
   );
 }
 
+/** Capo and number charts: where chords don't show as typed, which chord the box holds and how it will show. */
+function ChordNote() {
+  const note = useEditor(chordEntryNote);
+  return note ? (
+    <p className="chord-entry-note" id="chord-entry-note">
+      {note}
+    </p>
+  ) : null;
+}
+
 /** After the box closes, give focus back to the score so shortcuts work again. */
 function refocusScore(): void {
   window.requestAnimationFrame(() => {
@@ -166,6 +176,7 @@ function TextField({ className }: { className: string }) {
       value={entry.draft}
       size={Math.max(3, entry.draft.length + 1)}
       aria-label={LABELS[entry.kind]}
+      aria-describedby={entry.kind === 'chord' ? 'chord-entry-note' : undefined}
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize={entry.kind === 'chord' ? 'characters' : 'off'}
@@ -221,6 +232,7 @@ export function TextEntryInScore({ layout }: { layout: Layout }) {
   return (
     <div ref={ref} className={`text-entry text-entry-${SUNG.has(kind) && kind !== 'lyric' ? 'lyric2' : kind}${box.voice !== 1 ? ` in-voice${box.voice}` : ''}`} style={style}>
       {!touch && <TextChoices kind={kind} />}
+      {!touch && <ChordNote />}
       {touch ? <span className="text-entry-preview">{entry.draft || '\u00a0'}</span> : <TextField className="text-entry-input" />}
     </div>
   );
@@ -242,6 +254,7 @@ export function TextEntryBar() {
         {guide}
       </p>
       <TextChoices kind={entry.kind} />
+      <ChordNote />
       <div className="text-bar-row">
         <button type="button" className="text-bar-key" aria-label="Previous note" onPointerDown={keep} onClick={() => commitText(-1)}>
           ←

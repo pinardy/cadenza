@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+// Capo and number charts
+import { ChordViewControls, useChordViewSummary } from './ChordViewControls';
+import { clearSetupTarget, setupTarget } from './setupTarget';
 // --- Chord playback ---
 import { ChordPlayControls } from './ChordPlaySection';
 import { CHORD_STYLES, chordPlaySettings } from '../model/chordplay';
@@ -9,6 +12,7 @@ import { barNumber, isGroupEnd, keyAt, locate, timeAt } from '../model/score';
 import { keyLabel, keyName } from '../model/pitch';
 import { timeId } from '../model/durations';
 import { openBarDialog } from './BarDialog';
+import { openTitlePage } from './TitlePage';
 import type { Clef, Score, TimeSig } from '../model/types';
 import { addInstrument, movePart, removePart, renamePart, setClef, setView, setZoom, toggleConcertPitch, toggleMute, drumSound } from '../state/commands';
 // Properties panel: the selected bar's settings (shared with Properties on desktop)
@@ -51,6 +55,22 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   const noteNames = useEditor((s) => s.noteNames);
   const page = useEditor((s) => s.page);
   const [toAdd, setToAdd] = useState('piano');
+  // Opened by a command for one section (Capo…): that one is unfolded and brought into view.
+  const [target] = useState(() => {
+    const id = setupTarget();
+    if (id) sectionOpen[id] = true;
+    return id;
+  });
+  useEffect(() => {
+    clearSetupTarget();
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.querySelector<HTMLElement>(`.setup-section[data-section="${target}"]`);
+      section?.scrollIntoView({ block: 'start' });
+      section?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   const midiKeyboard = useMidiKeyboard();
   const movementSummary = useMovementSummary();
 
@@ -185,6 +205,23 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
           requestAnimationFrame(() => requestAnimationFrame(scrollToBarSettings));
         }}
       />
+
+      {/* --- Title page: a dialog of its own, where all its lines can be read together --- */}
+      <SetupSection id="titlepage" title="Title page">
+        <p className="setup-note">Title, subtitle, composer, arranger, lyricist, dedication and copyright, printed on the first page.</p>
+        <div className="row wrap">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              onClose();
+              openTitlePage();
+            }}
+          >
+            Edit title page…
+          </button>
+        </div>
+      </SetupSection>
 
       {/* --- Movements --- */}
       <SetupSection id="movements" title="Movements" summary={movementSummary}>
@@ -391,8 +428,11 @@ function GuitarSection({ instruments }: { instruments: Score['parts'] }) {
   const shown = instruments.filter((p) => isFretted(p.instrument) || p.chordDiagrams);
   const others = instruments.filter((p) => !isFretted(p.instrument) && !p.chordDiagrams);
   const tabs = fretted.filter((p) => p.tab).length;
+  const summary = [useChordViewSummary(), tabs ? `Tablature on ${tabs}` : ''].filter(Boolean).join(', ');
   return (
-    <SetupSection id="guitar" title="Guitar and chord charts" summary={tabs ? `Tablature on ${tabs}` : undefined}>
+    <SetupSection id="guitar" title="Guitar and chord charts" summary={summary || undefined}>
+      <ChordViewControls />
+      <h3 className="setup-subhead">Tablature and diagrams</h3>
       <p className="setup-note">
         Guitar and bass guitar can show tablature, worked out from the notes (a string number on a note picks its string). Chord diagrams go above the chord symbols of
         any staff. To show a bar or passage as slashes, select it and use the Slashes keys under Lines.
@@ -523,6 +563,7 @@ function SetupSection({ id, title, summary, children }: { id: string; title: str
   return (
     <details
       className="setup-section"
+      data-section={id}
       open={sectionOpen[id] ?? false}
       onToggle={(e) => {
         sectionOpen[id] = e.currentTarget.open;

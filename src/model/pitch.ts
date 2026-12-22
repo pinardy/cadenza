@@ -31,6 +31,7 @@ export function keyAlter(step: Step, fifths: number): number {
   return 0;
 }
 
+/** The MIDI number of a pitch. Quarter-tones end in .5 (a half sharp C4 is 60.5). */
 export function midi(p: Pitch): number {
   return (p.octave + 1) * 12 + SEMITONES[p.step] + p.alter;
 }
@@ -45,8 +46,25 @@ export function fromDiatonic(index: number, fifths: number): Pitch {
   return { step, alter: keyAlter(step, fifths), octave: Math.floor(index / 7) };
 }
 
+/**
+ * Spell a quarter-tone (a MIDI number ending in .5) as the half sharp or half flat of a natural note:
+ * one of its neighbours always is one. Between E and F, and B and C, both are, and `dir` decides
+ * (up: E half sharp; down: F half flat).
+ */
+export function spellQuarter(note: number, dir: number): Pitch {
+  const below = Math.floor(note);
+  const pitchAt = (n: number, alter: number): Pitch | null => {
+    const step = STEPS.find((s) => SEMITONES[s] === ((n % 12) + 12) % 12);
+    return step ? { step, alter, octave: Math.floor(n / 12) - 1 } : null;
+  };
+  const sharp = pitchAt(below, 0.5);
+  const flat = pitchAt(below + 1, -0.5);
+  return (dir < 0 ? (flat ?? sharp) : (sharp ?? flat)) as Pitch;
+}
+
 /** Spell a MIDI note the way the key signature would. */
 export function spellMidi(note: number, fifths: number): Pitch {
+  if (!Number.isInteger(note)) return spellQuarter(note, fifths < 0 ? -1 : 1);
   const pc = ((note % 12) + 12) % 12;
   const octaveOf = (step: Step, alter: number) => Math.floor((note - alter - SEMITONES[step]) / 12) - 1;
   for (const step of STEPS) {
@@ -70,14 +88,23 @@ export function sortPitches(pitches: Pitch[]): Pitch[] {
 
 const ACCIDENTAL_TEXT: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': '', '1': '#', '2': '##' };
 
-/** VexFlow key string, e.g. "f#/4". */
+/** VexFlow key string, e.g. "f#/4". Quarter-tones give the plain letter: the engraver adds their signs itself. */
 export function vexKey(p: Pitch): string {
   return `${p.step.toLowerCase()}${ACCIDENTAL_TEXT[String(p.alter)] ?? ''}/${p.octave}`;
 }
 
+const ALTER_SIGNS: Record<string, string> = { '-2': '𝄫', '-1.5': '♭½', '-1': '♭', '-0.5': '½♭', '0': '', '0.5': '½♯', '1': '♯', '1.5': '♯½', '2': '𝄪' };
+
+/**
+ * An alteration as a sign in text. Quarter-tones read as they are said ("½♯" half sharp, "♯½" sharp
+ * and a half): their own signs are in the music fonts only.
+ */
+export function alterSign(alter: number): string {
+  return ALTER_SIGNS[String(alter)] ?? '';
+}
+
 export function pitchLabel(p: Pitch): string {
-  const acc = { '-2': '𝄫', '-1': '♭', '0': '', '1': '♯', '2': '𝄪' }[String(p.alter)] ?? '';
-  return `${p.step}${acc}${p.octave}`;
+  return `${p.step}${alterSign(p.alter)}${p.octave}`;
 }
 
 /** Diatonic position of the bottom staff line for each clef. */

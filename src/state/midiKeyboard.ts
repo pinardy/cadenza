@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react';
 import { CHORD_WINDOW_MS } from '../io/midiChords';
 import { enterMidiChord } from './commands';
+import { sendAlong } from './playAlongView';
 import { isRecording, recordNoteOff, recordNoteOn } from './recorder';
 
 export interface MidiKeyboardState {
@@ -70,6 +71,9 @@ function onMessage(e: { data: Uint8Array | null; timeStamp?: number }): void {
     else if (kind === 0x80 || kind === 0x90) recordNoteOff(d[1], stamp);
     return;
   }
+  // Play-along practice: keys are listened to, not written.
+  const status = d[0] & 0xf0;
+  if ((status === 0x90 || status === 0x80) && sendAlong(d[1], status === 0x90 && d[2] > 0, e.timeStamp)) return;
   // Note-on with a velocity; a note-on at velocity 0 is a note-off.
   if ((d[0] & 0xf0) === 0x90 && d[2] > 0) noteOn(d[1]);
 }
@@ -111,6 +115,10 @@ export async function enableMidiKeyboard(): Promise<void> {
     access = null;
     set({ on: false, kind: 'error', status: 'MIDI access was not allowed. Allow it in the browser’s site settings, then try again.' });
   }
+}
+
+export function midiKeyboard(): MidiKeyboardState {
+  return state;
 }
 
 export function disableMidiKeyboard(): void {

@@ -1,3 +1,4 @@
+import { repeatWords } from '../model/barRepeats';
 import { hasMovements, movementAt, movementLabel } from '../model/movements';
 import { barOffset, barTicks, type NoteValue } from '../model/durations';
 import { pitchLabel } from '../model/pitch';
@@ -157,6 +158,9 @@ export function guideText(g: GuideState): string {
   }
 
   const next = valueName(g.value);
+  // Bar repeats: what the sign plays, and that writing here takes its place.
+  const sign = repeatWords(g.score, g.score.parts[loc.partIdx], loc.measureIdx);
+  if (sign) return `${where}: ${sign.replace(/^R/, 'r')}.${g.touch ? '' : ' Type A to G to write a note in its place.'}`;
   if (!isNote) {
     if (!g.touch) return `${where}: rest. Type A to G to write a ${next} here.`;
     return g.showPiano ? `Tap a piano key to write a ${next}. ${where}.` : `Turn on Piano or Write to add a ${next}. ${where}.`;

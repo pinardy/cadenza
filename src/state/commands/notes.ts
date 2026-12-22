@@ -14,6 +14,7 @@ import * as edit from '../../model/edit';
 import * as lines from '../../model/lines';
 import * as intervals from '../../model/intervals';
 import { cycleCourtesy, cycleCourtesyRange, type CourtesyChoice } from '../../model/accidentals';
+import { nudgeQuarter, rangeQuarter } from '../../model/quarterTones';
 import { deleteRange } from './clipboard';
 import { deleteFilteredSelection, nudgeFiltered } from './filters';
 import { apply, applyRange, audition, auditionSelected, deleteItem, editRange, editSelected, editSelectedShown, kitOf, notify, nudgeFreeText, nudgeItem, select, shownKeyAt, soundingAtSelection, spanOverRange } from './shared';
@@ -143,6 +144,21 @@ export function accidental(alter: number): void {
   // Re-input pitches: on the note just re-input.
   if (editLastReinput((score, sel) => edit.setAccidental(score, sel, alter))) return;
   if (editSelectedShown((score, sel) => (sel.grace ? setGraceAccidental(score, sel, alter) : edit.setAccidental(score, sel, alter)))) auditionSelected();
+}
+
+// --- Quarter-tones ---
+/** Move the selected note, chord or grace note (or every note of a passage) up or down by a quarter-tone. */
+export function quarterTone(dir: 1 | -1): void {
+  const { score, selection, range } = store.get();
+  if (range) return editRange((src, r) => rangeQuarter(src, r, dir), 'range-quarter');
+  if (!selection) return;
+  if (kitOf(score, selection.partId)) {
+    notify('Notes on a percussion staff have no sharps or flats.');
+    return;
+  }
+  const change = (src: Score, sel: Selection) => nudgeQuarter(src, sel, dir);
+  if (editLastReinput(change, `quarter:reinput:${selection.eventId}`)) return;
+  if (editSelectedShown(change, `quarter:${selection.grace ?? selection.eventId}`)) auditionSelected();
 }
 
 // --- Courtesy accidentals ---

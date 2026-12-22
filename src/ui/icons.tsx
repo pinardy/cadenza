@@ -29,6 +29,13 @@ const PATHS: Record<string, ReactNode> = {
   pencil: <path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L8.5 19zM14.5 6l3.5 3.5" />,
   erase: <path d="M9 5h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12 9.5l5 5M17 9.5l-5 5" />,
   piano: <path d="M3.5 5.5h17v13h-17zM8 5.5v8M12 5.5v8M16 5.5v8M8 13.5v5M12 13.5v5M16 13.5v5" />,
+  /** A drum with a pair of sticks. */
+  drum: (
+    <>
+      <ellipse cx="12" cy="12" rx="7.5" ry="2.8" />
+      <path d="M4.5 12v5.2c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8V12M4.5 3.5l6 7M19.5 3.5l-6 7" />
+    </>
+  ),
   trash: <path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10.5 10.5v5.5M13.5 10.5v5.5" />,
   speaker: <path d="M4 10v4h3.5L12 18V6L7.5 10zM15.5 9.5a3.5 3.5 0 0 1 0 5M17.8 7a7 7 0 0 1 0 10" />,
   mute: <path d="M4 10v4h3.5L12 18V6L7.5 10zM16 10l4 4M20 10l-4 4" />,

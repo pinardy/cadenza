@@ -7,7 +7,10 @@ import { buildMeasure, type NoteMarks, type RawNote, type RawTuplet } from '../m
 import { guessInstrument, instrumentFromName, type Transposition } from '../model/instruments';
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
 import { concertKeyOf, displayScore, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
+import { REPEAT_SPANS } from '../model/barRepeats';
+import { settleReadRepeats, type BarChord } from '../model/barRepeatEdits';
 import { tidyEngraving } from '../model/stems';
+import { quarterAlter } from '../model/accidentals';
 import { clampKey } from '../model/pitch';
 import { clone, emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
 import { EXTRA_VOICES, setVoiceEvents, VOICES } from '../model/voices';
@@ -42,14 +45,17 @@ import { MOVEMENT_TITLE_ID } from './musicxmlExport';
 import { tempoEffect } from '../model/tempo';
 import { barMarkers, writeMarkers } from '../model/structure';
 import { rehearsalLetter } from '../model/textmarks';
-import type { NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
+import type { BarRepeat, NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
 // Drag items
 import type { ItemOffsets, Offset, OffsetKind } from '../model/types';
+import { capoTuning } from '../model/chordView';
+import { readCapo, readChordViews } from './chordViewXml';
 import { dropDefaultStrings, isFretted, isFrettedBass, tuningOf, tuningsFor } from '../model/guitar';
 // Guitar techniques
 import { readGuitarTech, readTabString, settleGuitarTech } from './guitarXml';
 // Theory tools: figured bass and Roman numerals.
 import { readFiguredBass, readRoman } from './theoryXml';
+import { creditTitle, readTitleDetails } from './titleXml';
 import { migrateLayouts, SCORE_LAYOUT, setStaffGap, setSystemGap, STAFF_DISTANCE_BASE, SYSTEM_DISTANCE_BASE } from '../model/layouts';
 
 const DYNAMIC_NAMES: Record<string, Dynamic> = {
@@ -140,7 +146,8 @@ function readPitch(el: Element): Pitch {
   }
   return {
     step: (text(el, 'step') ?? 'C') as Step,
-    alter: Math.max(-2, Math.min(2, Math.round(num(el, 'alter') ?? 0))),
+    // Semitones, or halves for quarter-tones (finer microtones go to the nearest one).
+    alter: Math.max(-2, Math.min(2, Math.round((num(el, 'alter') ?? 0) * 2) / 2)) || 0,
     octave: num(el, 'octave') ?? 4,
   };
 }
@@ -170,6 +177,9 @@ function notePitch(note: Element, pitchEl: Element, perc: PercRead | null): Pitc
   if (head) pitch.head = head;
   // Courtesy accidentals: one in parentheses, brackets or editorial is bracketed; a cautionary one is forced to show.
   const acc = child(note, 'accidental');
+  // Quarter-tones: some files name the accidental but leave the fraction out of <alter>.
+  const quarter = quarterAlter(acc?.textContent?.trim());
+  if (quarter !== undefined && Number.isInteger(pitch.alter)) pitch.alter = quarter;
   if (acc && ['parentheses', 'bracket', 'editorial'].some((a) => acc.getAttribute(a) === 'yes')) pitch.courtesy = 'bracketed';
   else if (acc?.getAttribute('cautionary') === 'yes') pitch.courtesy = 'show';
   if (!perc) return pitch;
@@ -563,6 +573,8 @@ function readPart(
   const ending: OpenEnding = { at: null };
   // Guitar and rhythm section: what each staff says about tablature, and its slash bars.
   const tabRead = newTabRead();
+  const repeatRuns: (RepeatRun | undefined)[] = [];
+  const repeatAt: BarRepeat[][] = [];
 
   measureEls.forEach((measureEl, m) => {
     if (partNo === 0) bars[m] = {};
@@ -627,6 +639,7 @@ function readPart(
       // --- Bar structure: clef changes, repeat barlines and endings, jump markings.
       if (el.tagName === 'attributes') {
         readTabAttributes(el, tabRead);
+        readRepeatStyles(el, repeatRuns, staves);
         for (const clefEl of Array.from(el.children).filter((c) => c.tagName === 'clef')) {
           const staffIdx = Math.max(0, Number(clefEl.getAttribute('number') ?? '1') - 1);
           const clef = clefFrom(clefEl, counts);
@@ -874,6 +887,8 @@ function readPart(
             const before = prev.gtr?.strings ?? new Array<number>(prev.pitches.length).fill(0);
             prev.gtr = { ...(prev.gtr ?? {}), strings: [...before, tabString] };
           }
+          // Percussion: our ghost brackets go round everything struck together, so one ghost note of several is not one.
+          if (prev.gtr?.ghost && percOf(staffIdx) && el.getElementsByTagName('notehead')[0]?.getAttribute('parentheses') !== 'yes') delete prev.gtr;
           // Lines and ornaments: every note of an arpeggiated chord carries <arpeggiate>.
           const arp = el.getElementsByTagName('arpeggiate')[0];
           if (arp && !prev.arpeggio) prev.arpeggio = arp.getAttribute('direction') === 'up' ? 'up' : arp.getAttribute('direction') === 'down' ? 'down' : 'plain';
@@ -987,6 +1002,13 @@ function readPart(
     for (let si = 0; si < staves; si++) (staffFree[si] ??= [])[m] = perStaffFree[si] ?? [];
     times[m] = time;
     for (let si = 0; si < staves; si++) (tabRead.slashAt[si] ??= [])[m] = tabRead.slash[si] ?? null;
+    // Bar repeats: which bar of a repeat sign this is, counted from where the signs start.
+    for (let si = 0; si < staves; si++) {
+      const run = repeatRuns[si];
+      if (!run) continue;
+      run.from ??= m;
+      (repeatAt[si] ??= [])[m] = { span: run.span, at: (m - run.from) % run.span };
+    }
   });
 
   const rawName = name || `Part ${partNo + 1}`;
@@ -1021,6 +1043,11 @@ function readPart(
         if (mid?.length) out.clefChanges = mid.sort((a, b) => a.tick - b.tick);
         const slash = tabRead.slashAt[s]?.[m];
         if (slash) out.slash = slash;
+        const repeat = repeatAt[s]?.[m];
+        if (repeat) {
+          out.barRepeat = repeat;
+          repeatChords.set(out, staffHarmonies[s]?.[m]?.filter((h) => h.text) ?? []);
+        }
         return out;
       }),
       ...(group ? { group } : {}),
@@ -1105,12 +1132,16 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   const bars: BarAttrs[] = [];
   const parts: Part[] = [];
   const written: { parts: Part[]; transposition: Transposition }[] = [];
+  const capos = new Map<string, number>();
 
   const partEls = Array.from(root.children).filter((c) => c.tagName === 'part');
   partEls.forEach((partEl, partNo) => {
     const id = partEl.getAttribute('id') ?? '';
     const read = readPart(partEl, partNo, names.get(id) ?? '', bars, counts, hasBrackets, unpitched.get(id));
     parts.push(...read.parts);
+    // Capo: from the part's <staff-details>.
+    const capo = readCapo(partEl);
+    if (capo) for (const p of read.parts) capos.set(p.id, capo);
     tempo ??= read.tempo;
     if (read.transposition) written.push({ parts: read.parts, transposition: read.transposition });
   });
@@ -1124,7 +1155,7 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   const title =
     text(child(root, 'work'), 'work-title') ??
     text(root, 'movement-title') ??
-    root.getElementsByTagName('credit-words')[0]?.textContent?.trim() ??
+    creditTitle(root) ??
     '';
   const composer =
     Array.from(root.getElementsByTagName('creator'))
@@ -1142,11 +1173,14 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
     warnings.push(`${counts.short} notes finer than a 64th (128ths, 256ths, dotted 64ths) were rounded to 64ths${out}.`);
   }
 
+  // Movements: the title of a score's first movement is that movement's, not a subtitle.
+  const inMovements = bars.some((b, m) => m > 0 && b.movement);
   const score: Score = {
     version: 1,
     id: uid(),
     title,
     composer,
+    ...readTitleDetails(root, title, composer, inMovements ? null : text(root, 'movement-title')),
     tempo: Math.max(20, Math.min(300, Math.round(tempo ?? 96))),
     bars,
     parts,
@@ -1161,6 +1195,8 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
     const first = text(root, 'movement-title');
     bars[0].movement = { title: first && first !== title ? first : '' };
   }
+  // Bar repeats: the notes written under a repeat sign go; the sign plays them from the bars before.
+  settleReadRepeats(score, (measure) => repeatChords.get(measure));
   // Guitar techniques: dead notes on a guitar (before the noteheads go to sounding pitch), guitar slides on other staves back to glissandi.
   for (const part of parts) settleGuitarTech(part);
   // A guitar's treble 8vb is its usual treble clef: the instrument is already shown an octave up.
@@ -1171,13 +1207,13 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
   // The score stores sounding pitch.
   for (const w of written) for (const part of w.parts) partToConcert(score, part, w.transposition);
   // Guitar and rhythm section: string numbers that only repeat the tab's own choice are dropped.
-  for (const part of parts) dropDefaultStrings(part);
+  for (const part of parts) dropDefaultStrings(part, capoTuning(tuningOf(part), capos.get(part.id)));
   // Staves: the rests around cue notes are cue rests (not drawn).
   // Lines and ornaments: notes under octave lines are written an octave off; the score keeps sounding pitch.
   const lined = normalizeLines(score);
   for (const part of lined.parts) hideOctaves(lined, part);
   if (/<pedal\b[^>]*\bline="yes"/.test(source) && !/<pedal\b[^>]*\bsign="yes"/.test(source)) lined.pedalLines = true;
-  const done = readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined))));
+  const done = readChordViews(root, readLayout(root, partEls, normalizeGliss(normalizeSpans(markCueRests(lined)))), capos);
   // Stems and beams: only what differs from automatic is kept.
   // The score as drawn is worked out from a copy, and is itself a copy it may write to: `done` is changed in
   // place here, and the drawing remembers bars at written pitch by the bar they came from.
@@ -1235,6 +1271,32 @@ function newTabRead(): TabRead {
 }
 
 const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+// --- Bar repeats ---------------------------------------------------------------------------------
+
+/** Bar repeat signs in force on a staff: their length, and the bar they started in (known at the end of that bar). */
+interface RepeatRun {
+  span: BarRepeat['span'];
+  from?: number;
+}
+
+/** The chord symbols of the bars read as repeat signs, at their own moments: the notes there may not start with them. */
+const repeatChords = new WeakMap<Measure, BarChord[]>();
+
+/** <measure-style><measure-repeat> in an <attributes>, for one staff or (with no number) for all of them. */
+function readRepeatStyles(el: Element, runs: (RepeatRun | undefined)[], staves: number): void {
+  for (const style of Array.from(el.children).filter((c) => c.tagName === 'measure-style')) {
+    const repeat = child(style, 'measure-repeat');
+    if (!repeat) continue;
+    const number = Number(style.getAttribute('number'));
+    const bars = Number(repeat.textContent?.trim() || 1);
+    const span = REPEAT_SPANS.find((n) => n === bars);
+    for (let si = 0; si < staves; si++) {
+      if (number && number !== si + 1) continue;
+      runs[si] = repeat.getAttribute('type') === 'start' && span ? { span } : undefined;
+    }
+  }
+}
 
 /** TAB clefs, <staff-details> tunings and <measure-style> slashes in an <attributes>. */
 function readTabAttributes(el: Element, read: TabRead): void {

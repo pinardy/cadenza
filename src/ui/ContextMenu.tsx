@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useBindings } from './keymapStore';
-import { Items, scoreFocus, useMenuCtx } from './MenuBar';
+import { type OpenSub, Items, scoreFocus, useMenuCtx } from './MenuBar';
 import { itemsOf, moveInMenu, typeAhead } from './menuKeys';
 import { runAction, shownItems, type AppActions, type MenuAction } from './menuModel';
 import { closeContextMenu, contextAction, contextMenuAt, contextNodes, onContextMenuChange, type ContextKind, type ContextMenuAt } from './contextMenuModel';
@@ -25,7 +25,7 @@ export function ScoreContextMenu({ app }: { app: AppActions }) {
 function OpenContextMenu({ at, app }: { at: ContextMenuAt; app: AppActions }) {
   const ctx = useMenuCtx(app);
   const bindings = useBindings();
-  const [sub, setSub] = useState<{ id: string; focus: boolean } | null>(null);
+  const [sub, setSub] = useState<OpenSub | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   const nodes = shownItems(contextNodes(at.kind), ctx, undefined, contextAction);
 

@@ -4,6 +4,7 @@
  */
 import { Beam, BarlineType, StaveModifierPosition, type RenderContext, type StaveNote, TabNote, TabStave, TickContext } from './vexflow';
 import { chordShape, diagramStart, fretEvent, tabMode, tuningOf, type ChordShape, type Tuning } from '../model/guitar';
+import { capoTuning } from '../model/chordView';
 import type { NoteEvent, Part, TabMode } from '../model/types';
 import { addTabMarks, fretText } from './guitarTech';
 
@@ -22,10 +23,11 @@ export interface TabInfo {
   lines: number;
 }
 
-export function tabInfo(part: Part): TabInfo | null {
+/** Tablature for a part. With a capo, frets count from it (0 is a string open at the capo). */
+export function tabInfo(part: Part, capo = 0): TabInfo | null {
   const mode = tabMode(part);
   if (!mode) return null;
-  const tuning = tuningOf(part);
+  const tuning = capoTuning(tuningOf(part), capo);
   return { mode, tuning, lines: tuning.strings.length };
 }
 

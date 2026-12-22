@@ -61,6 +61,11 @@ export function bendModifier(tech: GuitarTech): Bend | null {
   }
 }
 
+/** The brackets round a ghost note (on a guitar or a drum staff). */
+export function addGhostBrackets(note: StaveNote): void {
+  Parenthesis.buildAndAttach([note]);
+}
+
 /**
  * Marks on a note of the notation staff. `tabShown` says whether the part shows tablature (then the
  * bend goes there instead). `stem` is -1 for a lower voice sharing the staff (marks go under it).
@@ -72,7 +77,7 @@ export function addGuitarMarks(ev: NoteEvent, note: StaveNote, stem: 0 | 1 | -1,
   if (g.tap) note.addModifier(above('T', lower, 'normal').setFont('Academico', TECH_PT, 'bold'), 0);
   if (g.artificial) note.addModifier(above('A.H.', lower), 0);
   if (g.vibrato) note.addModifier(vibrato(g.vibrato), 0);
-  if (g.ghost) Parenthesis.buildAndAttach([note]);
+  if (g.ghost) addGhostBrackets(note);
   if (!tabShown) {
     const bend = bendModifier(g);
     if (bend) note.addModifier(bend, 0);

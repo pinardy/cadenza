@@ -9,6 +9,7 @@
  */
 import { clone, instrumentParts } from './score';
 import type { StaffSizeId } from './pages';
+import type { ChordView } from './chordView';
 import type { Score } from './types';
 
 export type BreakKind = 'system' | 'page';
@@ -22,6 +23,8 @@ export interface ViewLayout {
   systemGaps?: Record<string, number>;
   /** Extra room above a staff (not the top one), in layout units, keyed by part id. Applies to every system. */
   staffGaps?: Record<string, number>;
+  /** Capo and number charts: how chord symbols show in this view (as typed when missing). See chordView.ts. */
+  chords?: ChordView;
   // --- Layout quality: hide empty staves (full score) ---
   /** Hide a staff on a system where all its bars are rests (not on the first system unless hideEmptyFirst). */
   hideEmpty?: boolean;
@@ -86,6 +89,7 @@ function tidy(layout: ViewLayout): ViewLayout | null {
   if (layout.staffSize) out.staffSize = layout.staffSize;
   if (layout.systemGaps && Object.keys(layout.systemGaps).length) out.systemGaps = layout.systemGaps;
   if (layout.staffGaps && Object.keys(layout.staffGaps).length) out.staffGaps = layout.staffGaps;
+  if (layout.chords && Object.keys(layout.chords).length) out.chords = layout.chords;
   if (layout.hideEmpty) out.hideEmpty = true;
   if (layout.hideEmptyFirst) out.hideEmptyFirst = true;
   if (layout.shownStaves && Object.keys(layout.shownStaves).length) out.shownStaves = layout.shownStaves;
@@ -159,6 +163,23 @@ export function setStaffGap(src: Score, key: string, partId: string, gap: number
 export function setLayoutStaffSize(src: Score, key: string, size: StaffSizeId | null): Score | null {
   if ((src.layouts?.[key]?.staffSize ?? null) === size) return null;
   return withLayout(src, key, (l) => ({ ...l, staffSize: size ?? undefined }));
+}
+
+/**
+ * How one layout shows its chord symbols (capo, numbers), or as typed (null). Null when nothing
+ * changes. Only the list of layouts is new: no bar is touched, so none is copied.
+ */
+export function setLayoutChords(src: Score, key: string, chords: ChordView | null): Score | null {
+  const own = src.layouts?.[key];
+  if (JSON.stringify(own?.chords ?? null) === JSON.stringify(chords)) return null;
+  const { chords: _before, ...rest } = own ?? {};
+  const next = tidy(chords ? { ...rest, chords } : rest);
+  const layouts = { ...src.layouts };
+  if (next) layouts[key] = next;
+  else delete layouts[key];
+  const score = { ...src, layouts };
+  if (!Object.keys(layouts).length) delete (score as Score).layouts;
+  return score;
 }
 
 /** Take away the moved systems and staves of one layout (breaks and staff size stay). Null when there are none. */

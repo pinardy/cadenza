@@ -3,6 +3,7 @@ import { locate } from '../../model/score';
 import { MAX_VERSES, setLyric, setTextMark, textAt, textStep, textTarget, verseKind, verseNo, type TextKind, type TextMarkKind } from '../../model/text';
 import { addFreeText, DEFAULT_STYLE, findFreeText, moveFreeText, removeFreeText, updateFreeText, type FreeTextPlace, type FreeTextStyle } from '../../model/freetext';
 import { store } from '../store';
+import { chordTyped } from './chordView';
 import { NO_RANGE, apply, notify, select, stopPlayback, textEdit } from './shared';
 
 // --- Lyrics and chord symbols ------------------------------------------------------------------
@@ -37,7 +38,9 @@ export function commitText(move: 1 | -1 | 0, hyphen = false): void {
     store.set({ textEntry: null });
     return;
   }
-  apply(textEdit(s.score, sel, entry.kind, entry.draft, hyphen));
+  // Capo and number charts: a number typed for a chord is kept as the chord.
+  const draft = entry.kind === 'chord' ? chordTyped(s.score, sel, entry.draft) : entry.draft;
+  apply(textEdit(s.score, sel, entry.kind, draft, hyphen));
   const now = store.get();
   const next = move && now.selection ? textStep(now.score, now.selection, entry.kind, move) : null;
   if (!next) {

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { ScoreView } from './render/ScoreView';
-import { closeGoToBar, dismissNotice, toggleProperties, toggleSidePanel } from './state/commands';
+import { closeGoToBar, closeGrooves, dismissNotice, toggleProperties, toggleSidePanel } from './state/commands';
 import { useEditor } from './state/store';
 import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
@@ -11,6 +11,7 @@ import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
 import { ArrangeHost } from './ui/ArrangeDialog';
 import { BarDialogHost } from './ui/BarDialog';
+import { TitlePageHost } from './ui/TitlePage';
 import { useShortcuts } from './ui/useShortcuts';
 import { DropOverlay } from './ui/DropOverlay';
 import { OverlayBoundary, ScoreBoundary } from './ui/ErrorBoundary';
@@ -27,6 +28,7 @@ import { useLayout } from './ui/useLayout';
 // The lazily loaded parts below show behind small shells that read only whether they are open.
 import { useMic } from './state/micInput';
 import { usePerformance } from './state/performance';
+import { usePlayAlong } from './state/playAlongView';
 import { useReview } from './state/review';
 import { useVideo } from './state/video';
 
@@ -45,9 +47,12 @@ const VideoPanel = lazy(() => import('./ui/VideoPanel').then((m) => ({ default: 
 // Microphone input
 const MicBar = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicBar })));
 const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicSheet })));
+// Play-along practice
+const PlayAlongBar = lazy(() => import('./ui/PlayAlongPanel').then((m) => ({ default: m.PlayAlongBar })));
 // Performance mode
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
 // Go to bar
+const GrooveDialog = lazy(() => import('./ui/GrooveDialog').then((m) => ({ default: m.GrooveDialog })));
 const GoToBarDialog = lazy(() => import('./ui/GoToBarDialog').then((m) => ({ default: m.GoToBarDialog })));
 // Properties panel (desktop, and wide tablets): a chunk of its own, since phones never show it.
 const PropertiesPanel = lazy(() => import('./ui/PropertiesPanel').then((m) => ({ default: m.PropertiesPanel })));
@@ -61,7 +66,13 @@ function VideoShell({ onSettings }: { onSettings: () => void }) {
 }
 
 function MicBarShell() {
-  return useMic().phase !== 'off' ? <MicBar /> : null;
+  // Playing along shows its own bar.
+  const mic = useMic();
+  return mic.phase !== 'off' && mic.running !== 'along' ? <MicBar /> : null;
+}
+
+function PlayAlongShell() {
+  return usePlayAlong((v) => v.phase !== 'off') ? <PlayAlongBar /> : null;
 }
 
 function MicSheetShell() {
@@ -70,6 +81,15 @@ function MicSheetShell() {
 
 function PerformanceShell() {
   return usePerformance((s) => s.on) ? <PerformanceView /> : null;
+}
+
+function GrooveShell() {
+  const open = useEditor((s) => s.grooveDialog);
+  return (
+    <OverlayBoundary resetKey={open} onError={closeGrooves}>
+      {open && <GrooveDialog />}
+    </OverlayBoundary>
+  );
 }
 
 function GoToBarShell() {
@@ -187,6 +207,7 @@ export function App() {
       {/* Microphone input */}
       <Suspense fallback={null}>
         <MicBarShell />
+        <PlayAlongShell />
         <CompareShell />
       </Suspense>
     </main>
@@ -257,7 +278,9 @@ export function App() {
       </OverlayBoundary>
       <ArrangeHost />
       <BarDialogHost />
+      <TitlePageHost />
       <FilterHost />
+      <GrooveShell />
       <GoToBarShell />
       <OverlayBoundary resetKey={overlay} onError={close}>
         {overlay === 'keys' && <KeysDialog onClose={close} />}

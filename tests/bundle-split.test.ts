@@ -34,6 +34,9 @@ it('keeps the VexFlow glyphs VexFlow names, and drops the rest', () => {
   const used = usedGlyphs(dir);
   expect(used).toContain('noteheadBlack');
   expect(used).toContain('gClef');
+  // Taken out of the table by name in clef.js: once dropped, drum and tablature staves had no clef in the built app.
+  expect(used).toContain('unpitchedPercussionClef1');
+  expect(used).toContain('sixStringTabClef');
   const trimmed = trimGlyphFile(dir);
   expect(trimmed).toContain('Glyphs["noteheadBlack"] = "\\uE0A4";');
   expect(trimmed).not.toContain('accSagittal11LargeDiesisDown');

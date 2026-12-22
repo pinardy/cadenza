@@ -11,15 +11,17 @@ export function fileStem(score: Score): string {
   return stem || 'Untitled score';
 }
 
-export function download(filename: string, content: string | Uint8Array, mime: string): void {
-  const url = URL.createObjectURL(new Blob([content as BlobPart], { type: mime }));
+export function download(filename: string, content: string | Uint8Array | Blob, mime: string): void {
+  const blob = content instanceof Blob ? content : new Blob([content as BlobPart], { type: mime });
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // A big file takes a while to be copied out.
+  window.setTimeout(() => URL.revokeObjectURL(url), blob.size > 100e6 ? 120_000 : 1000);
 }
 
 export function pickFile(accept: string): Promise<File | null> {

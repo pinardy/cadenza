@@ -24,6 +24,14 @@ import { finishRecording, isRecording, loadRecording, recordHeard, startRecordin
 import { store } from './store';
 
 export type MicMode = 'step' | 'take' | 'tuner';
+/** What the microphone is running for: a mode chosen here, or play-along practice (state/playAlong.ts). */
+export type MicUse = MicMode | 'along';
+
+/** Play-along practice: told of every note heard (stamped on the performance.now() clock), and when listening ends. */
+export interface MicListener {
+  note(e: TrackEvent, stampMs: number): void;
+  ended(): void;
+}
 
 export interface MicSettings {
   mode: MicMode;
@@ -34,7 +42,7 @@ export interface MicSettings {
 export interface MicView {
   phase: 'off' | 'asking' | 'listening';
   /** The mode running (settings.mode may have been changed since). */
-  running: MicMode | null;
+  running: MicUse | null;
   settings: MicSettings;
   /** Input level, 0 to 1 (−60 dB to 0 dB). */
   level: number;
@@ -115,14 +123,15 @@ export function closeMicPanel(): void {
   setView({ panel: false });
 }
 
-function notify(text: string, kind: 'info' | 'error' = 'info'): void {
+function notifyUser(text: string, kind: 'info' | 'error' = 'info'): void {
   store.set({ notice: { text, kind } });
 }
 
 // --- The session -------------------------------------------------------------------------------
 
 interface Session {
-  mode: MicMode;
+  mode: MicUse;
+  listener?: MicListener;
   stream: MediaStream;
   ctx: AudioContext;
   nodes: AudioNode[];
@@ -174,8 +183,8 @@ function explain(err: unknown): string {
 }
 
 /** What stops a mode from starting with the current selection, or null. */
-function blocker(mode: MicMode): string | null {
-  if (mode === 'tuner') return null;
+function blocker(mode: MicUse): string | null {
+  if (mode === 'tuner' || mode === 'along') return null;
   const s = store.get();
   const loc = locate(s.score, s.selection);
   if (!loc || !s.selection) return mode === 'step' ? 'Select a note or rest to write from first.' : 'Select a bar to record into first: click a note or rest on the staff.';
@@ -184,8 +193,10 @@ function blocker(mode: MicMode): string | null {
 }
 
 /** Start listening in the mode chosen (or `mode`). Asks for the microphone. */
-export async function startMic(mode: MicMode = view.settings.mode): Promise<void> {
+export async function startMic(mode: MicUse = view.settings.mode, listener?: MicListener): Promise<void> {
   if (micRunning()) return;
+  // Play-along practice says what went wrong itself (view.error), beside its own Start.
+  const notify = mode === 'along' ? () => undefined : notifyUser;
   const missing = micUnavailable();
   if (missing) {
     setView({ error: missing });
@@ -226,6 +237,7 @@ export async function startMic(mode: MicMode = view.settings.mode): Promise<void
     notify(text, 'error');
     return;
   }
+  session.listener = listener;
   setView({ phase: 'listening' });
   window.addEventListener('keydown', onKeyDown, true);
   if (mode === 'take') {
@@ -261,7 +273,7 @@ class CadenzaMicTap extends AudioWorkletProcessor {
 registerProcessor('cadenza-mic-tap', CadenzaMicTap);
 `;
 
-async function openSession(mode: MicMode, stream: MediaStream): Promise<Session> {
+async function openSession(mode: MicUse, stream: MediaStream): Promise<Session> {
   const ctx = new AudioContext();
   if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
   const source = ctx.createMediaStreamSource(stream);
@@ -345,6 +357,10 @@ function heard(s: Session, e: TrackEvent, stampMs: number): void {
   // Tests (puppeteer with a fake microphone) can watch what is heard.
   const log = (window as unknown as { __cadenzaMicLog?: unknown[] }).__cadenzaMicLog;
   if (Array.isArray(log)) log.push({ ...e, stampMs });
+  if (s.listener) {
+    s.listener.note(e, stampMs);
+    return;
+  }
   if (s.mode === 'take') {
     if (s.taking) recordHeard(e.note, e.on, stampMs);
     return;
@@ -352,7 +368,7 @@ function heard(s: Session, e: TrackEvent, stampMs: number): void {
   if (s.mode === 'step' && e.on) {
     if (enterHeardPitch(e.note)) setView({ written: view.written + 1 });
     else {
-      notify('Select a note or rest to write from, then sing or play again.');
+      notifyUser('Select a note or rest to write from, then sing or play again.');
     }
   }
 }
@@ -379,9 +395,10 @@ export function stopMic(): void {
     }
     for (const t of s.stream.getTracks()) t.stop();
     void s.ctx.close().catch(() => undefined);
-    if (s.mode === 'step' && view.written) notify(`Wrote ${view.written} ${view.written === 1 ? 'note' : 'notes'} from the microphone.`);
+    if (s.mode === 'step' && view.written) notifyUser(`Wrote ${view.written} ${view.written === 1 ? 'note' : 'notes'} from the microphone.`);
   }
   setView({ phase: 'off', running: null, level: 0, reading: null, note: null });
+  s?.listener?.ended();
 }
 
 /** The shortcut and the menu: start in the mode chosen, or stop. */
@@ -392,7 +409,7 @@ export function toggleMic(): void {
 
 /** Esc stops listening (in a take the recorder catches it first and the take ends). */
 function onKeyDown(e: KeyboardEvent): void {
-  if (e.key !== 'Escape' || !session || session.taking) return;
+  if (e.key !== 'Escape' || !session || session.taking || session.listener) return;
   const target = e.target as HTMLElement | null;
   if (target?.closest?.('dialog[open]')) return;
   e.preventDefault();

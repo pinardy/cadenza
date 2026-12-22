@@ -7,6 +7,7 @@
  * here; they keep every bar exactly full like every other edit.
  */
 import { GRID, barTicks, eventTicks } from './durations';
+import { canRepeat, hasBarRepeats, playedRepeats, signAt } from './barRepeats';
 import {
   applyMarks,
   applyMoment,
@@ -24,9 +25,9 @@ import {
   type NoteMarks,
   type Seg,
 } from './edit';
-import { diatonic, fromDiatonic, keyAlter, midi, samePitch, spellMidi } from './pitch';
+import { diatonic, fromDiatonic, keyAlter, midi, samePitch, spellMidi, spellQuarter } from './pitch';
 import { barCapacities, barNumber, capacityAt, clone, eventAtTick, keyAt, lane, locate, measureRest, timeAt, uid } from './score';
-import type { Articulation, Clef, Dots, DurationBase, Dynamic, HairpinKind, NoteEvent, Part, Pitch, Score, Selection, TimeSig, TupletRef, VoiceNo } from './types';
+import type { Articulation, BarRepeat, Clef, Dots, DurationBase, Dynamic, HairpinKind, Measure, NoteEvent, Part, Pitch, Score, Selection, TimeSig, TupletRef, VoiceNo } from './types';
 import { hasVoice, setVoiceEvents, VOICES, voiceEvents } from './voices';
 
 export interface Range {
@@ -259,6 +260,8 @@ export interface ClipStaff {
   instrument: string;
   name: string;
   lanes: { voice: VoiceNo; notes: ClipNote[] }[];
+  /** Bar repeats: the repeat signs copied whole, and where each starts. The lanes hold the notes they play. */
+  signs?: { at: number; bars: Measure[]; lengths: number[] }[];
 }
 
 /** What Copy keeps: the music of a range, independent of bars, so it can be pasted at any beat. */
@@ -278,7 +281,9 @@ export interface Clip {
  * range is copied whole with its notes outside the range turned to rests, and the clip widens to take
  * it in, so it pastes as a complete tuplet in its place.
  */
-export function copyRange(score: Score, r: Range): Clip {
+export function copyRange(stored: Score, r: Range): Clip {
+  // Bar repeats: a sign is copied as the notes it plays (see copyWithSigns for the sign itself).
+  const score = playedRepeats(stored);
   const { start: from, end: to } = { start: rangeStart(score, r), end: rangeEnd(score, r) };
   const { start, end } = widenToTuplets(score, r, from, to);
   const staves = score.parts
@@ -291,6 +296,48 @@ export function copyRange(score: Score, r: Range): Clip {
     }));
   const first = posAt(score, start);
   return { length: end - start, staves, ...(r.voice ? { voice: r.voice } : {}), time: timeAt(score, first.bar), key: keyAt(score, first.bar), offset: first.tick };
+}
+
+/**
+ * Copy and paste of bar repeats: copyRange, with the repeat signs inside the range kept as signs. They
+ * paste as signs onto whole bars that have bars before them to repeat, and as notes anywhere else.
+ */
+export function copyWithSigns(score: Score, r: Range): Clip {
+  const clip = copyRange(score, r);
+  if (!hasBarRepeats(score)) return clip;
+  const start = rangeStart(score, r);
+  const end = rangeEnd(score, r);
+  score.parts
+    .filter((p) => r.partIds.includes(p.id))
+    .forEach((part, i) => {
+      for (let m = r.fromBar; m <= r.toBar; m++) {
+        const sign = signAt(part, m);
+        if (sign?.first !== m || absTick(score, m, 0) < start || absTick(score, m + sign.span, 0) > end) continue;
+        const bars = part.measures.slice(m, m + sign.span);
+        (clip.staves[i].signs ??= []).push({ at: absTick(score, m, 0) - start, bars, lengths: bars.map((_, k) => capacityAt(score, m + k)) });
+      }
+    });
+  return clip;
+}
+
+/** The repeat signs of a copied staff, over the notes just pasted for them. */
+function pasteSigns(score: Score, partIdx: number, staff: ClipStaff, startAbs: number): void {
+  const part = score.parts[partIdx];
+  for (const { at, bars, lengths } of staff.signs ?? []) {
+    const { bar, tick } = posAt(score, startAbs + at);
+    if (tick || lengths.some((len, i) => len !== capacityAt(score, bar + i)) || !canRepeat(score, bar, bars.length)) continue;
+    bars.forEach((from, i) => {
+      const { clef, clefChanges, ossia, pencil } = part.measures[bar + i];
+      part.measures[bar + i] = {
+        events: from.events.map((e) => ({ ...clone(e), id: uid() })),
+        barRepeat: { span: bars.length as BarRepeat['span'], at: i },
+        ...(clef && { clef }),
+        ...(clefChanges && { clefChanges }),
+        ...(ossia && { ossia }),
+        ...(pencil && { pencil }),
+      };
+    });
+  }
 }
 
 /** Partly copied tuplets: the span of a range widened to the whole of every tuplet it cuts through. */
@@ -381,6 +428,7 @@ export function pasteClip(src: Score, clip: Clip, partIds: string[], at: Pos, vo
       writeLane(score, score.parts[partIdx], clip.voice ? (voice ?? ln.voice) : ln.voice, ln.notes, startAbs, endAbs);
     }
   });
+  targets.forEach((partIdx, i) => pasteSigns(score, partIdx, clip.staves[i], startAbs));
   const from = posAt(score, startAbs);
   const to = endAt(score, endAbs);
   const range = normalizeRange(score, {
@@ -450,6 +498,8 @@ function writeLane(score: Score, part: Part, voice: VoiceNo, notes: ClipNote[], 
     const from = bar === s.bar ? s.tick : 0;
     const to = bar === e.bar ? e.tick : cap;
     const measure = part.measures[bar];
+    // Bar repeats: written over (or cleared), a sign is a normal bar again.
+    if (measure.barRepeat && to > from) delete measure.barRepeat;
     const segs = added.get(bar) ?? [];
     const events = voiceEvents(measure, voice) ?? (segs.length ? [measureRest()] : null);
     if (!events) continue;
@@ -493,7 +543,7 @@ export function clearPassage(src: Score, r: Range): { score: Score; range: Range
 
 /** Repeat (R): copy the range and paste it straight after itself. The result's range is the new copy. */
 export function repeatRange(src: Score, r: Range): { score: Score; range: Range } | null {
-  return pasteClip(src, copyRange(src, r), r.partIds, posAt(src, rangeEnd(src, r)), r.voice);
+  return pasteClip(src, copyWithSigns(src, r), r.partIds, posAt(src, rangeEnd(src, r)), r.voice);
 }
 
 /** A score that holds just the clip, on the staves it came from: for writing it out as MusicXML. */
@@ -550,6 +600,7 @@ export function rangeSteps(src: Score, r: Range, steps: number): Score | null {
  * else sharp going up and flat going down (E up a semitone in D major is F, not E sharp).
  */
 export function spellChromatic(note: number, key: number, dir: number): Pitch {
+  if (!Number.isInteger(note)) return spellQuarter(note, dir);
   const options: Pitch[] = [];
   for (const alter of [0, 1, -1]) {
     for (const step of ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const) {

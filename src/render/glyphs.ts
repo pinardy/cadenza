@@ -19,6 +19,14 @@ export const GLYPHS = {
   dot: '\uE1E7',
 } as const;
 
+/** Quarter-tone accidentals (Stein-Zimmermann), by alteration. Bravura and Petaluma both have them. */
+export const QUARTER_GLYPHS: Record<string, string> = {
+  '-1.5': '\uE281',
+  '-0.5': '\uE280',
+  '0.5': '\uE282',
+  '1.5': '\uE283',
+};
+
 export const ARTICULATION_GLYPHS: Record<Articulation, string> = {
   staccato: '\uE4A2',
   tenuto: '\uE4A4',
@@ -40,6 +48,10 @@ export const ARTICULATION_GLYPHS: Record<Articulation, string> = {
   scoop: '\uE5D0',
   plop: '\uE5E0',
 };
+
+/** Bar repeat signs, by the bars they repeat (repeat1Bar, repeat2Bars, repeat4Bars), and the small digits over them. */
+export const REPEAT_SIGN_GLYPHS = { 1: '\uE500', 2: '\uE501', 4: '\uE502' } as const;
+export const smallNumber = (n: number): string => [...String(n)].map((d) => String.fromCharCode(0xe880 + Number(d))).join('');
 
 // --- Lines and ornaments ---
 /** Octave line labels (ottavaAlta, ottavaBassaVb, quindicesimaAlta, quindicesimaBassaMb) and arpeggio signs. */

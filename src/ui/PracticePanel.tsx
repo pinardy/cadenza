@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { MAX_SPEED, MIN_SPEED } from '../audio/practice';
 import { CLICK_SOUNDS, DEFAULT_CLICK_SOUND, DEFAULT_CLICK_VOLUME, MAX_CLICK_VOLUME } from '../audio/clickSounds';
 import { barNumber, isGroupEnd, locate } from '../model/score';
@@ -12,6 +12,8 @@ import { SoundsSection } from './SoundsSection';
 import { RecordSection } from './RecordPanel';
 import { ChordPlaySwitch } from './ChordPlaySection';
 import { MicSection } from './MicPanel';
+import { PlayAlongSection } from './PlayAlongPanel';
+import { takePlayAlongAsked } from '../state/playAlongView';
 import { chordPlayOn } from '../model/chordplay';
 import { manifest } from '../audio/sounds';
 
@@ -25,6 +27,11 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
   const playing = useEditor((s) => s.playing);
   const bars = score.bars.length;
   const bar = locate(score, selection)?.measureIdx ?? 0;
+
+  // Play → Play along… opens this panel at that section.
+  useState(() => {
+    if (takePlayAlongAsked()) foldOpen.along = true;
+  });
 
   // With the loop off, offer the selected bar as the loop: only when the panel opens, so read the store then.
   useEffect(() => {
@@ -110,6 +117,11 @@ export function PracticePanel({ onClose, onMixer }: { onClose: () => void; onMix
         />
         <p className="setup-note">Changes playback only. The tempo in the score stays at {score.tempo}.</p>
       </section>
+
+      {/* Play along: the app listens to a part being played */}
+      <PracticeFold id="along" title="Play along" summary="Listens as you play">
+        <PlayAlongSection onClose={onClose} />
+      </PracticeFold>
 
       <PracticeFold id="loop" title="Loop" summary={practice.loop ? loopRange : 'Off'}>
         <div className="row wrap practice-loop">

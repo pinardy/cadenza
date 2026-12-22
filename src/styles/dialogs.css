@@ -557,6 +557,33 @@ input[type='range'] {
   cursor: not-allowed;
 }
 
+.export-part {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+/* On a phone the dialog opens inside the top bar, whose own fields are dark and low. */
+.modal-dialog .export-form .field {
+  height: auto;
+  min-height: 44px;
+  max-width: none;
+  padding: 8px 12px;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  color-scheme: inherit;
+}
+
+.modal-dialog .export-form .field:focus-visible {
+  border-color: var(--focus);
+}
+
+@media (pointer: coarse) {
+  .export-form .chip {
+    min-height: 44px;
+  }
+}
+
 .export-bitrate {
   max-width: 220px;
 }
@@ -579,6 +606,39 @@ input[type='range'] {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 14px 12px;
+}
+
+/* --- Title page --- */
+.title-page > .setup-note {
+  margin: 0;
+}
+
+.title-page .setup-note {
+  font-weight: 400;
+}
+
+.title-page .field::placeholder {
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.title-page-names {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 12px;
+}
+
+.title-page-copyright {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.title-page-copyright .field {
+  flex: 1 1 200px;
+  font-family: inherit;
+  resize: none;
 }
 
 .new-score-grid {

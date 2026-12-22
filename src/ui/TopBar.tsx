@@ -16,10 +16,10 @@ import {
   undo,
 } from '../state/commands';
 import { exportPdfView, printScore } from '../state/commands';
-import { noteNamesAsLyrics, respell, respellToKey, runCheck } from '../state/commands';
+import { noteNamesAsLyrics, respell, respellToKey, runCheck, toggleQuarterKeys } from '../state/commands';
 import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
 // Filters and templates
-import { openFilter } from '../state/commands';
+import { guitarTech, openFilter, openGrooves } from '../state/commands';
 import { openFindReplace } from '../state/commands';
 // Go to bar
 import { openGoToBar } from '../state/commands';
@@ -27,6 +27,7 @@ import { openGoToBar } from '../state/commands';
 import { toggleReinput } from '../state/commands';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
 import { realParts } from '../model/staves';
+import { isPercussion } from '../model/percussion';
 import { embedded } from '../env';
 import { canSaveInPlace } from '../io/fileAccess';
 import { isGroupEnd } from '../model/score';
@@ -34,11 +35,12 @@ import { displayShift } from '../model/written';
 import { NOTE_GLYPHS } from '../render/glyphs';
 import { useFileStatus } from '../state/fileStatus';
 import { useEditor } from '../state/store';
-import { ArrangeItems } from './ArrangeDialog';
+import { ArrangeItems, openArrange } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
 import { openShare, ShareDialogHost } from './ShareDialog';
+import { openTitlePage } from './TitlePage';
 import { canShareFiles } from '../io/share';
 import { hintFor, isMac, PRINT_HINT, useBindings, useHasKeyboard, useKeyHint } from './keymapStore';
 import { useMenuKeys } from './menuKeys';
@@ -108,8 +110,11 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
   const timeline = useReview((s) => s.timeline);
   // Staves: cross-staff notes, cues and ossias work on the selected note or passage.
   const hasTarget = useEditor((s) => !!s.selection || !!s.range);
+  // Drum grooves: phones have no key for ghost notes.
+  const onDrums = useEditor((s) => s.score.parts.some((p) => p.id === s.selection?.partId && isPercussion(p.instrument)));
   const hasClip = useEditor((s) => !!s.clipboard);
   const reinputOn = useEditor((s) => !!s.reinput);
+  const quarterKeys = useEditor((s) => s.quarterKeys);
   // Pencil marks
   const pencilOn = usePencil((s) => s.on);
   const pencilHidden = usePencil((s) => s.hidden);
@@ -218,6 +223,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
           {item('Open file…', () => void openFile(), hint('open'))}
           {/* Phones have no Setup button in the top bar: it's here. */}
           {item('Score setup…', onSetup)}
+          {item('Title page…', () => openTitlePage())}
           {item('Save as template', () => saveOpenAsTemplate(''))}
           {item('Go to bar…', openGoToBar, hint('goToBar'))}
           {/* Performance mode */}
@@ -257,7 +263,10 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {onTranspose && item('Transpose…', onTranspose)}
               {item('Find and replace…', openFindReplace, hint('findReplace'))}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
+              {item('Drum groove…', openGrooves)}
+              {onDrums && item('Ghost note', () => guitarTech('ghost'))}
               {(hasTarget || reinputOn) && item(reinputOn ? 'Stop re-input' : 'Re-input pitches', toggleReinput, hint('reinput'))}
+              {!hasRange && item('Harmonise…', () => openArrange('harmonise'))}
               {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}
             </>
           ))}
@@ -267,6 +276,8 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {item('Respell', respell, hint('respell'))}
               {item('Respell for key', respellToKey, hint('respellForKey'))}
               {item('Add note names as lyrics', noteNamesAsLyrics)}
+              {/* Quarter-tones: this is also how they are found on a phone. */}
+              {item(quarterKeys ? 'Hide quarter-tone keys' : 'Show quarter-tone keys', toggleQuarterKeys)}
             </>
           ))}
           {group('staves', 'Cues, ossias and cross-staff', hasTarget ? (

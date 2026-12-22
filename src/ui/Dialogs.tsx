@@ -261,6 +261,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       title: 'Lyrics, chords and text',
       points: [
         `Lyrics${keyOf('lyrics')} and chord symbols${keyOf('chordSymbol')} are on the keypad’s Text keys. Select a note, then type; each word or chord moves you on.`,
+        'Score setup, under Guitar and chord charts, shows chords as capo shapes, numbers (1, 4, 5) or Roman numerals, and finds the easiest capo.',
         'Lyrics have up to five verses: pick one above the box.',
         `Text also has tempo text, expression text, rehearsal marks and fingering${keyOf('fingering')} (for any instrument, piano too). Rit. and accel. change the speed until the next tempo text.`,
         touch
@@ -271,7 +272,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
     {
       title: 'Strings, ornaments and lines',
       points: [
-        'Strings has bowings, pizz. and arco, harmonics, tremolos, string numbers and fingering again. It shows when the score has strings, harp or guitars; Drums, when it has percussion.',
+        'Strings has bowings, pizz. and arco, harmonics, tremolos, string numbers and fingering again. It shows when the score has strings, harp or guitars; Drums, when it has percussion: its Groove key fills bars with a beat.',
         `A two-note tremolo${touch ? '' : ' (Alt + T)'} joins a note and the next one: enter both at half the value first.`,
         'Ornament has mordents, turns, trills, arpeggios, octave lines and jazz falls, doits, scoops and plops. Breath marks are in Marks, beside the fermata.',
         'An octave line runs to the next note, or over a selected passage. The notes still sound as written.',
@@ -325,6 +326,14 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
         `Open Practice → Microphone${keyOf('microphone')}. It hears one line at a time.`,
         'Step entry writes each note at the cursor. Real-time take records along with the click. Tuner shows the pitch.',
         'Use headphones for a take, so the click is not heard as a note.',
+      ],
+    },
+    {
+      title: 'Play along with the score',
+      points: [
+        'Open Practice → Play along. Choose your part, the bars, and a MIDI keyboard, the microphone or the on-screen keys.',
+        'Wait for me stays on each note until you play it. In time counts you in and plays on.',
+        'Marks show which notes were right, early, late, wrong or missed. They are never saved in the score.',
       ],
     },
     {

@@ -46,6 +46,8 @@ export interface EditorState {
   playing: boolean;
   playhead: PlayPosition | null;
   showPiano: boolean;
+  /** Quarter-tones: the ¼ tones keys are on the keypad even in a score without any. */
+  quarterKeys: boolean;
   /** A message over the score. `actions` are buttons beside it (a notice with actions stays until one is chosen or it is dismissed). */
   notice: { text: string; kind: 'info' | 'error'; actions?: NoticeAction[] } | null;
   /** The lyric or chord symbol box being typed in, at the selected note, and its text so far. */
@@ -89,6 +91,8 @@ export interface EditorState {
   filtered: FilteredSelection | null;
   /** The Filter dialog is open. */
   filterDialog: boolean;
+  /** The Drum groove dialog is open. */
+  grooveDialog: boolean;
   /** The Go to bar dialog is open. */
   goToBarDialog: boolean;
   // --- Find and replace ---
@@ -255,9 +259,9 @@ function loadStart(): { score: Score | null; origin: QuickOrigin } {
   }
 }
 
-function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> } {
+function loadPrefs(): Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'quarterKeys' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> } {
   try {
-    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> };
+    return JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as Partial<Pick<EditorState, 'zoom' | 'showPiano' | 'quarterKeys' | 'concertPitch' | 'noteNames' | 'colourVoices' | 'sidePanel' | 'sidePanelWidth' | 'keypadHeight' | 'keypadFolded' | 'properties'>> & { page?: Partial<PageSettings> };
   } catch {
     return {};
   }
@@ -291,6 +295,7 @@ function initialState(): EditorState {
     playing: false,
     playhead: null,
     showPiano: prefs.showPiano ?? (coarse && roomForPiano(window.innerWidth, window.innerHeight)),
+    quarterKeys: prefs.quarterKeys === true,
     notice: null,
     textEntry: null,
     scoreId: null,
@@ -310,6 +315,7 @@ function initialState(): EditorState {
     check: null,
     filtered: null,
     filterDialog: false,
+    grooveDialog: false,
     goToBarDialog: false,
     findReplace: false,
     sidePanel: prefs.sidePanel !== false,
@@ -382,7 +388,7 @@ class Store {
       this.state = { ...prev, ...patch };
       if (this.state.score !== prev.score) this.scheduleSave();
     }
-    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.keypadHeight !== prev.keypadHeight || this.state.keypadFolded !== prev.keypadFolded || this.state.properties !== prev.properties) this.savePrefs();
+    if (this.state.zoom !== prev.zoom || this.state.showPiano !== prev.showPiano || this.state.quarterKeys !== prev.quarterKeys || this.state.concertPitch !== prev.concertPitch || this.state.page !== prev.page || this.state.noteNames !== prev.noteNames || this.state.colourVoices !== prev.colourVoices || this.state.sidePanel !== prev.sidePanel || this.state.sidePanelWidth !== prev.sidePanelWidth || this.state.keypadHeight !== prev.keypadHeight || this.state.keypadFolded !== prev.keypadFolded || this.state.properties !== prev.properties) this.savePrefs();
     if (this.state.practice !== prev.practice) this.savePractice();
     for (const l of this.listeners) l();
   };
@@ -514,7 +520,7 @@ class Store {
 
   private savePrefs(): void {
     try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, keypadHeight: this.state.keypadHeight, keypadFolded: this.state.keypadFolded, properties: this.state.properties }));
+      localStorage.setItem(PREFS_KEY, JSON.stringify({ zoom: this.state.zoom, showPiano: this.state.showPiano, quarterKeys: this.state.quarterKeys, concertPitch: this.state.concertPitch, page: this.state.page, noteNames: this.state.noteNames, colourVoices: this.state.colourVoices, sidePanel: this.state.sidePanel, sidePanelWidth: this.state.sidePanelWidth, keypadHeight: this.state.keypadHeight, keypadFolded: this.state.keypadFolded, properties: this.state.properties }));
     } catch {
       // Preferences are a convenience only.
     }

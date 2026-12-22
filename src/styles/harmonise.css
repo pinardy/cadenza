@@ -1,0 +1,122 @@
+/* The Harmonise dialog: the suggested chords, bar by bar, and the choices for one spot. */
+
+.harm-wide {
+  grid-column: 1 / -1;
+}
+
+.harm-title {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.harm-refusal {
+  margin: 0;
+}
+
+.harm-bars {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.harm-bar {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The bar being changed takes a row of its own, with its choices under it. */
+.harm-bar.is-open {
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.harm-num {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.harm-slots {
+  display: flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.harm-chord {
+  flex: 1 1 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.harm-chord.is-held {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.harm-chord:hover {
+  background: var(--line-soft);
+}
+
+.harm-chord:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.harm-chord.is-heard {
+  box-shadow: inset 0 -3px 0 var(--focus);
+}
+
+.harm-chord.is-on {
+  background: var(--ink);
+  color: #fff;
+}
+
+:where(:root[data-theme='dark']) .harm-chord.is-on {
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.harm-choices {
+  scroll-margin-bottom: 96px;
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.harm-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.harm-option {
+  min-width: 52px;
+  min-height: 44px;
+  justify-content: center;
+}
+
+.harm-error {
+  flex: 1 1 100%;
+}
+
+/* Very narrow phones: one setting to a row, so no choice is cut short. */
+@media (max-width: 359px) {
+  .harm .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

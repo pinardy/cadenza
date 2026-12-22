@@ -4,7 +4,7 @@ import { SHARE_LINK_MAX_LENGTH, scoreLink, type ShareLink } from '../io/shareLin
 import { notify } from '../state/commands/shared';
 import { mp3Available, shareFile, type ExportFile, type ShareKind } from '../state/exportCommands';
 import { useEditor } from '../state/store';
-import { Choice } from './ExportPanel';
+import { Choice } from './Choice';
 import { Modal } from './Modal';
 
 /**

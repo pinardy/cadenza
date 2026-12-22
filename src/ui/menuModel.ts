@@ -20,17 +20,22 @@ import type { PencilState } from '../state/pencilMarks';
 import { clearViewMarks, setPencil } from '../state/pencilMarks';
 import { openReview } from '../state/review';
 import { openMicPanel } from '../state/micInput';
+import { askPlayAlong } from '../state/playAlongView';
 import { locate, isGroupEnd } from '../model/score';
 import { realParts } from '../model/staves';
 import { displayShift } from '../model/written';
+import { isFretted } from '../model/guitar';
+import { isPercussion } from '../model/percussion';
 import { INTERVALS, intervalOrdinal } from '../model/intervals';
 import { layoutKeyOf, SCORE_LAYOUT, viewLayout } from '../model/layouts';
+import { openSetupAt } from './setupTarget';
 import { STAFF_SIZES, type StaffSizeId } from '../model/pages';
 import { MARKER_LABELS, type BarlineKind } from '../model/structure';
 import type { Articulation, BarMarker, Clef, Dynamic, HouseStyleId } from '../model/types';
 import { HOUSE_STYLES, houseOf } from '../render/house';
 import { openArrange } from './ArrangeDialog';
 import { openBarDialog } from './BarDialog';
+import { openTitlePage } from './TitlePage';
 import { openShare } from './ShareDialog';
 import { canShareFiles } from '../io/share';
 import { saveOpenAsTemplate } from '../state/saveTemplate';
@@ -119,6 +124,11 @@ export interface TopMenu {
 // --- Why an item can't run ----------------------------------------------------------------------
 
 const needSel = (c: MenuCtx) => (c.s.selection || c.s.range ? null : 'Select a note or passage first.');
+/** Ghost notes: only guitars and percussion have them. */
+const needGhostStaff = (c: MenuCtx) => {
+  const ids = c.s.range?.partIds ?? [c.s.selection?.partId];
+  return c.s.score.parts.some((p) => ids.includes(p.id) && (isFretted(p.instrument) || isPercussion(p.instrument))) ? null : 'Ghost notes are for drums and guitars.';
+};
 const needRange = (c: MenuCtx) => (c.s.range ? null : 'Select a passage first: Shift + → from a note, or Shift-click another note.');
 const needFiles = (c: MenuCtx) => (c.embedded ? 'Open Cadenza in its own tab to save, export or print files.' : null);
 const needParts = (c: MenuCtx) => (instruments(c).length > 1 ? null : 'The score has one instrument.');
@@ -210,7 +220,7 @@ export const ACTION_LIST: MenuAction[] = [
     detail: 'Your scores are kept in this browser as you work. Save a file to keep a copy or share it.',
   }),
   k('saveAs', 'Save as…', { disabled: needFiles, hidden: (c) => !c.saveInPlace }),
-  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav png jpg jpeg svg' }),
+  a('file.export', 'Export…', (c) => c.app.exportDialog(), { disabled: needFiles, terms: 'musicxml midi audio mp3 wav stems backing practice track minus one png jpg jpeg svg' }),
   // Share: only where this browser can share files.
   a('file.share', 'Share…', () => openShare(), { disabled: needFiles, hidden: () => !canShareFiles(), terms: 'send pdf musicxml midi mp3' }),
   // Share link: the score itself in a link (src/io/shareLink.ts). Any browser can copy one.
@@ -237,6 +247,7 @@ export const ACTION_LIST: MenuAction[] = [
   k('respellForKey', 'Respell for key', { disabled: needSel, terms: 'enharmonic spelling' }),
   a('arrange.explode', 'Explode…', () => openArrange('explode'), { disabled: needRange, terms: 'arrange split staves' }),
   a('arrange.reduce', 'Reduce…', () => openArrange('reduce'), { disabled: needRange, terms: 'arrange combine piano reduction' }),
+  a('arrange.harmonise', 'Harmonise…', () => openArrange('harmonise'), { terms: 'suggest chords harmony progression four part SATB alto tenor bass accompany' }),
   a('arrange.invert', 'Invert…', () => openArrange('invert'), { disabled: needRange, terms: 'transform inversion' }),
   a('arrange.retrograde', 'Retrograde…', () => openArrange('retrograde'), { disabled: needRange, terms: 'transform backwards reverse' }),
   a('arrange.double', 'Double note values', () => void cmd.scalePassage(2), { disabled: needRange, terms: 'augment augmentation transform' }),
@@ -260,6 +271,14 @@ export const ACTION_LIST: MenuAction[] = [
   }),
   a('view.pageView', 'Page view', () => cmd.setPageSettings({ pageView: true }), { checked: (c) => c.s.page.pageView, radio: true, terms: 'pages layout' }),
   a('view.continuous', 'Continuous view', () => cmd.setPageSettings({ pageView: false }), { checked: (c) => !c.s.page.pageView, radio: true, terms: 'scroll panorama layout' }),
+  // Capo and number charts: how this view shows its chords.
+  a('view.chordsTyped', 'As typed (C, Am7)', () => cmd.setChordView({ as: undefined }), { checked: (c) => !cmd.shownChordView(c.s)?.as, radio: true, terms: 'chord symbols letters' }),
+  a('view.chordsNumbers', 'Numbers (1, 6m7)', () => cmd.setChordView({ as: 'numbers' }), { checked: (c) => cmd.shownChordView(c.s)?.as === 'numbers', radio: true, terms: 'chord symbols nashville number chart degrees' }),
+  a('view.chordsRoman', 'Roman numerals (I, vi7)', () => cmd.setChordView({ as: 'roman' }), { checked: (c) => cmd.shownChordView(c.s)?.as === 'roman', radio: true, terms: 'chord symbols harmony degrees' }),
+  a('view.capo', 'Capo…', (c) => {
+    openSetupAt('guitar');
+    c.app.setup();
+  }, { terms: 'guitar ukulele chord shapes fret chords' }),
   a('view.noteNamesOff', 'No note names', () => cmd.setNoteNames('off'), { checked: (c) => c.s.noteNames === 'off', radio: true, terms: 'letters teaching' }),
   a('view.noteNamesInside', 'In the noteheads', () => cmd.setNoteNames('inside'), { checked: (c) => c.s.noteNames === 'inside', radio: true, terms: 'note names letters teaching' }),
   a('view.noteNamesBeside', 'Beside the notes', () => cmd.setNoteNames('beside'), { checked: (c) => c.s.noteNames === 'beside', radio: true, terms: 'note names letters teaching' }),
@@ -298,6 +317,18 @@ export const ACTION_LIST: MenuAction[] = [
   k('sharp', 'Sharp', { disabled: needSel, terms: 'accidental' }),
   k('flat', 'Flat', { disabled: needSel, terms: 'accidental' }),
   k('natural', 'Natural', { disabled: needSel, terms: 'accidental' }),
+  // Quarter-tones
+  ...(
+    [
+      [0.5, 'Half sharp'],
+      [1.5, 'Sharp and a half'],
+      [-0.5, 'Half flat'],
+      [-1.5, 'Flat and a half'],
+    ] as const
+  ).map(([alter, label]) => a(`accidental.${alter}`, label, () => cmd.accidental(alter), { disabled: needSel, terms: 'accidental quarter tone quartertone microtone three quarter' })),
+  k('quarterUp', 'Up a quarter-tone', { disabled: needSel, terms: 'pitch raise microtone quartertone' }),
+  k('quarterDown', 'Down a quarter-tone', { disabled: needSel, terms: 'pitch lower microtone quartertone' }),
+  a('view.quarterKeys', 'Quarter-tone keys', () => cmd.toggleQuarterKeys(), { checked: (c) => c.s.quarterKeys, terms: 'keypad half sharp flat microtone', detail: 'Keep the ¼ tones keys on the keypad. They show by themselves once the score has a quarter-tone.' }),
   // Courtesy accidentals
   k('courtesyAccidental', 'Courtesy accidental', { disabled: needSel, terms: 'cautionary reminder brackets parentheses show accidental', detail: 'Always show the accidental, then in brackets, then only where needed' }),
   k('voice1', 'Voice 1', { terms: 'voices layer' }),
@@ -322,6 +353,13 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.ossiaRemove', 'Remove ossia', () => cmd.removeOssia(), { disabled: needSel, terms: 'ossia delete' }),
   k('beatSlashes', 'Beat slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
   k('rhythmSlashes', 'Rhythm slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
+  a('notes.groove', 'Drum groove…', () => cmd.openGrooves(), { terms: 'drums beat pattern rhythm fill rock swing shuffle bossa percussion kit' }),
+  a('notes.ghost', 'Ghost note', () => cmd.guitarTech('ghost'), { disabled: all(needSel, needGhostStaff), terms: 'drums guitar brackets soft' }),
+  // Bar repeats
+  k('barRepeat1', 'One-bar repeat (%)', { disabled: needSel, terms: 'repeat sign percent simile measure bar same again' }),
+  k('barRepeat2', 'Two-bar repeat', { disabled: needSel, terms: 'repeat sign percent simile measure bar' }),
+  a('notes.barRepeat4', 'Four-bar repeat', () => cmd.barRepeat(4), { disabled: needSel, terms: 'repeat sign percent simile measure bar' }),
+  a('notes.writeOutRepeats', 'Write out the repeats', () => cmd.writeOutBarRepeats(), { disabled: needSel, terms: 'repeat sign percent simile expand real notes' }),
   // Stems and beams
   k('flipStem', 'Flip stem', { disabled: needSel, terms: 'stem direction up down' }),
   a('stems.up', 'Stem up', () => cmd.setStem('up'), { disabled: needSel, terms: 'stem direction' }),
@@ -407,6 +445,7 @@ export const ACTION_LIST: MenuAction[] = [
   k('microphone', 'Listen to the microphone', { terms: 'mic sing pitch input tuner' }),
   a('play.micSettings', 'Microphone…', () => openMicPanel(), { terms: 'mic settings tuner' }),
   a('play.practice', 'Practice…', (c) => c.app.practice(), { terms: 'speed loop count-in solo slow down' }),
+  a('play.along', 'Play along…', (c) => (askPlayAlong(), c.app.practice()), { terms: 'practice listen wait for me follow mistakes check microphone midi' }),
   a('play.metronome', 'Metronome click', (c) => cmd.setPractice({ metronome: !c.s.practice.metronome }), { checked: (c) => c.s.practice.metronome, terms: 'click beat' }),
   ...CLICK_SOUNDS.map((o) =>
     a(`play.click.${o.id}`, o.label, () => cmd.setClickSound(o.id), { radio: true, checked: (c) => (c.s.practice.clickSound ?? DEFAULT_CLICK_SOUND) === o.id, terms: 'metronome click sound beat' }),
@@ -434,6 +473,7 @@ export const ACTION_LIST: MenuAction[] = [
   }),
   a('layout.multiRests', 'Multi-bar rests in parts', (c) => cmd.setPageSettings({ multiRests: !c.s.page.multiRests }), { checked: (c) => c.s.page.multiRests, terms: 'multirest' }),
   a('layout.cues', 'Cues in the score', () => cmd.toggleCuesInScore(), { checked: (c) => !!c.s.score.cuesInScore }),
+  a('layout.titlePage', 'Title page…', () => openTitlePage(), { terms: 'subtitle lyricist words author arranger dedication copyright credits title composer score info' }),
   a('layout.setup', 'Score setup…', (c) => c.app.setup(), { terms: 'instruments title composer paper settings' }),
 
   // --- Review ---
@@ -490,7 +530,7 @@ export const MENUS: TopMenu[] = [
       'edit.transpose',
       'respell',
       'respellForKey',
-      { sub: 'arrange', label: 'Arrange', items: ['arrange.explode', 'arrange.reduce', SEP, 'arrange.invert', 'arrange.retrograde', 'arrange.double', 'arrange.halve', 'arrange.stepUp', 'arrange.stepDown'] },
+      { sub: 'arrange', label: 'Arrange', items: ['arrange.explode', 'arrange.reduce', 'arrange.harmonise', SEP, 'arrange.invert', 'arrange.retrograde', 'arrange.double', 'arrange.halve', 'arrange.stepUp', 'arrange.stepDown'] },
       SEP,
       'addBar',
       'edit.insertBar',
@@ -521,6 +561,7 @@ export const MENUS: TopMenu[] = [
       SEP,
       'view.pageView',
       'view.continuous',
+      { sub: 'chordView', label: 'Chord symbols', items: ['view.chordsTyped', 'view.chordsNumbers', 'view.chordsRoman', SEP, 'view.capo'] },
       { sub: 'noteNames', label: 'Note names', items: ['view.noteNamesOff', 'view.noteNamesInside', 'view.noteNamesBeside'] },
       'view.colourVoices',
       SEP,
@@ -548,7 +589,7 @@ export const MENUS: TopMenu[] = [
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'intervals', label: 'Add interval', items: [...ids('interval.', INTERVALS.map(String)), SEP, ...ids('intervalBelow.', INTERVALS.map(String))] },
       { sub: 'values', label: 'Duration', items: [...ids('value.', ['w', 'h', 'q', '8', '16', '32', '64']), SEP, 'dot', 'rest'] },
-      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, 'semitoneUp', 'semitoneDown'] },
+      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, ...ids('accidental.', ['0.5', '1.5', '-0.5', '-1.5']), 'view.quarterKeys', SEP, 'semitoneUp', 'semitoneDown', 'quarterUp', 'quarterDown'] },
       { sub: 'pitch', label: 'Pitch', items: ['stepUp', 'stepDown', 'octaveUp', 'octaveDown'] },
       { sub: 'voices', label: 'Voice', items: ['voice1', 'voice2', 'voice3', 'voice4'] },
       { sub: 'tuplets', label: 'Tuplet', items: ['triplet', ...ids('tuplet.', ['2', '4', '5', '6', '7', '9']), SEP, 'nestTriplet'] },
@@ -560,6 +601,9 @@ export const MENUS: TopMenu[] = [
       'crossStaffDown',
       { sub: 'ossia', label: 'Ossia', items: ['notes.ossiaPassage', 'notes.ossiaEmpty', 'notes.ossiaRemove'] },
       { sub: 'slashes', label: 'Slashes', items: ['beatSlashes', 'rhythmSlashes'] },
+      'notes.groove',
+      'notes.ghost',
+      { sub: 'barRepeats', label: 'Bar repeats', items: ['barRepeat1', 'barRepeat2', 'notes.barRepeat4', SEP, 'notes.writeOutRepeats'] },
       { sub: 'stemsBeams', label: 'Stems and beams', items: ['flipStem', 'stems.up', 'stems.down', 'stems.auto', SEP, 'beamStart', 'beamJoin', 'beamNone', 'beams.auto'] },
     ],
   },
@@ -601,7 +645,7 @@ export const MENUS: TopMenu[] = [
     id: 'play',
     label: 'Play',
     access: 'P',
-    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.metronome', { sub: 'clickSound', label: 'Metronome sound', items: ids('play.click.', CLICK_SOUNDS.map((o) => o.id)) }, 'play.mixer', 'play.film'],
+    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.along', 'play.metronome', { sub: 'clickSound', label: 'Metronome sound', items: ids('play.click.', CLICK_SOUNDS.map((o) => o.id)) }, 'play.mixer', 'play.film'],
   },
   {
     id: 'layout',
@@ -621,6 +665,7 @@ export const MENUS: TopMenu[] = [
       'layout.multiRests',
       'layout.cues',
       SEP,
+      'layout.titlePage',
       'layout.setup',
     ],
   },

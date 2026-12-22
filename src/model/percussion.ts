@@ -211,6 +211,17 @@ export function isFeet(kit: DrumKit, p: Pitch, ev?: Pick<NoteEvent, 'head'>): bo
   return !!drumSoundFor(kit, p, headOf(p, ev))?.feet;
 }
 
+/** How loud a ghost note is against the notes around it. */
+export const GHOST_LEVEL = 0.45;
+
+/**
+ * A ghost note: struck very softly and written in brackets. It is the ghost mark of `NoteEvent.gtr`,
+ * which guitars share, and the only one of those marks a drum staff has.
+ */
+export function isGhost(ev: Pick<NoteEvent, 'gtr' | 'pitches'>): boolean {
+  return !!ev.gtr?.ghost && ev.pitches.length > 0;
+}
+
 // --- Instruments for imported parts -------------------------------------------------------------
 
 const PERCUSSION_NAMES: [RegExp, string][] = [

@@ -14,7 +14,7 @@ import { Modal } from './Modal';
 import type { ArrangeDialogKind } from './ArrangeDialog';
 
 /** The open Arrange dialog. */
-export default function ArrangeDialogs({ kind, score, range, onClose }: DialogProps & { kind: ArrangeDialogKind }) {
+export default function ArrangeDialogs({ kind, score, range, onClose }: DialogProps & { kind: Exclude<ArrangeDialogKind, 'harmonise'> }) {
   if (kind === 'explode') return <ExplodeDialog score={score} range={range} onClose={onClose} />;
   if (kind === 'reduce') return <ReduceDialog score={score} range={range} onClose={onClose} />;
   if (kind === 'invert') return <InvertDialog score={score} range={range} onClose={onClose} />;
@@ -22,7 +22,7 @@ export default function ArrangeDialogs({ kind, score, range, onClose }: DialogPr
 }
 
 /** "Violin", or "Piano (upper staff)" for a staff of a grouped instrument. */
-function staffName(parts: Part[], i: number): string {
+export function staffName(parts: Part[], i: number): string {
   const p = parts[i];
   if (isGroupStart(parts, i)) return `${p.name} (upper staff)`;
   if (isGroupEnd(parts, i)) return `${p.name} (lower staff)`;
@@ -48,7 +48,7 @@ function Buttons({ onClose, action }: { onClose: () => void; action: string }) {
   );
 }
 
-function Radio({ name, on, set, children }: { name: string; on: boolean; set: () => void; children: ReactNode }) {
+export function Radio({ name, on, set, children }: { name: string; on: boolean; set: () => void; children: ReactNode }) {
   return (
     <label className={`chip${on ? ' is-on' : ''}`}>
       <input type="radio" name={name} checked={on} onChange={set} />
@@ -185,6 +185,10 @@ function InvertDialog({ score, range, onClose }: DialogProps) {
                 <option value={0}>Natural</option>
                 <option value={1}>Sharp</option>
                 <option value={-1}>Flat</option>
+                <option value={0.5}>Half sharp</option>
+                <option value={1.5}>Sharp and a half</option>
+                <option value={-0.5}>Half flat</option>
+                <option value={-1.5}>Flat and a half</option>
               </select>
             </label>
             <label className="labelled">

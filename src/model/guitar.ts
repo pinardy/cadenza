@@ -91,13 +91,16 @@ export interface FretPos {
   fret: number;
 }
 
+/** The semitone a note is fretted at. Frets have no quarter-tones: one is played a quarter-tone up from the fret below. */
+const fretMidi = (p: Pitch) => Math.floor(midi(p));
+
 /**
  * Strings and frets for the notes of a chord, in the order given (null for a note no string can
  * play). `pinned` puts the highest note on that string (1 = highest), when it can be played there.
  */
 export function fretChord(pitches: Pitch[], tuning: Tuning, pinned?: number, pins?: number[]): (FretPos | null)[] {
   const n = tuning.strings.length;
-  const notes = pitches.map(midi);
+  const notes = pitches.map(fretMidi);
   // Highest note first: it gets the pinned string, and ties break towards the higher strings.
   const order = notes.map((_, i) => i).sort((a, b) => notes[b] - notes[a]);
   const top = order[0];
@@ -156,7 +159,7 @@ export function fretChord(pitches: Pitch[], tuning: Tuning, pinned?: number, pin
  */
 export function fretOptions(pitches: Pitch[], tuning: Tuning, limit = 8): FretPos[][] {
   const n = tuning.strings.length;
-  const notes = pitches.map(midi);
+  const notes = pitches.map(fretMidi);
   const open = (s: number) => tuning.strings[n - s];
   const choices = notes.map((m) => {
     const out: FretPos[] = [];
@@ -203,7 +206,7 @@ export function fretEvent(ev: Pick<NoteEvent, 'pitches' | 'stringNo' | 'gtr' | '
   if (!ev.pitches.length) return [];
   // Guitar techniques: a natural harmonic goes where the string has a harmonic (fret 12, 7, 5...).
   if (ev.harmonic && !ev.gtr?.artificial && !ev.gtr?.strings && ev.pitches.length === 1) {
-    const node = harmonicPlace(midi(ev.pitches[0]), tuning, ev.stringNo);
+    const node = harmonicPlace(fretMidi(ev.pitches[0]), tuning, ev.stringNo);
     if (node) return [node];
   }
   // Guitar techniques: strings chosen note by note (only while the chord keeps its size).
@@ -441,6 +444,8 @@ export function setSlashes(src: Score, partIds: string[], from: number, to: numb
     part.measures = part.measures.map((m, i) => {
       if (i < from || i > to) return m;
       const copy = { ...m };
+      // Bar repeats: slashes in place of a repeat sign, not both.
+      if (next) delete copy.barRepeat;
       if (next) copy.slash = next;
       else delete copy.slash;
       return copy;
@@ -484,10 +489,10 @@ export function setGuitarOptions(src: Score, partId: string, patch: GuitarOption
 /**
  * Tidy string numbers read from a file with tablature (where every note names its string): keep a
  * single note's string only where it differs from the one tablature would choose. Chords lose it.
+ * `tuning` is the part's own, or the one a capo makes of it.
  */
-export function dropDefaultStrings(part: Part): void {
+export function dropDefaultStrings(part: Part, tuning = tuningOf(part)): void {
   if (!tabMode(part)) return;
-  const tuning = tuningOf(part);
   for (const measure of part.measures)
     for (const events of [measure.events, measure.voice2, measure.voice3, measure.voice4])
       for (const ev of events ?? []) {

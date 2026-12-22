@@ -20,6 +20,8 @@ export * from './timeline';
 
 /** How far ahead notes are handed to the audio clock, in seconds. */
 const LOOKAHEAD = 1.2;
+/** Longer than any output takes to sound, wireless headphones included. */
+const MAX_OUTPUT_DELAY_MS = 500;
 /** How often the scheduler tops up, in milliseconds. */
 const PUMP_MS = 100;
 
@@ -77,6 +79,15 @@ class Player {
     if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 2000 });
     else window.setTimeout(run, 200);
     return true;
+  }
+
+  /** Let audio start: from a click, before waiting for something (a permission) that outlasts it. */
+  wake(): void {
+    try {
+      this.ensure();
+    } catch {
+      // Whatever plays next says what is wrong.
+    }
   }
 
   /** Sound a note or chord once, as feedback while writing. */
@@ -195,10 +206,15 @@ class Player {
   musicStart(): number | null {
     const ctx = this.ctx;
     if (!ctx || this.musicT0 === null) return null;
+    const now = performance.now();
+    const reported = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? ctx.baseLatency ?? 0;
+    const byClock = now + (this.musicT0 - ctx.currentTime + (Number.isFinite(reported) ? reported : 0)) * 1000;
     const ts = typeof ctx.getOutputTimestamp === 'function' ? ctx.getOutputTimestamp() : null;
-    if (ts && ts.performanceTime && ts.contextTime !== undefined && ts.performanceTime > 0) return ts.performanceTime + (this.musicT0 - ts.contextTime) * 1000;
-    const latency = (ctx as AudioContext & { outputLatency?: number }).outputLatency ?? ctx.baseLatency ?? 0;
-    return performance.now() + (this.musicT0 - ctx.currentTime + (Number.isFinite(latency) ? latency : 0)) * 1000;
+    if (!ts?.performanceTime || ts.contextTime === undefined || ts.performanceTime < 0) return byClock;
+    const byTimestamp = ts.performanceTime + (this.musicT0 - ts.contextTime) * 1000;
+    // WebKit's timestamp is out by as long as the audio has been running. The two ways differ by the
+    // delay of the output at most, so where they are further apart the clock is right.
+    return Math.abs(byTimestamp - byClock) < MAX_OUTPUT_DELAY_MS ? byTimestamp : byClock;
   }
 
   /** Sound a key played while recording (playback may be running): a short note on the part's instrument. */

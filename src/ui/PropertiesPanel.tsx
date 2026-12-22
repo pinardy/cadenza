@@ -8,6 +8,7 @@
  * so the score redraws as it is changed.
  */
 import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { repeatWords } from '../model/barRepeats';
 import { BASE_TICKS, tupletStack } from '../model/durations';
 import { FREE_TEXT_PLACES, FREE_TEXT_STYLES, findFreeText, type FreeTextPlace, type FreeTextStyle } from '../model/freetext';
 import { findOwner, GROUP_KINDS, ITEM_LABELS, parseItemKey, verticalOnly, type ItemGroup } from '../model/offsets';
@@ -309,6 +310,11 @@ const ACCIDENTALS = [
   { id: '0', label: 'Natural ♮' },
   { id: '1', label: 'Sharp ♯' },
   { id: '2', label: 'Double sharp 𝄪' },
+  // Quarter-tones, after the everyday ones.
+  { id: '0.5', label: 'Half sharp ½♯' },
+  { id: '1.5', label: 'Sharp and a half ♯½' },
+  { id: '-0.5', label: 'Half flat ½♭' },
+  { id: '-1.5', label: 'Flat and a half ♭½' },
 ];
 
 const ARTICULATIONS: { id: Articulation; label: string; sign: string }[] = [
@@ -489,6 +495,20 @@ function NoteStates({ score, ev, partId }: { score: Score; ev: NoteEvent; partId
 function RestSection({ score, selection }: { score: Score; selection: Selection }) {
   const loc = locate(score, selection)!;
   const ev = loc.event;
+  const sign = repeatWords(score, score.parts[loc.partIdx], loc.measureIdx);
+  if (sign) {
+    return (
+      <Section title="Repeat sign">
+        <p className="props-where">
+          {placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)} · {staffName(score.parts, loc.partIdx)}
+        </p>
+        <Row label="Plays">
+          <span className="props-text">{sign.startsWith('Repeat of ') ? sign.slice(10).replace(/^b/, 'B') : 'Nothing: there are no bars to repeat'}</span>
+        </Row>
+        <p className="props-hint">Type a letter A to G to write a note in place of the sign.</p>
+      </Section>
+    );
+  }
   return (
     <Section title="Rest">
       <p className="props-where">
@@ -604,6 +624,7 @@ function FreeTextSection({ id }: { id: string }) {
 const ARRANGE: { id: string; label: string; run: () => void }[] = [
   { id: 'explode', label: 'Explode…', run: () => openArrange('explode') },
   { id: 'reduce', label: 'Reduce…', run: () => openArrange('reduce') },
+  { id: 'harmonise', label: 'Harmonise…', run: () => openArrange('harmonise') },
   { id: 'invert', label: 'Invert…', run: () => openArrange('invert') },
   { id: 'retrograde', label: 'Retrograde…', run: () => openArrange('retrograde') },
   { id: 'double', label: 'Double note values', run: () => void scalePassage(2) },

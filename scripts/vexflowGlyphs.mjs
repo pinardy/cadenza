@@ -1,8 +1,8 @@
 /**
  * Bundle size: VexFlow's glyph table (vexflow/build/esm/src/glyphs.js) names every SMuFL glyph,
  * some 2,600 of them, in one enum that the bundler has to keep whole. VexFlow itself reads it only
- * as `Glyphs.<name>`, a few hundred names in all, and the app does not read it, so this plugin keeps
- * just the names that VexFlow's own modules mention.
+ * as `Glyphs.<name>` or `const { <name>, ... } = Glyphs`, a few hundred names in all, and the app
+ * does not read it, so this plugin keeps just the names that VexFlow's own modules mention.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,6 +16,10 @@ export function usedGlyphs(dir) {
     if (!file.endsWith('.js') || file === 'glyphs.js') continue;
     const code = readFileSync(join(dir, file), 'utf8');
     for (const m of code.matchAll(/\bGlyphs(?:\.([A-Za-z_$][\w$]*)|\[\s*['"]([^'"]+)['"]\s*\])/g)) used.add(m[1] ?? m[2]);
+    // Taken out by name (clef.js, for the percussion and tablature clefs).
+    for (const m of code.matchAll(/\{([^{}]*)\}\s*=\s*Glyphs\b/g)) {
+      for (const name of m[1].split(',')) if (name.trim()) used.add(name.split(':')[0].trim());
+    }
   }
   return used;
 }

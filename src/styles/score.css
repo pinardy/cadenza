@@ -91,6 +91,90 @@
   font-style: italic;
 }
 
+/* The other title-page lines (continuous view): each box is as tall as its text, which a hidden copy
+ * under it measures. Lyricist and arranger keep to their own side; the copyright line follows the music. */
+.paper-names {
+  display: flex;
+  gap: 12px;
+}
+
+.paper-names .paper-detail {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.paper-detail {
+  display: grid;
+  font-family: var(--score-text);
+  font-size: 17px;
+  line-height: 1.3;
+}
+
+.paper-detail::after {
+  content: attr(data-text);
+  visibility: hidden;
+  white-space: pre-wrap;
+}
+
+.paper-detail::after,
+.paper-detail-text {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 2px 6px;
+  overflow-wrap: anywhere;
+}
+
+.paper-detail-text {
+  width: 100%;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #000;
+  font: inherit;
+  text-align: inherit;
+  overflow: hidden;
+  resize: none;
+}
+
+.paper-detail-text:hover,
+.paper-detail-text:focus-visible {
+  background: #f1f3f7;
+}
+
+.paper-detail-text:focus-visible {
+  outline-color: var(--cobalt);
+}
+
+.paper-detail.is-subtitle {
+  font-size: 20px;
+  text-align: center;
+}
+
+.paper-detail.is-dedication {
+  font-style: italic;
+  text-align: center;
+}
+
+.paper-detail.is-arranger {
+  text-align: right;
+}
+
+.paper-detail.is-copyright {
+  margin: 12px 10px 0;
+  font-size: 16px;
+  text-align: center;
+}
+
+/* Finger-sized, as the lines sit close together. */
+@media (pointer: coarse) {
+  .paper-detail::after,
+  .paper-detail-text {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+}
+
 .sheet {
   width: 100%;
 }
@@ -400,6 +484,17 @@ kbd {
 
 .page-composer {
   text-align: right;
+}
+
+/* Title page: the other lines, which may run over several. */
+.page-detail {
+  padding-block: 0;
+  overflow: hidden;
+  resize: none;
+}
+
+.page-detail.is-dedication {
+  font-style: italic;
 }
 
 .page-field::placeholder {

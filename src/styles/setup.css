@@ -405,8 +405,16 @@ details:not([open]) > .setup-summary::after {
 
 /* --- Clefs and markers: the bar's marker list and mid-bar clef changes in Score setup --- */
 .bar-markers,
-.bar-clef {
+.bar-clef,
+.bar-repeat {
   grid-column: 1 / -1;
+}
+
+/* Bar repeats: "Write out the notes" is easy to tap. */
+@media (pointer: coarse) {
+  .bar-repeat .link-button {
+    min-height: 44px;
+  }
 }
 
 .bar-marker-list {
@@ -523,6 +531,35 @@ details:not([open]) > .setup-summary::after {
 }
 
 /* --- Guitar and rhythm section: Score setup rows for tablature and chord diagrams --- */
+/* A section a command opened: clear of the panel's heading. */
+.setup-section[data-section] {
+  scroll-margin-top: 76px;
+}
+
+/* Capo and number charts: the chord settings of the view on screen. */
+.chord-view {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+/* One under the other where two would cut the words (a 320 px phone). */
+.chord-view .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+.setup-subhead {
+  margin: 0;
+  font-size: 15px;
+}
+.capo-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.capo-hint .setup-note {
+  flex: 1 1 220px;
+}
+
 .guitar-parts {
   list-style: none;
   margin: 0 0 8px;

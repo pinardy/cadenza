@@ -12,7 +12,11 @@ export type Clef = 'treble' | 'treble8vb' | 'bass' | 'alto' | 'tenor' | 'percuss
 
 export interface Pitch {
   step: Step;
-  /** Semitone alteration: -2 (double flat) to 2 (double sharp). Stored absolutely, not relative to the key. */
+  /**
+   * Semitone alteration: -2 (double flat) to 2 (double sharp), in halves for quarter-tones (0.5 is a
+   * half sharp, -1.5 a flat and a half). Stored absolutely, not relative to the key. So a pitch's MIDI
+   * number can end in .5: see quarterTones.ts before indexing or matching by it.
+   */
   alter: number;
   /** Scientific octave: middle C is C4. */
   octave: number;
@@ -325,6 +329,8 @@ export interface Measure {
   // --- Guitar and rhythm section ---
   /** Shown as slashes (see guitar.ts): one per beat, or the bar's rhythm with slash noteheads. Plays silent. */
   slash?: SlashKind;
+  /** Part of a bar repeat sign (%): the bar holds rests, and plays what the bars before it play (see barRepeats.ts). */
+  barRepeat?: BarRepeat;
   // --- Staves: ossia ---
   /** In an ossia part (Part.ossiaOf): this bar of the ossia is shown above its staff. */
   ossia?: boolean;
@@ -335,6 +341,12 @@ export interface Measure {
 
 /** Slash notation for rhythm-section charts: 'beat' slashes, or 'rhythm' slashes that keep the rhythm. */
 export type SlashKind = 'beat' | 'rhythm';
+
+/** A bar of a repeat sign that repeats the `span` bars before it: this is its bar number `at`, from 0. */
+export interface BarRepeat {
+  span: 1 | 2 | 4;
+  at: number;
+}
 
 /** A fretted part's tablature: under the notation staff ('with'), or in place of it ('only'). */
 export type TabMode = 'with' | 'only';
@@ -471,6 +483,14 @@ export interface Score {
   id: string;
   title: string;
   composer: string;
+  // --- Title page: printed around the title on page 1, each left out when empty. See titlePage.ts. ---
+  subtitle?: string;
+  /** Who wrote the words. */
+  lyricist?: string;
+  arranger?: string;
+  dedication?: string;
+  /** The copyright line at the foot of page 1; may run over several lines. */
+  copyright?: string;
   /** Quarter notes per minute. */
   tempo: number;
   bars: BarAttrs[];

@@ -53,6 +53,7 @@ type LayerFns = Pick<
   | 'toggleDot'
   | 'enterRest'
   | 'accidental'
+  | 'quarterTone'
   | 'tie'
   | 'slur'
   | 'slurShorter'
@@ -104,6 +105,7 @@ type LayerFns = Pick<
   | 'twoNoteTremolo'
   // Guitar and rhythm section
   | 'slashes'
+  | 'barRepeat'
   // Theory tools
   | 'respell'
   | 'respellToKey'
@@ -194,8 +196,10 @@ export const FAMILIES: Record<string, string> = {
   extendBar: 'Stretch the passage by a bar',
   extendStaff: 'Stretch the passage to the staff above or below',
   semitone: 'Move every note of the passage a semitone (no passage: the note a step)',
+  quarterTone: 'Move the note, or every note of the passage, by a quarter-tone (half sharps and flats)',
   clipboard: 'Copy or cut the passage (or the selected note)',
   slashes: 'Show the bar or passage as beat slashes or rhythm slashes (again for notes); they play silent',
+  barRepeats: 'Repeat sign (%) on the bar, or on every bar of the passage: repeats the bar before, or the two bars before; again to remove it',
   // Lines and ornaments
   octaveLines: 'Octave line from the note to the next (over a passage when one is selected): 8va, 8vb, 15ma, 15mb. Again to remove it',
   mordents: 'Mordent or inverted mordent on the note; again to remove it',
@@ -316,6 +320,8 @@ export const COMMANDS: KeyCommand[] = [
   // Guitar and rhythm section: slash notation over the bar or passage (Alt+S; Alt+Shift+S keeps the rhythm).
   { id: 'beatSlashes', label: 'Beat slashes: show the bar or passage as one slash a beat (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true }], strict: true, run: (c) => c.slashes('beat') },
   { id: 'rhythmSlashes', label: 'Rhythm slashes: show the bar or passage as its rhythm with slash heads (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true, shift: true }], strict: true, run: (c) => c.slashes('rhythm') },
+  { id: 'barRepeat1', label: 'One-bar repeat (%): the bar or passage repeats the bar before (again to remove it)', group: 'Notes', family: 'barRepeats', keys: [{ code: 'Digit5', alt: true }], strict: true, run: (c) => c.barRepeat(1) },
+  { id: 'barRepeat2', label: 'Two-bar repeat: two bars repeat the two before (again to remove it)', group: 'Notes', family: 'barRepeats', keys: [{ code: 'Digit5', alt: true, shift: true }], strict: true, run: (c) => c.barRepeat(2) },
   // --- Articulations: Alt + the key that carries the mark's shape: . staccato, > (Shift + .) accent, - tenuto, ^ (6) marcato.
   { id: 'staccato', label: 'Staccato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true }], strict: true, run: (c) => c.articulation('staccato') },
   { id: 'accent', label: 'Accent on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true, shift: true }], run: (c) => c.articulation('accent') },
@@ -406,6 +412,9 @@ export const COMMANDS: KeyCommand[] = [
     keys: [{ key: 'ArrowDown', shift: true }],
     run: (c) => (c.state().range ? c.rangeSemitone(-1) : c.nudge(-1)),
   },
+  // Quarter-tones
+  { id: 'quarterUp', label: 'Move the note (or passage) up a quarter-tone', group: 'Selection', family: 'quarterTone', keys: [{ key: 'ArrowUp', ctrl: true, alt: true }], run: (c) => c.quarterTone(1) },
+  { id: 'quarterDown', label: 'Move the note (or passage) down a quarter-tone', group: 'Selection', family: 'quarterTone', keys: [{ key: 'ArrowDown', ctrl: true, alt: true }], run: (c) => c.quarterTone(-1) },
   { id: 'selectAll', label: 'Select every bar of every staff', group: 'Selection', keys: [{ key: 'a', ctrl: true }], run: (c) => c.selectAll() },
   { id: 'copy', label: 'Copy the passage (or the selected note)', group: 'Selection', family: 'clipboard', keys: [{ key: 'c', ctrl: true }], run: (c) => void c.copySelection() },
   { id: 'cut', label: 'Cut the passage (or the selected note)', group: 'Selection', family: 'clipboard', keys: [{ key: 'x', ctrl: true }], run: (c) => c.cutSelection() },
