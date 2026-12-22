@@ -72,6 +72,13 @@ function keepBar(to: Measure, from: Measure): void {
   if (from.pencil) to.pencil = from.pencil;
 }
 
+/** A bar of a sign with other chord symbols over it (its first rest keeps its id, so the cursor stays there). */
+export function chordsOverSign(score: Score, m: number, measure: Measure, chords: BarChord[]): Measure {
+  const out = signBar(score, m, measure, measure.barRepeat as BarRepeat, chords);
+  out.events[0].id = measure.events[0].id;
+  return out;
+}
+
 /** Put a bar of a sign in place of bar `m` in a staff's list of measures. A clef change in the middle of the bar stays in force after it. */
 function putSignBar(score: Score, measures: Measure[], m: number, repeat: BarRepeat, chords?: BarChord[]): void {
   const old = measures[m];

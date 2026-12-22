@@ -13,6 +13,7 @@
  *
  * Pure. Pitches are concert pitch. The chords come from harmonise.ts or from the score.
  */
+import { playedRepeats } from './barRepeats';
 import { chordMarks } from './chordplay';
 import { chordTones, parseChord, pitchClass } from './chords';
 import { barOffset, eventTicks, GRID } from './durations';
@@ -459,7 +460,8 @@ export function chordsInScore(score: Score, melody: Melody): PlacedChord[] {
   const out: PlacedChord[] = [];
   let before: PlacedChord | null = null;
   let barStart = 0;
-  chordMarks(score).forEach((marks, m) => {
+  // Bar repeat signs play the chords of the bars they repeat.
+  chordMarks(playedRepeats(score)).forEach((marks, m) => {
     for (const mark of marks) {
       const at = barStart + mark.tick;
       if (at <= melody.start) before = { start: melody.start, end: melody.end, text: mark.text };

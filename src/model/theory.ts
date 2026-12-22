@@ -5,6 +5,7 @@
  * Figured bass and Roman numerals are stored as typed (NoteEvent.figuredBass, NoteEvent.roman);
  * this module reads them for display and MusicXML. Everything here is pure.
  */
+import { playedPart } from './barRepeats';
 import { BASE_TICKS, eventTicks } from './durations';
 import type { EditResult } from './edit';
 import { alterSign, keyAlter, midi, pitchLabel, samePitch, spellMidi } from './pitch';
@@ -301,7 +302,8 @@ export function soundingAt(score: Score, measureIdx: number, tick: number, partI
   const cap = capacityAt(score, measureIdx);
   for (const part of score.parts) {
     if ((partIds && !partIds.includes(part.id)) || !isHarmonyPart(part)) continue;
-    const measure = part.measures[measureIdx];
+    // A bar repeat sign sounds as the notes it plays.
+    const measure = (part.measures[measureIdx]?.barRepeat ? playedPart(score, part) : part).measures[measureIdx];
     if (!measure) continue;
     for (const voice of VOICES) {
       if (!hasVoice(measure, voice)) continue;

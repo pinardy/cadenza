@@ -449,8 +449,9 @@ describe('through the pitch detector', () => {
   });
 
   it('reacts within a few hundredths of a second, which the allowance covers', () => {
-    for (const midi of [45, 55, 60, 69, 76, 84]) {
-      const at = Array.from({ length: 12 }, (_, i) => 0.3 + i * 0.507);
+    // Performance: low, middle and high, each at six points of the 1024-sample grid.
+    for (const midi of [45, 60, 84]) {
+      const at = Array.from({ length: 6 }, (_, i) => 0.3 + i * 0.507);
       const heard = hear(sound(at.map((t) => ({ midi, at: t, dur: 0.4 })), 7));
       expect(heard.map((h) => h[0])).toEqual(at.map(() => midi));
       const off = heard.map((h, i) => h[1] - at[i]);

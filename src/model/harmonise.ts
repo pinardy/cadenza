@@ -14,11 +14,13 @@
  * Pure. Positions are ticks from the start of the score (`absTick` in range.ts); pitches are
  * concert pitch, as everywhere in the model.
  */
+import { playedPart, signAt } from './barRepeats';
+import { chordsOverSign, type BarChord } from './barRepeatEdits';
 import { harmonyOf, pitchClass, stepText } from './chords';
 import { barOffset, barTicks, eventTicks } from './durations';
 import { midi, samePitch, spellMidi } from './pitch';
 import { absTick, normalizeRange, rangeEnd, rangeStart, wholeRange, type Range } from './range';
-import { barTimeAt, capacityAt, fork, keyAt, lane, ownMeasure, readingBars } from './score';
+import { barTimeAt, capacityAt, fork, keyAt, lane, ownMeasure, ownPart, readingBars } from './score';
 import { isHarmonyPart, tonicOf } from './theory';
 import type { NoteEvent, Pitch, Score, Step, TimeSig, VoiceNo } from './types';
 import { hasVoice, VOICES, voicesOf } from './voices';
@@ -75,8 +77,9 @@ export function melodyStaves(score: Score, range: Range | null): string[] {
 }
 
 function hasNotes(score: Score, partId: string, r: Range): boolean {
-  const part = score.parts.find((p) => p.id === partId);
-  if (!part) return false;
+  const stored = score.parts.find((p) => p.id === partId);
+  if (!stored) return false;
+  const part = playedPart(score, stored);
   for (let m = r.fromBar; m <= r.toBar; m++) {
     const measure = part.measures[m];
     if (!measure) continue;
@@ -97,9 +100,11 @@ const topOf = (pitches: Pitch[]): Pitch => pitches.reduce((a, b) => (midi(b) > m
 
 /** The melody of a staff over a passage (the whole staff without one), or a sentence saying why there is none. */
 export function readMelody(score: Score, partId: string, range: Range | null): Melody | string {
-  const part = score.parts.find((p) => p.id === partId);
-  if (!part) return 'Choose a staff with a melody.';
-  if (!isHarmonyPart(part)) return `${part.name} has no pitches to harmonise. Choose a staff with a melody.`;
+  const stored = score.parts.find((p) => p.id === partId);
+  if (!stored) return 'Choose a staff with a melody.';
+  if (!isHarmonyPart(stored)) return `${stored.name} has no pitches to harmonise. Choose a staff with a melody.`;
+  // A bar repeat sign is read as the notes it plays.
+  const part = playedPart(score, stored);
   const whole = range ?? wholeRange(score, [partId]);
   const r = normalizeRange(score, { ...whole, partIds: [partId] });
   if (!r) return 'Choose a staff with a melody.';
@@ -864,6 +869,42 @@ export function symbolsInPassage(score: Score, melody: Melody): number {
   return count;
 }
 
+/**
+ * The chord symbols to stand over the bar repeat signs of the melody's staff. A sign plays the chords
+ * of the bar it repeats unless it has its own, so it gets them where that would sound another
+ * chord. They start with the one sounding as the bar begins, as they replace all of the source's.
+ */
+function signChords(src: Score, partIdx: number, melody: Melody, chords: PlacedChord[]): Map<number, { chords: BarChord[]; changed: boolean }> {
+  const out = new Map<number, { chords: BarChord[]; changed: boolean }>();
+  const part = src.parts[partIdx];
+  if (!part.measures.some((m) => m.barRepeat)) return out;
+  const { fromBar, toBar } = melody.range;
+  /** The chords sounding in bar `m`, by place in the bar, and whether the first one is written at its start. */
+  const heard = (m: number) => {
+    const start = absTick(src, m, 0);
+    const end = start + capacityAt(src, m);
+    return chords.filter((c) => c.end > start && c.start < end).map((c) => ({ tick: Math.max(0, c.start - start), text: c.text }));
+  };
+  const startsWithChord = (m: number) => out.get(m)?.chords.some((c) => c.tick === 0) || chords.some((c) => c.start === absTick(src, m, 0));
+  for (let m = fromBar; m <= toBar; m++) {
+    const sign = signAt(part, m);
+    // A passage that begins or ends inside the bar leaves the sign's own chords alone.
+    if (!sign || absTick(src, m, 0) < melody.start || absTick(src, m, 0) + capacityAt(src, m) > melody.end) continue;
+    const now = heard(m);
+    const from = m - sign.span;
+    const same = from >= fromBar && startsWithChord(from) && JSON.stringify(heard(from)) === JSON.stringify(now);
+    const over = same ? [] : now;
+    const was: BarChord[] = [];
+    let tick = 0;
+    for (const ev of part.measures[m].events) {
+      if (ev.chordSymbol) was.push({ tick, text: ev.chordSymbol });
+      tick += eventTicks(ev, capacityAt(src, m));
+    }
+    out.set(m, { chords: over, changed: JSON.stringify(was) !== JSON.stringify(over) });
+  }
+  return out;
+}
+
 /** Write chords as symbols over the melody, in place of the symbols its staff had in the passage. Null when nothing changes. */
 export function writeChordSymbols(src: Score, melody: Melody, chords: PlacedChord[]): Score | null {
   const partIdx = src.parts.findIndex((p) => p.id === melody.partId);
@@ -873,14 +914,17 @@ export function writeChordSymbols(src: Score, melody: Melody, chords: PlacedChor
   // The melody's own voice first, so a symbol goes there when two voices start together.
   const found: Parameters<Parameters<typeof staffEvents>[2]>[0][] = [];
   staffEvents(src, melody, (at) => found.push(at));
+  const signs = signChords(src, partIdx, melody, chords);
   found.sort((a, b) => Number(b.voice === melody.voice) - Number(a.voice === melody.voice) || a.start - b.start);
   for (const { bar, voice, index, start, event } of found) {
+    if (signs.has(bar)) continue;
     const text = wanted.get(start);
     if (text) wanted.delete(start);
     if (event.chordSymbol !== text) changes.push({ bar, voice, index, text });
   }
-  if (!changes.length) return null;
+  if (!changes.length && ![...signs.values()].some((s) => s.changed)) return null;
   const score = fork(src);
+  for (const [bar, { chords: over, changed }] of signs) if (changed) ownPart(score, partIdx).measures[bar] = chordsOverSign(src, bar, src.parts[partIdx].measures[bar], over);
   for (const { bar, voice, index, text } of changes) {
     const event = lane(ownMeasure(score, partIdx, bar), voice)[index];
     if (text) event.chordSymbol = text;
