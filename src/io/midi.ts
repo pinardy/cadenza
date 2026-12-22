@@ -332,9 +332,21 @@ export function toMidi(written: Score): Uint8Array {
   }
 
   const tracks = [trackChunk(conductor, end)];
-  instrumentBlocks(score.parts).forEach((block, i) => {
+  const blocks = instrumentBlocks(score.parts);
+  // --- Chord playback: the accompaniment on tracks of its own, after the instruments.
+  const accompaniment = chordTracks(score, blocks.length, at, end);
+  // Quarter-tones: the channels no instrument or chord track uses, for the notes a quarter-tone up.
+  let nextFree = blocks.length + accompaniment.length;
+  blocks.forEach((block, i) => {
     // Percussion: drum staves play on channel 10, where General MIDI keeps the drum kit.
-    const ch = isPercussion(block[0].instrument) ? DRUM_CHANNEL : channelFor(i);
+    const drums = isPercussion(block[0].instrument);
+    const ch = drums ? DRUM_CHANNEL : channelFor(i);
+    const played = block.map((part) => partNotes(score, part));
+    const hasQuarters = !drums && played.some((notes) => notes.some(isQuarter));
+    const second = hasQuarters && nextFree < MELODIC_CHANNELS ? channelFor(nextFree++) : null;
+    // No channel left: bend the instrument's own (when it has one to itself) where nothing else sounds.
+    const alone = i < MELODIC_CHANNELS && i + MELODIC_CHANNELS >= blocks.length + accompaniment.length;
+    const bent = hasQuarters && second === null && alone ? bendableNotes(played.flat()) : new Set<SoundingNote>();
     const program = GM_PROGRAMS[block[0].instrument] ?? 0;
     const events: TrackEvent[] = [
       { tick: 0, order: 0, bytes: meta(0x03, text(block[0].name || instrumentById(block[0].instrument).name)) },
@@ -344,36 +356,83 @@ export function toMidi(written: Score): Uint8Array {
     // never mixed leaves them out: its levels are the General MIDI defaults (100, 64, 40) anyway.
     const strip = channelSettings(score, channelKey(score.parts, block[0].id));
     const mixed = !!score.mix && (!!score.mix.channels || score.mix.master !== undefined || score.mix.reverb !== undefined);
-    if (mixed) events.push(
-      { tick: 0, order: 1, bytes: [0xb0 | ch, 7, midiVolume(strip.volume + masterDb(score))] },
-      { tick: 0, order: 1, bytes: [0xb0 | ch, 10, midiPan(strip.pan)] },
-      { tick: 0, order: 1, bytes: [0xb0 | ch, 91, midiReverb(strip.reverb, roomAmount(score))] },
+    if (mixed) for (const c of second === null ? [ch] : [ch, second]) events.push(
+      { tick: 0, order: 1, bytes: [0xb0 | c, 7, midiVolume(strip.volume + masterDb(score))] },
+      { tick: 0, order: 1, bytes: [0xb0 | c, 10, midiPan(strip.pan)] },
+      { tick: 0, order: 1, bytes: [0xb0 | c, 91, midiReverb(strip.reverb, roomAmount(score))] },
+    );
+    if (second !== null) events.push(
+      { tick: 0, order: 1, bytes: [0xc0 | second, program] },
+      { tick: 0, order: 1, bytes: [0xe0 | second, ...QUARTER_BEND] },
     );
     let last = end;
-    for (const part of block) {
-      for (const n of partNotes(score, part)) {
+    block.forEach((part, pi) => {
+      for (const n of played[pi]) {
         const on = at(n.start);
         const off = Math.max(on + 1, at(n.start + n.len));
-        events.push({ tick: on, order: 3, bytes: [0x90 | ch, n.note & 0x7f, n.velocity] });
-        events.push({ tick: off, order: 2, bytes: [0x80 | ch, n.note & 0x7f, 64] });
+        const c = second !== null && isQuarter(n) ? second : ch;
+        const key = Math.floor(n.note) & 0x7f;
+        events.push({ tick: on, order: 3, bytes: [0x90 | c, key, n.velocity] });
+        events.push({ tick: off, order: 2, bytes: [0x80 | c, key, 64] });
         last = Math.max(last, off);
       }
       // Pedalling: the sustain pedal (controller 64). A release comes before the notes at its
       // moment, a press after them, so a change catches the new notes and not the old ones.
       for (const p of pedalPoints(score, part)) {
         const tick = at(p.pos);
-        if (p.mark !== 'down') events.push({ tick, order: 2, bytes: [0xb0 | ch, 64, 0] });
-        if (p.mark !== 'up') events.push({ tick, order: 4, bytes: [0xb0 | ch, 64, 127] });
+        for (const c of second === null ? [ch] : [ch, second]) {
+          if (p.mark !== 'down') events.push({ tick, order: 2, bytes: [0xb0 | c, 64, 0] });
+          if (p.mark !== 'up') events.push({ tick, order: 4, bytes: [0xb0 | c, 64, 127] });
+        }
       }
-    }
+    });
+    if (bent.size) events.push(...ownChannelBends(played.flat(), bent, ch, at));
     tracks.push(trackChunk(events, last));
   });
 
-  // --- Chord playback: the accompaniment on tracks of its own, after the instruments.
-  tracks.push(...chordTracks(score, instrumentBlocks(score.parts).length, at, end));
+  tracks.push(...accompaniment);
 
   const header = [...text('MThd'), ...u32(6), ...u16(1), ...u16(tracks.length), ...u16(PPQ)];
   return new Uint8Array([...header, ...tracks.flat()]);
+}
+
+// --- Quarter-tones ------------------------------------------------------------------------------
+//
+// A MIDI note is a whole semitone, and a pitch bend moves everything on its channel. So an
+// instrument's quarter-tones go on a second channel (same track, same sound and controllers) that
+// stays bent up a quarter-tone from start to finish: chords mixing them with ordinary notes, and
+// notes still ringing, all sound right. The limit is MIDI's 15 pitched channels. Past them an
+// instrument's own channel is bent for the quarter-tones that sound without any ordinary note of
+// that instrument, and the rest are written as the semitone below.
+
+/** Channels for pitched instruments: all 16 but the drums'. */
+const MELODIC_CHANNELS = 15;
+
+/** A quarter-tone up as a pitch bend, low byte first, on General MIDI's range of two semitones each way. */
+const BEND_CENTRE = 8192;
+const QUARTER_UP = BEND_CENTRE + BEND_CENTRE / 4;
+const bendBytes = (v: number) => [v & 0x7f, v >> 7];
+const QUARTER_BEND = bendBytes(QUARTER_UP);
+
+const isQuarter = (n: { note: number }) => !Number.isInteger(n.note);
+
+/** The quarter-tones among an instrument's notes that sound while none of its ordinary notes do. */
+function bendableNotes(notes: SoundingNote[]): Set<SoundingNote> {
+  const plain = notes.filter((n) => !isQuarter(n));
+  return new Set(notes.filter((n) => isQuarter(n) && !plain.some((p) => p.start < n.start + n.len && n.start < p.start + p.len)));
+}
+
+/** The bends for those notes on the instrument's own channel: on as they start, off as the next ordinary note does. */
+function ownChannelBends(notes: SoundingNote[], bent: Set<SoundingNote>, ch: number, at: (t: number) => number): TrackEvent[] {
+  const out: TrackEvent[] = [];
+  let up = false;
+  for (const n of [...notes].sort((a, b) => a.start - b.start)) {
+    // Rounded quarter-tones leave the bend as it is: a bent note may still be sounding.
+    if (bent.has(n) === up || (isQuarter(n) && !bent.has(n))) continue;
+    up = !up;
+    out.push({ tick: at(n.start), order: 2.5, bytes: [0xe0 | ch, ...bendBytes(up ? QUARTER_UP : BEND_CENTRE)] });
+  }
+  return out;
 }
 
 // --- Chord playback ----------------------------------------------------------------------------
@@ -441,6 +500,7 @@ export type SmfEvent =
   | { tick: number; kind: 'on' | 'off'; ch: number; note: number; vel: number }
   | { tick: number; kind: 'program'; ch: number; program: number }
   | { tick: number; kind: 'cc'; ch: number; controller: number; value: number }
+  | { tick: number; kind: 'bend'; ch: number; value: number }
   | { tick: number; kind: 'meta'; type: number; data: Uint8Array }
   | { tick: number; kind: 'other' };
 
@@ -535,6 +595,7 @@ export function parseSmf(bytes: Uint8Array): Smf {
         else if (type === 0x80 || type === 0x90) events.push({ tick, kind: 'off', ch, note: a, vel: b });
         else if (type === 0xc0) events.push({ tick, kind: 'program', ch, program: a });
         else if (type === 0xb0) events.push({ tick, kind: 'cc', ch, controller: a, value: b });
+        else if (type === 0xe0) events.push({ tick, kind: 'bend', ch, value: a | (b << 7) });
         else events.push({ tick, kind: 'other' });
       }
     }
@@ -761,7 +822,7 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
   let drums = 0;
   let controllers = false;
   // Notes and sustain pedal by track and channel; format 0 files keep everything in one track.
-  const groups = new Map<string, { track: number; ch: number; notes: ReadNote[]; program: number | null; pedal: { tick: number; down: boolean }[] }>();
+  const groups = new Map<string, { track: number; ch: number; notes: ReadNote[]; program: number | null; pedal: { tick: number; down: boolean }[]; bends: { tick: number; value: number }[] }>();
 
   smf.tracks.forEach((events, track) => {
     const open = new Map<string, { tick: number; vel: number }[]>();
@@ -786,10 +847,14 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
         continue;
       }
       const id = `${track}:${ev.ch}`;
-      const group = groups.get(id) ?? { track, ch: ev.ch, notes: [], program: null, pedal: [] };
+      const group = groups.get(id) ?? { track, ch: ev.ch, notes: [], program: null, pedal: [], bends: [] };
       groups.set(id, group);
       if (ev.kind === 'program') {
         if (!group.notes.length) group.program = ev.program;
+        continue;
+      }
+      if (ev.kind === 'bend') {
+        group.bends.push({ tick: toModel(ev.tick), value: ev.value });
         continue;
       }
       if (ev.kind === 'cc') {
@@ -817,6 +882,20 @@ export function fromMidi(bytes: Uint8Array): ImportResult {
       for (const s of list) group?.notes.push({ start: toModel(s.tick), end: toModel(Math.max(trackEnd, s.tick + division / 4)), note, vel: s.vel });
     }
   });
+
+  // Quarter-tones as we write them: a track's second channel, bent up a quarter-tone all through,
+  // goes back into the first. Any other bend is left out, as it always was.
+  for (const g of groups.values()) {
+    if (!g.bends.length) continue;
+    const first = [...groups.values()].filter((o) => o.track === g.track && o !== g && !o.bends.length && o.ch !== DRUM_CHANNEL && o.program !== null && o.program === g.program);
+    const steady = g.bends.length === 1 && g.bends[0].value === QUARTER_UP && g.notes.every((n) => n.start >= g.bends[0].tick);
+    if (!steady || first.length !== 1 || g.ch === DRUM_CHANNEL) {
+      controllers = true;
+      continue;
+    }
+    first[0].notes.push(...g.notes.map((n) => ({ ...n, note: n.note + 0.5 })));
+    g.notes = [];
+  }
 
   const voiced = [...groups.values()].filter((g) => g.notes.length).sort((a, b) => a.track - b.track || a.ch - b.ch);
   if (!voiced.length) throw new Error('No notes were found in this MIDI file.');

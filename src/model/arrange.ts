@@ -14,7 +14,7 @@
  */
 import { BASES, GRID, durTicks, scaleByTuplets } from './durations';
 import { deleteBar, insertBar } from './edit';
-import { diatonic, fromDiatonic, keyAlter, midi, samePitch, sortPitches } from './pitch';
+import { diatonic, fromDiatonic, keyAlter, midi, samePitch, sortPitches, spellMidi } from './pitch';
 import {
   absTick,
   clipSpan,
@@ -435,7 +435,10 @@ export function invertPitch(p: Pitch, pivot: Pitch, opts: { diatonic: boolean; k
     const moved = fromDiatonic(2 * diatonic(pivot) - diatonic(p), opts.key);
     const offset = p.alter - keyAlter(p.step, opts.key);
     const pivotOffset = pivot.alter - keyAlter(pivot.step, opts.pivotKey);
-    return { ...moved, alter: Math.max(-2, Math.min(2, moved.alter + 2 * pivotOffset - offset)) };
+    const alter = moved.alter + 2 * pivotOffset - offset;
+    // Quarter-tones past a double sharp or flat are respelled, so they stay quarter-tones.
+    if (!Number.isInteger(alter) && Math.abs(alter) > 2) return spellMidi(midi({ ...moved, alter }), opts.key);
+    return { ...moved, alter: Math.max(-2, Math.min(2, alter)) };
   }
   const note = 2 * midi(pivot) - midi(p);
   return spellChromatic(note, opts.key, note >= midi(pivot) ? 1 : -1);

@@ -79,7 +79,8 @@ export class GuitarVoice {
       const n6 = this.tuning.strings.length;
       notes.forEach((n, i) => {
         const pos = places[i];
-        if (pos) n.midi = harmonicMidi(this.tuning.strings[n6 - pos.string], pos.fret, !!g?.artificial);
+        // Quarter-tones: the fret is the semitone below, so the rest of the pitch goes back on.
+        if (pos) n.midi = harmonicMidi(this.tuning.strings[n6 - pos.string], pos.fret, !!g?.artificial) + (n.midi - Math.floor(n.midi));
         else n.midi += 12;
         n.bell = true;
       });

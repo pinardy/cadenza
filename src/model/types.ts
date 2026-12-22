@@ -12,7 +12,11 @@ export type Clef = 'treble' | 'treble8vb' | 'bass' | 'alto' | 'tenor' | 'percuss
 
 export interface Pitch {
   step: Step;
-  /** Semitone alteration: -2 (double flat) to 2 (double sharp). Stored absolutely, not relative to the key. */
+  /**
+   * Semitone alteration: -2 (double flat) to 2 (double sharp), in halves for quarter-tones (0.5 is a
+   * half sharp, -1.5 a flat and a half). Stored absolutely, not relative to the key. So a pitch's MIDI
+   * number can end in .5: see quarterTones.ts before indexing or matching by it.
+   */
   alter: number;
   /** Scientific octave: middle C is C4. */
   octave: number;

@@ -45,7 +45,8 @@ export function Piano() {
   const loc = locate(score, selection);
   // A selected grace note lights its own key, not the main note's.
   const shown = locateGrace(score, selection)?.grace ?? loc?.event;
-  const sounding = useMemo(() => new Set((shown?.pitches ?? []).map(midi)), [shown]);
+  // A quarter-tone lies between two keys: both light up.
+  const sounding = useMemo(() => new Set((shown?.pitches ?? []).map(midi).flatMap((n) => [Math.floor(n), Math.ceil(n)])), [shown]);
   const partId = selection?.partId;
 
   // Centre the keyboard on the register of the part being written. Only when the part changes:
@@ -56,7 +57,7 @@ export function Piano() {
     const el = scroller.current;
     const now = latest.current;
     if (!el || !now.selection) return;
-    const centre = Math.max(LOW, Math.min(HIGH, midi(referencePitch(now.score, now.selection))));
+    const centre = Math.max(LOW, Math.min(HIGH, Math.floor(midi(referencePitch(now.score, now.selection)))));
     const key = KEYS.find((k) => k.note === centre);
     if (key) el.scrollLeft = key.left - el.clientWidth / 2 + WHITE_W / 2;
   }, [partId]);

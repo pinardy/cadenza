@@ -19,6 +19,14 @@ export const GLYPHS = {
   dot: '\uE1E7',
 } as const;
 
+/** Quarter-tone accidentals (Stein-Zimmermann), by alteration. Bravura and Petaluma both have them. */
+export const QUARTER_GLYPHS: Record<string, string> = {
+  '-1.5': '\uE281',
+  '-0.5': '\uE280',
+  '0.5': '\uE282',
+  '1.5': '\uE283',
+};
+
 export const ARTICULATION_GLYPHS: Record<Articulation, string> = {
   staccato: '\uE4A2',
   tenuto: '\uE4A4',

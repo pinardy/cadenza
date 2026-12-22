@@ -53,6 +53,7 @@ type LayerFns = Pick<
   | 'toggleDot'
   | 'enterRest'
   | 'accidental'
+  | 'quarterTone'
   | 'tie'
   | 'slur'
   | 'slurShorter'
@@ -194,6 +195,7 @@ export const FAMILIES: Record<string, string> = {
   extendBar: 'Stretch the passage by a bar',
   extendStaff: 'Stretch the passage to the staff above or below',
   semitone: 'Move every note of the passage a semitone (no passage: the note a step)',
+  quarterTone: 'Move the note, or every note of the passage, by a quarter-tone (half sharps and flats)',
   clipboard: 'Copy or cut the passage (or the selected note)',
   slashes: 'Show the bar or passage as beat slashes or rhythm slashes (again for notes); they play silent',
   // Lines and ornaments
@@ -406,6 +408,9 @@ export const COMMANDS: KeyCommand[] = [
     keys: [{ key: 'ArrowDown', shift: true }],
     run: (c) => (c.state().range ? c.rangeSemitone(-1) : c.nudge(-1)),
   },
+  // Quarter-tones
+  { id: 'quarterUp', label: 'Move the note (or passage) up a quarter-tone', group: 'Selection', family: 'quarterTone', keys: [{ key: 'ArrowUp', ctrl: true, alt: true }], run: (c) => c.quarterTone(1) },
+  { id: 'quarterDown', label: 'Move the note (or passage) down a quarter-tone', group: 'Selection', family: 'quarterTone', keys: [{ key: 'ArrowDown', ctrl: true, alt: true }], run: (c) => c.quarterTone(-1) },
   { id: 'selectAll', label: 'Select every bar of every staff', group: 'Selection', keys: [{ key: 'a', ctrl: true }], run: (c) => c.selectAll() },
   { id: 'copy', label: 'Copy the passage (or the selected note)', group: 'Selection', family: 'clipboard', keys: [{ key: 'c', ctrl: true }], run: (c) => void c.copySelection() },
   { id: 'cut', label: 'Cut the passage (or the selected note)', group: 'Selection', family: 'clipboard', keys: [{ key: 'x', ctrl: true }], run: (c) => c.cutSelection() },

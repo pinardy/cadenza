@@ -24,7 +24,7 @@ import {
   type NoteMarks,
   type Seg,
 } from './edit';
-import { diatonic, fromDiatonic, keyAlter, midi, samePitch, spellMidi } from './pitch';
+import { diatonic, fromDiatonic, keyAlter, midi, samePitch, spellMidi, spellQuarter } from './pitch';
 import { barCapacities, barNumber, capacityAt, clone, eventAtTick, keyAt, lane, locate, measureRest, timeAt, uid } from './score';
 import type { Articulation, Clef, Dots, DurationBase, Dynamic, HairpinKind, NoteEvent, Part, Pitch, Score, Selection, TimeSig, TupletRef, VoiceNo } from './types';
 import { hasVoice, setVoiceEvents, VOICES, voiceEvents } from './voices';
@@ -550,6 +550,7 @@ export function rangeSteps(src: Score, r: Range, steps: number): Score | null {
  * else sharp going up and flat going down (E up a semitone in D major is F, not E sharp).
  */
 export function spellChromatic(note: number, key: number, dir: number): Pitch {
+  if (!Number.isInteger(note)) return spellQuarter(note, dir);
   const options: Pitch[] = [];
   for (const alter of [0, 1, -1]) {
     for (const step of ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const) {
