@@ -1,9 +1,11 @@
-/** Encode audio as a 16-bit PCM WAV file. Pure: no Web Audio needed. */
-export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Array {
-  const count = Math.max(1, channels.length);
-  const frames = channels.length ? Math.min(...channels.map((c) => c.length)) : 0;
+/** Audio as 16-bit PCM WAV files. Pure: no Web Audio needed. */
+
+const HEADER = 44;
+
+/** The start of a WAV file of this many frames; the samples (wavSamples) follow it. */
+export function wavHeader(frames: number, count: number, sampleRate: number): Uint8Array<ArrayBuffer> {
   const dataBytes = frames * count * 2;
-  const out = new Uint8Array(44 + dataBytes);
+  const out = new Uint8Array(HEADER);
   const view = new DataView(out.buffer);
   const text = (at: number, s: string) => {
     for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i);
@@ -21,8 +23,14 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Ar
   view.setUint16(34, 16, true); // bits per sample
   text(36, 'data');
   view.setUint32(40, dataBytes, true);
-  let at = 44;
-  for (let i = 0; i < frames; i++) {
+  return out;
+}
+
+/** Frames `from` up to `to` as 16-bit samples, the channels taking turns; into `out` at `at` when given. */
+export function wavSamples(channels: Float32Array[], from: number, to: number, out = new Uint8Array((to - from) * Math.max(1, channels.length) * 2), at = 0): Uint8Array {
+  const count = Math.max(1, channels.length);
+  const view = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  for (let i = from; i < to; i++) {
     for (let ch = 0; ch < count; ch++) {
       const x = channels[ch]?.[i] ?? 0;
       const v = Math.max(-1, Math.min(1, Number.isNaN(x) ? 0 : x));
@@ -31,6 +39,15 @@ export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Ar
     }
   }
   return out;
+}
+
+/** A whole WAV file. */
+export function encodeWav(channels: Float32Array[], sampleRate: number): Uint8Array {
+  const count = Math.max(1, channels.length);
+  const frames = channels.length ? Math.min(...channels.map((c) => c.length)) : 0;
+  const out = new Uint8Array(HEADER + frames * count * 2);
+  out.set(wavHeader(frames, count, sampleRate));
+  return wavSamples(channels, 0, frames, out, HEADER);
 }
 
 /** Scale audio so its loudest sample sits at `ceiling`. */

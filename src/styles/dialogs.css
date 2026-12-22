@@ -557,6 +557,33 @@ input[type='range'] {
   cursor: not-allowed;
 }
 
+.export-part {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+/* On a phone the dialog opens inside the top bar, whose own fields are dark and low. */
+.modal-dialog .export-form .field {
+  height: auto;
+  min-height: 44px;
+  max-width: none;
+  padding: 8px 12px;
+  border-color: var(--line);
+  background: var(--surface);
+  color: var(--text);
+  color-scheme: inherit;
+}
+
+.modal-dialog .export-form .field:focus-visible {
+  border-color: var(--focus);
+}
+
+@media (pointer: coarse) {
+  .export-form .chip {
+    min-height: 44px;
+  }
+}
+
 .export-bitrate {
   max-width: 220px;
 }
