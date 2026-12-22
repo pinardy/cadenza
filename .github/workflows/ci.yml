@@ -70,6 +70,11 @@ jobs:
         run: npx playwright install --with-deps firefox webkit
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps firefox webkit
+      # Firefox's audio clock stands still on a machine without a sound output, and the runner has none: a silent one.
+      - run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --daemonize=yes --exit-idle-time=-1 -n -L "module-null-sink sink_name=silent" -L module-native-protocol-unix
+          pactl info
       - run: npm run e2e -- --trace off --project firefox --project webkit
       - uses: actions/upload-artifact@v4
         if: failure()

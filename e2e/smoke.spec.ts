@@ -245,6 +245,21 @@ test('opens a menu with its access letter after F10, and Insert bars… adds sev
   await expect(status).toContainText('Bar 1 ·');
 });
 
+test('a submenu opened by pointing at its name stays open when the name is then clicked; clicks alone open and close it (desktop)', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'a phone has no menu bar');
+  await page.getByRole('menubar').getByRole('menuitem', { name: 'Notes', exact: true }).click();
+  const name = page.getByRole('menuitem', { name: 'Accidental', exact: true });
+  await name.hover();
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Quarter-tone keys' })).toBeVisible();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(name).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('right-click on a note shows its menu, and an item runs (desktop); Shift + F10 and Esc', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a right-click needs a mouse');
   await menu(page, 'Open the example score');

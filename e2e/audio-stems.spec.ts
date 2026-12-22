@@ -49,6 +49,7 @@ async function save(page: Page, start: () => Promise<void>): Promise<{ name: str
   for await (const chunk of await file.createReadStream()) chunks.push(chunk as Uint8Array);
   const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
   chunks.reduce((at, c) => (bytes.set(c, at), at + c.length), 0);
+  // Playwright's WebKit gives the name with underscores for spaces.
   return { name: file.suggestedFilename(), bytes };
 }
 
@@ -65,7 +66,7 @@ test('one file per instrument: the same length, and together the same as the mix
   await expect(dialog.getByRole('radio', { name: 'WebM (Opus)' })).toBeDisabled();
   const zip = await save(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
   await expect(page.getByRole('status')).toContainText('in a zip file');
-  expect(zip.name).toMatch(/ - Stems\.zip$/);
+  expect(zip.name).toMatch(/[ _]-[ _]Stems\.zip$/);
 
   const files = Object.entries(unzipSync(zip.bytes));
   expect(files.length).toBeGreaterThan(1);
@@ -85,7 +86,7 @@ test('one file per instrument: the same length, and together the same as the mix
     off += (sum[i] - v) ** 2;
     all += v ** 2;
   });
-  // Chromium: about -75 dB. The compressor alone would leave about -29 dB.
+  // About -75 dB in Chromium, -80 in Firefox and WebKit. The compressor alone would leave about -29 dB.
   expect(10 * Math.log10(off / all)).toBeLessThan(-50);
 });
 
@@ -96,7 +97,7 @@ test('a practice track without one part, counted in; and cancelling leaves nothi
   await part.selectOption({ label: name });
   await dialog.getByText('Count-in bar', { exact: true }).click();
   const track = await save(page, () => dialog.getByRole('button', { name: 'Export', exact: true }).click());
-  expect(track.name).toMatch(/ - without .+\.wav$/);
+  expect(track.name).toMatch(/[ _]-[ _]without[ _].+\.wav$/);
   // The count-in is heard at once; the music comes a bar later.
   const pcm = samples(track.bytes);
   expect(pcm.subarray(0, 44100 / 2).some((v) => Math.abs(v) > 1000)).toBe(true);

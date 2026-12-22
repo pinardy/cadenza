@@ -315,7 +315,7 @@ interface OpenMenuProps {
 function OpenMenu({ menu, app, menuRef, onMenuKeyDown, onMove, onDone }: OpenMenuProps) {
   const ctx = useMenuCtx(app);
   const bindings = useBindings();
-  const [sub, setSub] = useState<{ id: string; focus: boolean } | null>(null);
+  const [sub, setSub] = useState<OpenSub | null>(null);
   const nodes = shownItems(menu.items, ctx);
 
   const run = (action: MenuAction) => {
@@ -352,14 +352,21 @@ function OpenMenu({ menu, app, menuRef, onMenuKeyDown, onMove, onDone }: OpenMen
   );
 }
 
+/** The submenu open in a menu. `hover`: the pointer passing over its name opened it, so a click on the name keeps it open. */
+export interface OpenSub {
+  id: string;
+  focus: boolean;
+  hover?: boolean;
+}
+
 interface ItemsProps {
   nodes: ShownNode[];
   ctx: MenuCtx;
   bindings: ReturnType<typeof useBindings>;
   run: (action: MenuAction) => void;
   /** The submenu open in this menu (submenus go one level deep). */
-  sub?: { id: string; focus: boolean } | null;
-  setSub?: (sub: { id: string; focus: boolean } | null) => void;
+  sub?: OpenSub | null;
+  setSub?: (sub: OpenSub | null) => void;
   prefix: string;
 }
 
@@ -383,11 +390,11 @@ export function Items({ nodes, ctx, bindings, run, sub, setSub, prefix }: ItemsP
                 aria-haspopup="menu"
                 aria-expanded={shown}
                 data-sub={n.sub.sub}
-                onClick={(e) => setSub?.(shown ? null : { id: n.sub.sub, focus: e.detail === 0 })}
+                onClick={(e) => setSub?.(shown && !sub.hover ? null : { id: n.sub.sub, focus: e.detail === 0 })}
                 onPointerMove={(e) => {
                   if (!moved(e)) return;
                   if (document.activeElement !== e.currentTarget) e.currentTarget.focus({ preventScroll: true });
-                  if (!shown) setSub?.({ id: n.sub.sub, focus: false });
+                  if (!shown) setSub?.({ id: n.sub.sub, focus: false, hover: true });
                 }}
               >
                 <span className="menubar-check" aria-hidden="true" />

@@ -58,7 +58,8 @@ const channelsOf = (buffer: AudioBuffer) => Array.from({ length: buffer.numberOf
 /** How many frames this browser's compressor delays the sound: a quiet tick shows it. */
 async function compressorLatency(): Promise<number> {
   const ctx = offlineContext(1, 4096);
-  const tick = ctx.createBuffer(1, 1, SAMPLE_RATE);
+  // Quiet to the end of the buffer: Firefox's compressor stops, tick and all, as soon as its input does.
+  const tick = ctx.createBuffer(1, 4096, SAMPLE_RATE);
   tick.getChannelData(0)[0] = 0.001;
   const src = ctx.createBufferSource();
   src.buffer = tick;
