@@ -1,6 +1,7 @@
 /**
  * Arrange: Explode, Reduce and the transformations of a selected passage (Invert, Retrograde,
- * Double, Halve, diatonic steps). The menu items appear in the File menu and in the range bar;
+ * Double, Halve, diatonic steps), and Harmonise, which also works on the whole melody with nothing
+ * selected. The menu items appear in the File menu and in the range bar;
  * the tools that need choices open a small dialog. The open dialog is kept here (not in App), so
  * any menu can open one with openArrange().
  */
@@ -11,8 +12,9 @@ import { hintFor, useBindings } from './keymapStore';
 
 // The dialogs themselves: src/ui/ArrangeDialogs.tsx.
 const ArrangeDialogs = lazy(() => import('./ArrangeDialogs'));
+const HarmoniseDialog = lazy(() => import('./HarmoniseDialog'));
 
-export type ArrangeDialogKind = 'explode' | 'reduce' | 'invert' | 'retrograde';
+export type ArrangeDialogKind = 'explode' | 'reduce' | 'harmonise' | 'invert' | 'retrograde';
 
 let open: ArrangeDialogKind | null = null;
 const listeners = new Set<() => void>();
@@ -35,6 +37,7 @@ export function ArrangeItems({ item }: { item: (label: string, action: () => voi
     <>
       {item('Explode…', () => openArrange('explode'))}
       {item('Reduce…', () => openArrange('reduce'))}
+      {item('Harmonise…', () => openArrange('harmonise'))}
       <button type="button" role="menuitem" tabIndex={-1} className="menu-item menu-sub" aria-expanded={transform} onClick={() => setTransform(!transform)}>
         <span>Transform</span>
         <span className="menu-hint" aria-hidden="true">
@@ -60,6 +63,13 @@ export function ArrangeHost() {
   const kind = useSyncExternalStore(subscribe, () => open);
   const range = useEditor((s) => s.range);
   const score = useEditor((s) => s.score);
+  if (kind === 'harmonise') {
+    return (
+      <Suspense fallback={null}>
+        <HarmoniseDialog score={score} range={range} onClose={() => openArrange(null)} />
+      </Suspense>
+    );
+  }
   if (!kind || !range) return null;
   return (
     <Suspense fallback={null}>

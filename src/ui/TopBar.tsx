@@ -34,7 +34,7 @@ import { displayShift } from '../model/written';
 import { NOTE_GLYPHS } from '../render/glyphs';
 import { useFileStatus } from '../state/fileStatus';
 import { useEditor } from '../state/store';
-import { ArrangeItems } from './ArrangeDialog';
+import { ArrangeItems, openArrange } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
@@ -258,6 +258,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {item('Find and replace…', openFindReplace, hint('findReplace'))}
               {item(hasRange ? 'Filter the passage…' : 'Filter…', openFilter, hint('filter'))}
               {(hasTarget || reinputOn) && item(reinputOn ? 'Stop re-input' : 'Re-input pitches', toggleReinput, hint('reinput'))}
+              {!hasRange && item('Harmonise…', () => openArrange('harmonise'))}
               {hasRange ? <ArrangeItems item={item} /> : note('Select a passage to explode, reduce or transform it.')}
             </>
           ))}
