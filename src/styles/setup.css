@@ -91,6 +91,8 @@ details:not([open]) > .setup-summary::after {
 
 .setup-section-body {
   display: grid;
+  /* Never wider than the panel: a long select (the instrument list) shrinks instead. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   padding: 2px 0 18px;
 }

@@ -58,6 +58,9 @@ async function openPlayAlong(page: Page) {
   await sheet.getByRole('spinbutton', { name: 'Last bar of the loop' }).fill('2');
   await sheet.locator('summary', { hasText: 'Play along' }).click();
   await expect(sheet.getByRole('radio', { name: 'Loop, bars 1–2' })).toBeChecked();
+  // Nothing is plugged in as far as the app knows yet, so it starts on the on-screen keys.
+  await expect(sheet.getByRole('radio', { name: 'On-screen keys' })).toBeChecked();
+  await sheet.getByRole('radio', { name: 'MIDI keyboard' }).click();
   return sheet;
 }
 

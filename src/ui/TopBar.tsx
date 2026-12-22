@@ -34,7 +34,8 @@ import { isGroupEnd } from '../model/score';
 import { displayShift } from '../model/written';
 import { NOTE_GLYPHS } from '../render/glyphs';
 import { useFileStatus } from '../state/fileStatus';
-import { useEditor } from '../state/store';
+import { store, useEditor } from '../state/store';
+import { newsDue } from './news';
 import { ArrangeItems, openArrange } from './ArrangeDialog';
 import { Icon } from './icons';
 import { MovementSwitcher } from './lazyParts';
@@ -61,6 +62,7 @@ import type { AppActions } from './menuModel';
 import { openCommandSearch, useCommandSearchOpen } from './commandSearch';
 
 // Command search: loaded the first time it opens.
+const NewsDialog = lazy(() => import('./NewsDialog').then((m) => ({ default: m.NewsDialog })));
 const CommandPalette = lazy(() => import('./CommandPalette').then((m) => ({ default: m.CommandPalette })));
 
 /** Performance mode: a music stand. */
@@ -96,7 +98,7 @@ interface TopBarProps {
 /** The menu group left open last time. */
 let lastGroup: string | null = null;
 
-function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport, properties }: Pick<TopBarProps, 'onNew' | 'onSetup' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm' | 'properties'> & { onExport: () => void }) {
+function FileMenu({ onNews, onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMixer, onFilm, onExport, properties }: Pick<TopBarProps, 'onNew' | 'onSetup' | 'onHelp' | 'onLibrary' | 'onTranspose' | 'onKeys' | 'onMixer' | 'onFilm' | 'properties'> & { onExport: () => void; onNews: () => void }) {
   const [open, setOpen] = useState(false);
   // Menu hints follow the keymap (src/ui/keymap.ts), so a rebinding shows here too.
   const bindings = useBindings();
@@ -317,6 +319,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
           ))}
           <hr />
           {item('Help and shortcuts', onHelp, hint('help'))}
+          {item('What’s new…', onNews)}
           {item('Open the example score', openExample)}
           {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}
           {/* Command search */}
@@ -517,6 +520,13 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const contextOpen = useSyncExternalStore(onContextMenuChange, () => contextMenuAt() !== null, () => false);
   // Export: one dialog for every format.
   const [exporting, setExporting] = useState(false);
+  const [news, setNews] = useState(false);
+  // Once after an update with new features, for someone who has used the app before.
+  const libraryReady = useEditor((s) => s.library !== 'starting');
+  useEffect(() => {
+    if (!libraryReady || !newsDue()) return;
+    store.set({ notice: { text: 'Cadenza has new features since your last visit.', kind: 'info', actions: [{ label: 'See what’s new', run: () => setNews(true) }] } });
+  }, [libraryReady]);
   const searching = useCommandSearchOpen();
   const app = useMemo<AppActions>(
     () => ({
@@ -530,6 +540,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
       film: onFilm ?? (() => undefined),
       mixer: onMixer ?? (() => undefined),
       exportDialog: () => setExporting(true),
+      news: () => setNews(true),
       sidePanel,
       properties,
     }),
@@ -544,6 +555,11 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
   const overlays = (
     <>
       {exporting && <ExportDialog onClose={() => setExporting(false)} />}
+      {news && (
+        <Suspense fallback={null}>
+          <NewsDialog app={app} onClose={() => setNews(false)} />
+        </Suspense>
+      )}
       <ShareDialogHost />
       {/* The right-click menu on the score (mouse users), fetched with the desktop chunk on first use. */}
       {contextOpen && <ScoreContextMenu app={app} />}
@@ -568,7 +584,7 @@ export function TopBar({ onNew, onSetup, onHelp, onLibrary, onPractice, onTransp
 
   return (
     <header className="topbar">
-      <FileMenu onNew={onNew} onSetup={onSetup} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} properties={properties} />
+      <FileMenu onNew={onNew} onSetup={onSetup} onHelp={onHelp} onLibrary={onLibrary} onTranspose={onTranspose} onKeys={onKeys} onMixer={onMixer} onFilm={onFilm} onExport={() => setExporting(true)} onNews={() => setNews(true)} properties={properties} />
       {/* Score library: a Scores button (wider screens) and the title, which opens it too. */}
       <button type="button" className="tool tool-labelled lib-open" aria-label="Scores" title="Your scores" onClick={onLibrary}>
         <Icon name="library" />

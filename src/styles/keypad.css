@@ -890,3 +890,22 @@
     filter: brightness(1.12);
   }
 }
+
+/* First note on a touch screen: the hint under the score points at the Piano key, so it is ringed. */
+body.is-first-note .key[data-key='piano'] {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+  animation: first-note 1.6s ease-in-out infinite;
+}
+
+@keyframes first-note {
+  50% {
+    outline-color: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-first-note .key[data-key='piano'] {
+    animation: none;
+  }
+}

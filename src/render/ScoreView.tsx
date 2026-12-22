@@ -12,6 +12,7 @@ import { capacityAt, locate } from '../model/score';
 import { hasExtraVoices } from '../model/voices';
 import { store, useEditor } from '../state/store';
 import { touch } from '../ui/guide';
+import { Icon } from '../ui/icons';
 // Theory tools: the part-writing check's marks on the score (and typing text under a note), loaded when shown.
 import { CheckMarks, PlayAlongMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
@@ -659,7 +660,13 @@ export function ScoreView() {
   const hint = isEmpty ? (
           <p className="paper-hint">
             {touch ? (
-              <>{showPiano ? 'Tap a piano key to write your first note.' : 'Turn on Piano and tap a key to write your first note.'} </>
+              showPiano ? (
+                <>Tap a piano key to write your first note. </>
+              ) : (
+                <>
+                  Tap <span className="paper-hint-key"><Icon name="piano" size={20} /></span> below for piano keys, then tap a key to write your first note.{' '}
+                </>
+              )
             ) : (
               <>
                 Press <kbd>A</kbd>–<kbd>G</kbd> to write your first note, <kbd>?</kbd> for help.{' '}
@@ -672,6 +679,13 @@ export function ScoreView() {
             {touch ? '.' : ' to see a finished page.'}
           </p>
   ) : null;
+  // The Piano key shows only a symbol: it is ringed while the hint points at it (keypad.css).
+  const pointAtPiano = isEmpty && touch && !showPiano;
+  useEffect(() => {
+    if (!pointAtPiano) return;
+    document.body.classList.add('is-first-note');
+    return () => document.body.classList.remove('is-first-note');
+  }, [pointAtPiano]);
 
   return (
     <div className="desk">

@@ -14,7 +14,7 @@ function ctx(): MenuCtx {
     s: { ...store.get(), score, selection: firstSelection(score) },
     timeline: false,
     pencil: { on: false, hidden: false, print: true, partsInScore: false },
-    app: { newScore: noop, setup: noop, help: noop, library: noop, practice: noop, transpose: noop, keys: noop, film: noop, mixer: noop, exportDialog: noop },
+    app: { newScore: noop, setup: noop, help: noop, library: noop, practice: noop, transpose: noop, keys: noop, film: noop, mixer: noop, exportDialog: noop, news: noop },
     layer: {} as CommandLayer,
     embedded: false,
     saveInPlace: false,
