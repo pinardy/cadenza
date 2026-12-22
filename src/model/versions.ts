@@ -82,7 +82,7 @@ function textSig(m: Measure | undefined, texts: unknown[]): string {
 /** Everything else on the notes (ties, slurs, dynamics, articulations, graces, pedal...) and the clefs. */
 function marksSig(m: Measure | undefined): string {
   const rest = (e: NoteEvent) => Object.fromEntries(Object.entries(e).filter(([k]) => !OWN_KEYS.has(k)));
-  return sig([lanes(m).map((l) => l?.map(rest)), m?.clef, m?.clefChanges]);
+  return sig([lanes(m).map((l) => l?.map(rest)), m?.clef, m?.clefChanges, m?.barRepeat]);
 }
 
 const staffTexts = (attrs: BarAttrs | undefined, partId: string) => (attrs?.texts ?? []).filter((t) => t.partId === partId);

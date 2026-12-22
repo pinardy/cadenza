@@ -7,6 +7,8 @@ import { buildMeasure, type NoteMarks, type RawNote, type RawTuplet } from '../m
 import { guessInstrument, instrumentFromName, type Transposition } from '../model/instruments';
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
 import { concertKeyOf, displayScore, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
+import { REPEAT_SPANS } from '../model/barRepeats';
+import { settleReadRepeats, type BarChord } from '../model/barRepeatEdits';
 import { tidyEngraving } from '../model/stems';
 import { clampKey } from '../model/pitch';
 import { clone, emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
@@ -42,7 +44,7 @@ import { MOVEMENT_TITLE_ID } from './musicxmlExport';
 import { tempoEffect } from '../model/tempo';
 import { barMarkers, writeMarkers } from '../model/structure';
 import { rehearsalLetter } from '../model/textmarks';
-import type { NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
+import type { BarRepeat, NoteEvent, NoteHead, OctaveLine, SlashKind, TabMode } from '../model/types';
 // Drag items
 import type { ItemOffsets, Offset, OffsetKind } from '../model/types';
 import { dropDefaultStrings, isFretted, isFrettedBass, tuningOf, tuningsFor } from '../model/guitar';
@@ -563,6 +565,8 @@ function readPart(
   const ending: OpenEnding = { at: null };
   // Guitar and rhythm section: what each staff says about tablature, and its slash bars.
   const tabRead = newTabRead();
+  const repeatRuns: (RepeatRun | undefined)[] = [];
+  const repeatAt: BarRepeat[][] = [];
 
   measureEls.forEach((measureEl, m) => {
     if (partNo === 0) bars[m] = {};
@@ -627,6 +631,7 @@ function readPart(
       // --- Bar structure: clef changes, repeat barlines and endings, jump markings.
       if (el.tagName === 'attributes') {
         readTabAttributes(el, tabRead);
+        readRepeatStyles(el, repeatRuns, staves);
         for (const clefEl of Array.from(el.children).filter((c) => c.tagName === 'clef')) {
           const staffIdx = Math.max(0, Number(clefEl.getAttribute('number') ?? '1') - 1);
           const clef = clefFrom(clefEl, counts);
@@ -987,6 +992,13 @@ function readPart(
     for (let si = 0; si < staves; si++) (staffFree[si] ??= [])[m] = perStaffFree[si] ?? [];
     times[m] = time;
     for (let si = 0; si < staves; si++) (tabRead.slashAt[si] ??= [])[m] = tabRead.slash[si] ?? null;
+    // Bar repeats: which bar of a repeat sign this is, counted from where the signs start.
+    for (let si = 0; si < staves; si++) {
+      const run = repeatRuns[si];
+      if (!run) continue;
+      run.from ??= m;
+      (repeatAt[si] ??= [])[m] = { span: run.span, at: (m - run.from) % run.span };
+    }
   });
 
   const rawName = name || `Part ${partNo + 1}`;
@@ -1021,6 +1033,11 @@ function readPart(
         if (mid?.length) out.clefChanges = mid.sort((a, b) => a.tick - b.tick);
         const slash = tabRead.slashAt[s]?.[m];
         if (slash) out.slash = slash;
+        const repeat = repeatAt[s]?.[m];
+        if (repeat) {
+          out.barRepeat = repeat;
+          repeatChords.set(out, staffHarmonies[s]?.[m]?.filter((h) => h.text) ?? []);
+        }
         return out;
       }),
       ...(group ? { group } : {}),
@@ -1161,6 +1178,8 @@ export function fromMusicXml(source: string, parse: (xml: string) => Document = 
     const first = text(root, 'movement-title');
     bars[0].movement = { title: first && first !== title ? first : '' };
   }
+  // Bar repeats: the notes written under a repeat sign go; the sign plays them from the bars before.
+  settleReadRepeats(score, (measure) => repeatChords.get(measure));
   // Guitar techniques: dead notes on a guitar (before the noteheads go to sounding pitch), guitar slides on other staves back to glissandi.
   for (const part of parts) settleGuitarTech(part);
   // A guitar's treble 8vb is its usual treble clef: the instrument is already shown an octave up.
@@ -1235,6 +1254,32 @@ function newTabRead(): TabRead {
 }
 
 const STEP_SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+
+// --- Bar repeats ---------------------------------------------------------------------------------
+
+/** Bar repeat signs in force on a staff: their length, and the bar they started in (known at the end of that bar). */
+interface RepeatRun {
+  span: BarRepeat['span'];
+  from?: number;
+}
+
+/** The chord symbols of the bars read as repeat signs, at their own moments: the notes there may not start with them. */
+const repeatChords = new WeakMap<Measure, BarChord[]>();
+
+/** <measure-style><measure-repeat> in an <attributes>, for one staff or (with no number) for all of them. */
+function readRepeatStyles(el: Element, runs: (RepeatRun | undefined)[], staves: number): void {
+  for (const style of Array.from(el.children).filter((c) => c.tagName === 'measure-style')) {
+    const repeat = child(style, 'measure-repeat');
+    if (!repeat) continue;
+    const number = Number(style.getAttribute('number'));
+    const bars = Number(repeat.textContent?.trim() || 1);
+    const span = REPEAT_SPANS.find((n) => n === bars);
+    for (let si = 0; si < staves; si++) {
+      if (number && number !== si + 1) continue;
+      runs[si] = repeat.getAttribute('type') === 'start' && span ? { span } : undefined;
+    }
+  }
+}
 
 /** TAB clefs, <staff-details> tunings and <measure-style> slashes in an <attributes>. */
 function readTabAttributes(el: Element, read: TabRead): void {

@@ -89,6 +89,7 @@ import type {
 import { hasVoice, setVoiceEvents, voiceEvents, voicesOf } from './voices';
 import { isTremoloPair, unpairAt } from './tremolo';
 import { shiftLayouts } from './layouts';
+import { clearBarRepeats, unlinkRepeats } from './barRepeats';
 import { pinMovementStarts } from './movements';
 
 export interface EditResult {
@@ -456,6 +457,8 @@ function writeIntoMeasure(
   const kept = clearRange(measure, time, start, len);
   const fresh = pitches.length ? noteSegs(start, len, pitches, tieOut, undefined, marks) : restSegs(start, len, time, true);
   measure.events = rebuild([...kept, ...fresh], time);
+  // Bar repeats: a note or rest written into a repeat sign makes it a normal bar.
+  delete measure.barRepeat;
   return { firstId: fresh[0].ev.id };
 }
 
@@ -965,6 +968,8 @@ function deleteInVoice(src: Score, sel: Selection): EditResult | null {
 /** Deleting the last note of an extra voice (2 to 4) in a bar (or its whole-bar rest) takes that voice out of the bar. */
 export function deleteEvent(src: Score, sel: Selection): EditResult | null {
   const loc = locate(src, sel);
+  // Bar repeats: Delete on a repeat sign takes the whole sign off.
+  if (loc && src.parts[loc.partIdx].measures[loc.measureIdx].barRepeat) return { score: clearBarRepeats(src, [sel.partId], loc.measureIdx, loc.measureIdx).score, selection: sel };
   if (!loc || loc.voice === 1) return deleteInVoice(src, sel);
   const res = editInVoice(src, sel, (score) => deleteInVoice(score, sel));
   const kept = res?.score ?? src;
@@ -1312,7 +1317,10 @@ function refit(measure: Measure, oldTime: TimeSig, newTime: TimeSig): void {
 export function setTime(src: Score, measureIdx: number, time: TimeSig): EditResult | null {
   if (measureIdx < 0 || measureIdx >= src.bars.length) return null;
   if (sameTime(timeAt(src, measureIdx), time)) return null;
-  const score = clone(src);
+  // Bar repeats: signs that would repeat a bar of another length become notes first.
+  const next = src.bars.findIndex((b, m) => m > measureIdx && b.time);
+  const linked = barTicks(timeAt(src, measureIdx)) === barTicks(time) ? src : unlinkRepeats(src, measureIdx, next < 0 ? src.bars.length : next);
+  const score = clone(linked);
   const oldTimes = score.bars.map((_, m) => barTimeAt(score, m));
   // Movements: each movement keeps its own time signature, so a movement start always carries one.
   pinMovementStarts(score);
@@ -1344,7 +1352,7 @@ export function setPickup(src: Score, ticks: number): EditResult | null {
   const full = barTicks(timeAt(src, 0));
   const len = ticks > 0 && ticks < full ? snap(ticks) : undefined;
   if (len === pickupTicks(src)) return null;
-  const score = clone(src);
+  const score = clone(unlinkRepeats(src, 0, 1));
   const oldTime = barTimeAt(score, 0);
   if (len) score.bars[0].pickup = len;
   else delete score.bars[0].pickup;

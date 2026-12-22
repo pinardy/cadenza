@@ -13,6 +13,7 @@
  *
  * Everything here is pure: each edit returns a new score.
  */
+import { playedRepeats } from './barRepeats';
 import { eventTicks } from './durations';
 import { pasteClip, posAt, endAt, absTick, rangeNotes, type Clip, type ClipNote, type Pos, type Range } from './range';
 import { capacityAt, clone, emptyMeasure, locate, uid } from './score';
@@ -55,6 +56,8 @@ export function addOssia(src: Score, hostId: string, from: number, to: number, c
   const b = Math.min(src.bars.length - 1, Math.max(from, to));
   const score = clone(src);
   const host = score.parts[hostIdx];
+  // Bar repeats: an ossia over a repeat sign starts from the notes the sign plays.
+  const sounding = copy ? playedRepeats(src).parts[hostIdx] : host;
   let ossia = ossiaPartOf(score, hostId);
   if (!ossia) {
     ossia = { id: uid(), name: `${host.name} (ossia)`, instrument: host.instrument, clef: host.clef, measures: score.bars.map(() => emptyMeasure()), ossiaOf: host.id };
@@ -64,7 +67,7 @@ export function addOssia(src: Score, hostId: string, from: number, to: number, c
   let added = false;
   for (let m = a; m <= b; m++) {
     if (ossia.measures[m]?.ossia) continue;
-    const fresh: Measure = copy ? freshIds(clone(stripForOssia(host.measures[m]))) : emptyMeasure();
+    const fresh: Measure = copy ? freshIds(clone(stripForOssia(sounding.measures[m]))) : emptyMeasure();
     ossia.measures[m] = { ...fresh, ossia: true };
     added = true;
   }
@@ -139,7 +142,9 @@ export function ossiaAsDrawn(ossia: Part, host: Part): Part {
 // --- Playback: what sounds ----------------------------------------------------------------------
 
 /** The score as it sounds: no ossias, and cue notes turned into rests. Playback and MIDI use this. */
-export function soundingScore(score: Score): Score {
+export function soundingScore(stored: Score): Score {
+  // Bar repeats: a repeat sign sounds as the bars it repeats.
+  const score = playedRepeats(stored);
   const hasCue = score.parts.some((p) => p.measures.some((m) => voicesOf(m).some((v) => v.events.some((e) => e.cue && e.pitches.length))));
   if (!hasCue && !score.parts.some(isOssia)) return score;
   const silence = (ev: NoteEvent): NoteEvent => {

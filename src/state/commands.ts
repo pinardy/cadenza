@@ -10,6 +10,7 @@ export * from './commands/history';
 export * from './commands/cursor';
 export * from './commands/notes';
 export * from './commands/marks';
+export * from './commands/barRepeats';
 export * from './commands/text';
 export * from './commands/items';
 export * from './commands/structure';

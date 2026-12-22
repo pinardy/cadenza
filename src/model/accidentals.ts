@@ -1,3 +1,4 @@
+import { sourceBar } from './barRepeats';
 import { eventTicks } from './durations';
 import { isPercussion } from './percussion';
 import { keyAlter, samePitch } from './pitch';
@@ -146,5 +147,6 @@ export function courtesyReminders(prev: Measure | undefined, cur: Measure, prevK
 /** Courtesy reminders for one staff's bar of a score (none in the first bar). */
 export function barReminders(score: Score, part: Part, m: number, prevKey: number, key: number): Set<string> {
   if (m === 0 || !part.measures[m] || isPercussion(part.instrument)) return new Set();
-  return courtesyReminders(part.measures[m - 1], part.measures[m], prevKey, key, capacityAt(score, m), capacityAt(score, m - 1));
+  // Bar repeats: after a repeat sign, the bar before is the one it repeats.
+  return courtesyReminders(part.measures[sourceBar(score, part, m - 1) ?? m - 1], part.measures[m], prevKey, key, capacityAt(score, m), capacityAt(score, m - 1));
 }

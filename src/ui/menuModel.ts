@@ -322,6 +322,11 @@ export const ACTION_LIST: MenuAction[] = [
   a('notes.ossiaRemove', 'Remove ossia', () => cmd.removeOssia(), { disabled: needSel, terms: 'ossia delete' }),
   k('beatSlashes', 'Beat slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
   k('rhythmSlashes', 'Rhythm slashes', { disabled: needSel, terms: 'slash notation rhythm section comping' }),
+  // Bar repeats
+  k('barRepeat1', 'One-bar repeat (%)', { disabled: needSel, terms: 'repeat sign percent simile measure bar same again' }),
+  k('barRepeat2', 'Two-bar repeat', { disabled: needSel, terms: 'repeat sign percent simile measure bar' }),
+  a('notes.barRepeat4', 'Four-bar repeat', () => cmd.barRepeat(4), { disabled: needSel, terms: 'repeat sign percent simile measure bar' }),
+  a('notes.writeOutRepeats', 'Write out the repeats', () => cmd.writeOutBarRepeats(), { disabled: needSel, terms: 'repeat sign percent simile expand real notes' }),
   // Stems and beams
   k('flipStem', 'Flip stem', { disabled: needSel, terms: 'stem direction up down' }),
   a('stems.up', 'Stem up', () => cmd.setStem('up'), { disabled: needSel, terms: 'stem direction' }),
@@ -560,6 +565,7 @@ export const MENUS: TopMenu[] = [
       'crossStaffDown',
       { sub: 'ossia', label: 'Ossia', items: ['notes.ossiaPassage', 'notes.ossiaEmpty', 'notes.ossiaRemove'] },
       { sub: 'slashes', label: 'Slashes', items: ['beatSlashes', 'rhythmSlashes'] },
+      { sub: 'barRepeats', label: 'Bar repeats', items: ['barRepeat1', 'barRepeat2', 'notes.barRepeat4', SEP, 'notes.writeOutRepeats'] },
       { sub: 'stemsBeams', label: 'Stems and beams', items: ['flipStem', 'stems.up', 'stems.down', 'stems.auto', SEP, 'beamStart', 'beamJoin', 'beamNone', 'beams.auto'] },
     ],
   },

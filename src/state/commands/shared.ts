@@ -10,6 +10,7 @@ import type { EditResult } from '../../model/edit';
 import { firstSelection, instrumentParts, keyAt, locate, pruneVoices } from '../../model/score';
 import { locateGrace, mainOf } from '../../model/grace';
 import { normalizeSpans } from '../../model/spans';
+import { settleBarRepeats } from '../../model/barRepeatEdits';
 import { normalizeGliss } from '../../model/gliss';
 import { setChordSymbol, setLyric, setTextMark, type TextKind } from '../../model/text';
 import { findFreeText, moveFreeText } from '../../model/freetext';
@@ -65,7 +66,8 @@ export function apply(result: EditResult | null, coalesce: string | null = null)
   const past = merge ? s.past : [...s.past, { score: s.score, selection: s.selection }].slice(-HISTORY_LIMIT);
   // An edit may have removed one end of a slur or hairpin; drop the other end too.
   // Drag items: hand offsets of marks that have gone go too.
-  const spanned = pruneOffsets(normalizeLines(normalizeSpans(result.score)));
+  // Bar repeats: a repeat sign that lost the bars it repeats becomes the notes it played.
+  const spanned = pruneOffsets(normalizeLines(normalizeSpans(settleBarRepeats(s.score, result.score))));
   const selection = validSelection(spanned, result.selection) ?? validSelection(spanned, s.selection) ?? firstSelection(spanned);
   // A glissando whose next note became a rest goes too, unless it waits on the rest at the cursor.
   const score = pruneVoices(normalizeGliss(spanned, selection), selection);

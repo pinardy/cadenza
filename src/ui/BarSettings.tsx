@@ -7,9 +7,10 @@ import { useId, useState } from 'react';
 import { displayShift } from '../model/written';
 import { keyLabel } from '../model/pitch';
 import { barNumber, clefAt, isGroupEnd, keyAt, locate, timeAt } from '../model/score';
+import { repeatWords, signAt } from '../model/barRepeats';
 import { barlineKind, barMarkers, endingRun, MARKER_LABELS, repeatTimes, type BarlineKind } from '../model/structure';
 import { barTicks, parseTimeId, timeId } from '../model/durations';
-import type { BarMarker, Clef, Score, TimeSig } from '../model/types';
+import type { BarMarker, BarRepeat, Clef, Score, TimeSig } from '../model/types';
 import { breakAt, layoutKeyOf, layoutLabel, viewLayout } from '../model/layouts';
 import { realParts } from '../model/staves';
 import {
@@ -20,12 +21,14 @@ import {
   removeClefChangeAtSelection,
   removeMarkerAtSelection,
   setBarlineAtSelection,
+  setBarRepeatAtSelection,
   setBreakAtSelection,
   setClefAtSelection,
   setEndingAtSelection,
   setKeyAtSelection,
   setRepeatTimesAtSelection,
   setTimeAtSelection,
+  writeOutBarRepeats,
 } from '../state/commands';
 import { useEditor } from '../state/store';
 
@@ -200,6 +203,7 @@ function BarStructure({ score, bar, tick, partId }: { score: Score; bar: number;
   const midBar = tick > 0;
   const changeHere = midBar && !!part.measures[bar]?.clefChanges?.some((c) => c.tick === tick);
   const markersLabel = useId();
+  const sign = signAt(part, bar);
 
   return (
     <div className="bar-structure">
@@ -309,6 +313,26 @@ function BarStructure({ score, bar, tick, partId }: { score: Score; bar: number;
               </>
             ) : null}
           </small>
+        </div>
+        {/* Bar repeats: a sign on the selected staff only */}
+        <div className="labelled bar-repeat">
+          <label className="labelled">
+            <span>Repeat sign ({staffName})</span>
+            <select className="field" value={sign?.span ?? ''} onChange={(e) => setBarRepeatAtSelection((Number(e.target.value) || null) as BarRepeat['span'] | null)}>
+              <option value="">None</option>
+              <option value="1">One bar (%)</option>
+              <option value="2">Two bars</option>
+              <option value="4">Four bars</option>
+            </select>
+          </label>
+          {sign ? (
+            <small className="bar-hint">
+              {repeatWords(score, part, bar)}.{' '}
+              <button type="button" className="link-button" onClick={() => writeOutBarRepeats()}>
+                Write out the notes
+              </button>
+            </small>
+          ) : null}
         </div>
         {/* Page layout: a system or page break after this bar, in the layout on screen (the score or this part) */}
         <label className="labelled">

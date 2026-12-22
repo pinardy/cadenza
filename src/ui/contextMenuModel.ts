@@ -78,11 +78,11 @@ export function contextNodes(kind: ContextKind): MenuNode[] {
   const body: Record<ContextKind, MenuNode[]> = {
     note: NOTE,
     chord: NOTE,
-    rest: [...CLIPBOARD, SEP, sub('letters'), sub('values'), SEP, 'edit.insertBar', 'edit.insertBars', 'edit.deleteBar'],
-    bar: ['edit.insertBar', 'addBar', 'edit.insertBars', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
+    rest: [...CLIPBOARD, SEP, sub('letters'), sub('values'), sub('barRepeats'), SEP, 'edit.insertBar', 'edit.insertBars', 'edit.deleteBar'],
+    bar: ['edit.insertBar', 'addBar', 'edit.insertBars', 'edit.deleteBar', SEP, 'notations.time', 'notations.key', sub('barlines'), sub('barRepeats'), SEP, 'layout.systemBreak', 'layout.pageBreak'],
     mark: ['ctx.editText', 'resetPosition', 'delete'],
     text: ['ctx.editText', 'resetPosition', 'delete'],
-    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), sub('stemsBeams'), SEP, 'edit.transpose', 'courtesyAccidental', sub('arrange'), 'reinput', 'resetPosition'],
+    range: [...CLIPBOARD, SEP, 'tie', 'slur', sub('articulations'), sub('stemsBeams'), SEP, 'edit.transpose', 'courtesyAccidental', sub('arrange'), sub('barRepeats'), 'reinput', 'resetPosition'],
   };
   return [...body[kind], SEP, 'ctx.properties'];
 }

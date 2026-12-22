@@ -3,7 +3,7 @@ import { locate } from '../../model/score';
 import type { VoiceNo } from '../../model/types';
 import { store } from '../store';
 import type { AbcResult } from '../../io/abc';
-import { clearPassage, copyRange, pasteClip, rangeEnds, rangeLabel, rangeSemitones, repeatRange, type Clip } from '../../model/range';
+import { clearPassage, copyWithSigns, pasteClip, rangeEnds, rangeLabel, rangeSemitones, repeatRange, type Clip } from '../../model/range';
 import { transposeScore, type Interval } from '../../model/transpose';
 import * as filters from '../../model/filters';
 import { copyFilteredLine, deleteFilteredSelection, nudgeFiltered } from './filters';
@@ -58,7 +58,7 @@ export function copySelection(): boolean {
     notify('Select some notes to copy.');
     return false;
   }
-  const clip = copyRange(store.get().score, r);
+  const clip = copyWithSigns(store.get().score, r);
   store.set({ clipboard: clip });
   writeSystemClipboard(clip);
   notify(store.get().range ? `Copied ${rangeLabel(r, store.get().score).toLowerCase()}. Select where it goes and paste.` : 'Copied the note. Select where it goes and paste.');

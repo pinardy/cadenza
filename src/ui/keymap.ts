@@ -104,6 +104,7 @@ type LayerFns = Pick<
   | 'twoNoteTremolo'
   // Guitar and rhythm section
   | 'slashes'
+  | 'barRepeat'
   // Theory tools
   | 'respell'
   | 'respellToKey'
@@ -196,6 +197,7 @@ export const FAMILIES: Record<string, string> = {
   semitone: 'Move every note of the passage a semitone (no passage: the note a step)',
   clipboard: 'Copy or cut the passage (or the selected note)',
   slashes: 'Show the bar or passage as beat slashes or rhythm slashes (again for notes); they play silent',
+  barRepeats: 'Repeat sign (%) on the bar, or on every bar of the passage: repeats the bar before, or the two bars before; again to remove it',
   // Lines and ornaments
   octaveLines: 'Octave line from the note to the next (over a passage when one is selected): 8va, 8vb, 15ma, 15mb. Again to remove it',
   mordents: 'Mordent or inverted mordent on the note; again to remove it',
@@ -316,6 +318,8 @@ export const COMMANDS: KeyCommand[] = [
   // Guitar and rhythm section: slash notation over the bar or passage (Alt+S; Alt+Shift+S keeps the rhythm).
   { id: 'beatSlashes', label: 'Beat slashes: show the bar or passage as one slash a beat (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true }], strict: true, run: (c) => c.slashes('beat') },
   { id: 'rhythmSlashes', label: 'Rhythm slashes: show the bar or passage as its rhythm with slash heads (again for notes)', group: 'Notes', family: 'slashes', keys: [{ code: 'KeyS', alt: true, shift: true }], strict: true, run: (c) => c.slashes('rhythm') },
+  { id: 'barRepeat1', label: 'One-bar repeat (%): the bar or passage repeats the bar before (again to remove it)', group: 'Notes', family: 'barRepeats', keys: [{ code: 'Digit5', alt: true }], strict: true, run: (c) => c.barRepeat(1) },
+  { id: 'barRepeat2', label: 'Two-bar repeat: two bars repeat the two before (again to remove it)', group: 'Notes', family: 'barRepeats', keys: [{ code: 'Digit5', alt: true, shift: true }], strict: true, run: (c) => c.barRepeat(2) },
   // --- Articulations: Alt + the key that carries the mark's shape: . staccato, > (Shift + .) accent, - tenuto, ^ (6) marcato.
   { id: 'staccato', label: 'Staccato on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true }], strict: true, run: (c) => c.articulation('staccato') },
   { id: 'accent', label: 'Accent on the note (or every note of the passage); again to remove it', group: 'Marks', keys: [{ code: 'Period', alt: true, shift: true }], run: (c) => c.articulation('accent') },

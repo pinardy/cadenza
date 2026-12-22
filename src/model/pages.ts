@@ -132,7 +132,8 @@ function plainRest(ev: NoteEvent): boolean {
 export function isEmptyBar(parts: Part[], m: number): boolean {
   return parts.every((p) => {
     const bar = p.measures[m];
-    return !!bar && allEvents(bar).every(plainRest);
+    // Bar repeats: a repeat sign is music, not a rest.
+    return !!bar && !bar.barRepeat && allEvents(bar).every(plainRest);
   });
 }
 
