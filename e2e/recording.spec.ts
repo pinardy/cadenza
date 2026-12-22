@@ -89,14 +89,19 @@ test('writes the notes sung into the microphone, and lets go of it', async ({ pa
   await notice(page, /^Listening/);
   const before = await heads(page);
   const listening = page.locator('.mic-bar');
-  for (const [hz, name] of [[523.25, 'C5'], [659.26, 'E5']] as const) {
+  const sung = [[523.25, 'C5'], [659.26, 'E5']] as const;
+  for (const [i, [hz, name]] of sung.entries()) {
     await page.evaluate((f) => window.__sing(f), hz);
-    await expect(listening).toContainText(name);
+    await expect(listening.locator('.mic-note')).toHaveText(name);
+    // Held until the app has taken it as a note: a sound under 60 ms is not one.
+    await expect(listening.locator('.mic-written')).toHaveText(`${i + 1} written`);
     await page.evaluate(() => window.__sing(0));
-    await page.waitForTimeout(300);
+    // The note has ended once the tuner shows nothing.
+    await expect(listening.locator('.mic-note')).toHaveText('–');
   }
   await expect.poll(() => heads(page)).toBeGreaterThan(before);
   await listening.getByRole('button', { name: 'Stop' }).click();
-  await notice(page, 'Wrote 2 notes from the microphone.');
+  // Not `notice()`: a wrong count is shown in the failure.
+  await expect(page.locator('.notice')).toContainText('Wrote 2 notes from the microphone.');
   await expect(listening).toBeHidden();
 });
