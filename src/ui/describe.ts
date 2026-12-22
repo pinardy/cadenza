@@ -3,6 +3,7 @@
  * ("Bar 3, beat 2: F sharp 5, quarter note, Violin"), spoken by ScoreAnnouncer whenever the
  * selection moves or the selected note changes.
  */
+import { repeatWords } from '../model/barRepeats';
 import { hasMovements, movementAt, movementLabel } from '../model/movements';
 import { barOffset, barTicks } from '../model/durations';
 import { drumKit, drumSoundFor, headOf } from '../model/percussion';
@@ -115,6 +116,14 @@ export function eventWords(ev: NoteEvent, part?: Part): string {
   return words.join(', ');
 }
 
+/** A rest under a bar repeat sign: "repeat of bar 1", with the marks of its own. */
+function signWords(score: Score, part: Part, m: number, ev: NoteEvent): string | null {
+  const sign = repeatWords(score, part, m);
+  if (!sign) return null;
+  const marks = eventWords(ev).split(', ').slice(1);
+  return [sign.replace(/^R/, 'r'), ...marks].join(', ');
+}
+
 export interface DescribeState {
   score: Score;
   selection: Selection | null;
@@ -147,6 +156,6 @@ export function describeSelection({ score, selection, range, item }: DescribeSta
   const grace = selection?.grace ? ev.graces?.find((g) => g.id === selection.grace) : undefined;
   const what = grace
     ? `${grace.slash ? 'grace note' : 'appoggiatura'} ${grace.pitches.map(spokenPitch).reverse().join(', ')}, before ${ev.pitches.map(spokenPitch).reverse().join(', ')}`
-    : eventWords(ev, part);
+    : (signWords(score, part, loc.measureIdx, ev) ?? eventWords(ev, part));
   return `${placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)}: ${what}, ${staffName(score.parts, loc.partIdx)}${voice}.`;
 }

@@ -59,6 +59,8 @@ import { shortName, shownStaves } from '../model/staffHiding';
 import { alignMarkLines, clearance, Skyline, type Box, type MarkItem } from './skyline';
 import { houseFonts, houseFontsReady, houseOf, spacingFactor, swapFamily, useHouse } from './house';
 import { DYNAMIC_GLYPHS } from './glyphs';
+import { signLooks, sourceBar } from '../model/barRepeats';
+import { drawRepeatSign, SIGN_NUMBER_ROOM, signRuns, type SignBox } from './barRepeats';
 import { exprTextWidth } from './text';
 import { barReminders } from '../model/accidentals';
 // --- Guitar and rhythm section ---
@@ -930,6 +932,17 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     }
     return byBar;
   });
+  // Bar repeats: each staff's repeat signs. They depend on the bars around, so they are part of the keys below.
+  const allSigns = parts.map(signLooks);
+  // The staves of one instrument share the number over a sign: it stands over the top one, clear of the barline between them.
+  const signs = allSigns.map((list, pi) => {
+    const above = parts[pi].group && parts[pi - 1]?.group === parts[pi].group ? allSigns[pi - 1] : undefined;
+    return above ? list.map((s, m) => (s && above[m]?.number === s.number ? { ...s, number: 0 } : s)) : list;
+  });
+  const signKey = (pi: number, m: number) => {
+    const s = signs[pi][m];
+    return s ? `%${s.span}.${m - s.first}.${s.number}` : '';
+  };
   const pickup = pickupTicks(score) ?? 0;
   /**
    * What a bar's notes are built from: its content and what is in force there. Performance: this is
@@ -938,9 +951,9 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const barKey = (m: number): string => {
     let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}`;
     for (const p of stored.parts) k += `|${contents.id(p.measures[m])}`;
-    for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}`;
+    for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}|${signKey(pi, m)}`;
     // Courtesy accidentals: reminders depend on the bar before.
-    if (reminders && m > 0) for (const p of parts) k += `|${contents.id(p.measures[m - 1])}|${partKey(p, m - 1)}`;
+    if (reminders && m > 0) for (const p of parts) k += `|${contents.id(p.measures[sourceBar(score, p, m - 1) ?? m - 1])}|${partKey(p, m - 1)}`;
     return k;
   };
   const naturals = new Map<string, number>();
@@ -1044,6 +1057,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     pageW,
     margin: MARGIN,
     joined: (m) => hidden.has(m),
+    together: (m) => signs.some((s) => !!s[m] && s[m].first < m),
     forced: (m) => !!breakOf(m),
     indented: (m) => showNames && isMovementStart(score, m),
   });
@@ -1118,7 +1132,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       k.push(contents.id(stored.bars[mm]));
       for (const p of stored.parts) k.push(contents.id(p.measures[mm]));
       if (mm < sys.first || mm > sys.last) continue;
-      k.push(natural[mm], mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
+      k.push(natural[mm], signs.map((_, pi) => signKey(pi, mm)).join(), mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
     }
     parts.forEach((p, pi) => {
       k.push(clefAt(p, sys.first), partKey(p, sys.first), sys.first > 0 ? partKey(p, sys.first - 1) : '', clefAt(p, sys.last + 1));
@@ -1318,6 +1332,10 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
       for (const lanes of built[mm]) if (lanes.length > 1) for (const l of lanes) for (const n of l.notes) n.renderOptions.draw = true;
       // Staves: the rests around a cue are not drawn.
       for (const lanes of built[mm]) for (const l of lanes) l.events.forEach((ev, i) => ev.cue && !ev.pitches.length && (l.notes[i].renderOptions.draw = false));
+      // Bar repeats: the rests a repeat sign stands on are not drawn; the sign is, once the staves are.
+      built[mm].forEach((lanes, g) => {
+        if (signs[g][mm]) for (const l of lanes) for (const n of l.notes) n.renderOptions.draw = false;
+      });
       const bars = vis.map((g) => built[mm][g]);
       staves.forEach((stave, pi) => {
         const top0 = stave.getYForLine(0);
@@ -1326,6 +1344,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         const tabInfo0 = spTabs[pi];
         if (tabInfo0) rels[pi].add({ x: stave.getX(), y: 0, w: stave.getWidth(), h: tabBottom(tabInfo0, 0) });
         if (end > mm) return;
+        if (signs[vis[pi]][mm]?.number) rels[pi].add({ x, y: -SIGN_NUMBER_ROOM, w: width, h: SIGN_NUMBER_ROOM });
         // Staves: an ossia over this bar stands above the staff.
         if (ossiaBar(pi, mm)) rels[pi].add({ x: stave.getX(), y: ossiaTop(stave) - top0 - 12, w: stave.getWidth(), h: 12 + OSSIA_ROOM - 20 });
         for (const l of bars[pi]) {
@@ -1595,6 +1614,21 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         firstTabs = tabStaves;
       }
     }
+    // Bar repeats: the signs, over the barlines now drawn.
+    const signBoxes = new Map<string, SignBox>();
+    sp.forEach((part, pi) => {
+      const tab = spTabs[pi];
+      for (const sign of signRuns(signs[vis[pi]], placed)) {
+        const { bars, look } = sign;
+        const stave = bars[0].staves[pi];
+        const lines = tab?.mode === 'only' ? [] : [{ top: stave.getYForLine(0), bottom: stave.getYForLine(4) }];
+        if (tab) lines.push({ top: tabTop(tab, stave.getYForLine(0)), bottom: tabBottom(tab, stave.getYForLine(0)) });
+        const eventIds = bars.flatMap((b) => voicesOf(part.measures[b.mm]).flatMap((v) => v.events.map((e) => e.id)));
+        const { box, ink } = drawRepeatSign(ctx, look, sign.x, lines, eventIds);
+        if (ink) skies[pi].add(ink);
+        for (const b of bars) signBoxes.set(`${pi}|${b.mm}`, { ...box, y: box.y + dy });
+      }
+    });
     // Slurs, string numbers and octave lines as they will be drawn, then each staff's dynamics lines, clear of all that ink
     // (under the tab staff, where there is one).
     sp.forEach((_, pi) => {
@@ -1662,6 +1696,8 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
                 ...hitBox(note, rest, voiceNo, split, on.getYForLine(0) + dy, on.getYForLine(4) + dy, dy),
                 // Guitar and rhythm section: tablature only is tapped on the tab staff.
                 ...(tabOnly && tab ? tabHitBox(tab, stave.getYForLine(0), dy) : {}),
+                // Bar repeats: the sign stands for a bar's one rest.
+                ...(events.length === 1 ? signBoxes.get(`${pi}|${mm}`) : {}),
               });
             }
             if (diagramRoom[pi] && ev.chordSymbol) diagrams.push({ pi, text: ev.chordSymbol, x: ev.measureRest ? noteStartX : note.getNoteHeadBeginX() });

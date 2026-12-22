@@ -49,6 +49,10 @@ export const ARTICULATION_GLYPHS: Record<Articulation, string> = {
   plop: '\uE5E0',
 };
 
+/** Bar repeat signs, by the bars they repeat (repeat1Bar, repeat2Bars, repeat4Bars), and the small digits over them. */
+export const REPEAT_SIGN_GLYPHS = { 1: '\uE500', 2: '\uE501', 4: '\uE502' } as const;
+export const smallNumber = (n: number): string => [...String(n)].map((d) => String.fromCharCode(0xe880 + Number(d))).join('');
+
 // --- Lines and ornaments ---
 /** Octave line labels (ottavaAlta, ottavaBassaVb, quindicesimaAlta, quindicesimaBassaMb) and arpeggio signs. */
 export const LINE_GLYPHS = {

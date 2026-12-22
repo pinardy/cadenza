@@ -444,6 +444,8 @@ export function setSlashes(src: Score, partIds: string[], from: number, to: numb
     part.measures = part.measures.map((m, i) => {
       if (i < from || i > to) return m;
       const copy = { ...m };
+      // Bar repeats: slashes in place of a repeat sign, not both.
+      if (next) delete copy.barRepeat;
       if (next) copy.slash = next;
       else delete copy.slash;
       return copy;

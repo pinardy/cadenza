@@ -8,6 +8,7 @@
  * so the score redraws as it is changed.
  */
 import { useId, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
+import { repeatWords } from '../model/barRepeats';
 import { BASE_TICKS, tupletStack } from '../model/durations';
 import { FREE_TEXT_PLACES, FREE_TEXT_STYLES, findFreeText, type FreeTextPlace, type FreeTextStyle } from '../model/freetext';
 import { findOwner, GROUP_KINDS, ITEM_LABELS, parseItemKey, verticalOnly, type ItemGroup } from '../model/offsets';
@@ -494,6 +495,20 @@ function NoteStates({ score, ev, partId }: { score: Score; ev: NoteEvent; partId
 function RestSection({ score, selection }: { score: Score; selection: Selection }) {
   const loc = locate(score, selection)!;
   const ev = loc.event;
+  const sign = repeatWords(score, score.parts[loc.partIdx], loc.measureIdx);
+  if (sign) {
+    return (
+      <Section title="Repeat sign">
+        <p className="props-where">
+          {placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)} · {staffName(score.parts, loc.partIdx)}
+        </p>
+        <Row label="Plays">
+          <span className="props-text">{sign.startsWith('Repeat of ') ? sign.slice(10).replace(/^b/, 'B') : 'Nothing: there are no bars to repeat'}</span>
+        </Row>
+        <p className="props-hint">Type a letter A to G to write a note in place of the sign.</p>
+      </Section>
+    );
+  }
   return (
     <Section title="Rest">
       <p className="props-where">

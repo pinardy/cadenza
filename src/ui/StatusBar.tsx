@@ -8,6 +8,7 @@
  */
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import type { PlayPosition } from '../audio/player';
+import { repeatWords } from '../model/barRepeats';
 import { pitchLabel } from '../model/pitch';
 import { rangeLabel, type Range } from '../model/range';
 import { barNumber, isGroupEnd, locate } from '../model/score';
@@ -57,11 +58,12 @@ export function selectionStatus({ score, selection, range, item }: Pick<StatusSt
   const grace = selection?.grace ? ev.graces?.find((g) => g.id === selection.grace) : undefined;
   const what = grace
     ? `Grace note ${grace.pitches.map(pitchLabel).join(' ')}`
-    : ev.measureRest
-      ? 'Whole-bar rest'
-      : ev.pitches.length
-        ? `${ev.pitches.map(pitchLabel).join(' ')} ${valueWords(ev.base, ev.dots)} note`
-        : `${valueWords(ev.base, ev.dots)} rest`.replace(/^./, (c) => c.toUpperCase());
+    : (repeatWords(score, score.parts[loc.partIdx], loc.measureIdx) ??
+      (ev.measureRest
+        ? 'Whole-bar rest'
+        : ev.pitches.length
+          ? `${ev.pitches.map(pitchLabel).join(' ')} ${valueWords(ev.base, ev.dots)} note`
+          : `${valueWords(ev.base, ev.dots)} rest`.replace(/^./, (c) => c.toUpperCase())));
   // The voice has its own chip beside this text (see StatusBar).
   return `${placeLabel(score, loc.measureIdx, loc.tick, ev.measureRest)} · ${what} · ${staffName(score.parts, loc.partIdx)}`;
 }

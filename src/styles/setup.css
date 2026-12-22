@@ -405,8 +405,16 @@ details:not([open]) > .setup-summary::after {
 
 /* --- Clefs and markers: the bar's marker list and mid-bar clef changes in Score setup --- */
 .bar-markers,
-.bar-clef {
+.bar-clef,
+.bar-repeat {
   grid-column: 1 / -1;
+}
+
+/* Bar repeats: "Write out the notes" is easy to tap. */
+@media (pointer: coarse) {
+  .bar-repeat .link-button {
+    min-height: 44px;
+  }
 }
 
 .bar-marker-list {

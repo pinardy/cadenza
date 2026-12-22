@@ -8,7 +8,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 ## ✨ Features
 
-- 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, quarter-tones (half sharps and flats, played and exported at true pitch), repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
+- 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, quarter-tones (half sharps and flats, played and exported at true pitch), repeats and jumps, bar repeat signs (%), lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
 - 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits (with a library of drum grooves and fills), guitar, bass and ukulele tablature and techniques, cues and ossias.
 - ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, find and replace text (lyrics, chord symbols, text marks and titles), and drag any mark into place. Undo survives reloads.
 - 🎹 **Harmony suggestions:** `Edit` → `Arrange` → `Harmonise…` suggests chords for a melody, plays them, offers others for any spot, and writes them as chord symbols or as alto, tenor and bass parts.

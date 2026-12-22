@@ -15,6 +15,7 @@ import { barNumber, capacityAt, clefAt, clefAtEnd, instrumentBlocks, pickupTicks
 import { CUE_LABEL_PREFIX, crossStaffNumber, realParts } from '../model/staves';
 import { displayKeyAt, displayScore, transpositionOf } from '../model/written';
 import { barMarkers, clefSpots, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
+import { playedRepeats, signAt, sourceBar } from '../model/barRepeats';
 import { tempoBpm } from '../model/tempo';
 import { rehearsalLabels } from '../model/textmarks';
 import type { Articulation, BarMarker, Clef, DurationBase, FreeText, GlissStyle, GraceNote, Lyric, NoteEvent, Part, Pitch, Score, VoiceNo } from '../model/types';
@@ -402,7 +403,7 @@ function attributesXml(score: Score, m: number, block: Part[], unit: number): st
 }
 
 /** One MusicXML part: a single staff, or the braced staves of one instrument. */
-function partXml(score: Score, block: Part[], bi: number, unit: number): string {
+function partXml(score: Score, block: Part[], bi: number, unit: number, written: Part[]): string {
   let xml = `  <part id="P${bi + 1}">\n`;
   const perc = percPart(block[0].instrument, bi);
   // Each staff's voices in order, for ties and tuplet brackets that cross barlines. A bar without
@@ -434,6 +435,7 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
     xml += leftBarlineXml(score, m);
     xml += attributesXml(score, m, block, unit);
     xml += slashStyleXml(block, m);
+    xml += repeatStyleXml(score, written, m);
     if (bi === 0) xml += markerXml(score, m, true);
     const rehearsal = rehearsals.get(m);
     if (bi === 0 && rehearsal) {
@@ -451,7 +453,7 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
         xml += freeTextXml(t, block.length > 1 && si >= 0 ? si + 1 : null, unit);
       }
     }
-    let written = false;
+    let begun = false;
     block.forEach((part, si) => {
       const staff = block.length > 1 ? si + 1 : null;
       const direction = (inner: string) =>
@@ -462,8 +464,8 @@ function partXml(score: Score, block: Part[], bi: number, unit: number): string 
           cursor[si][vi] += 1;
           return;
         }
-        if (written) xml += `      <backup><duration>${cap / unit}</duration></backup>\n`;
-        written = true;
+        if (begun) xml += `      <backup><duration>${cap / unit}</duration></backup>\n`;
+        begun = true;
         const lane = flat[si][vi];
         const before = lane[cursor[si][vi] - 1];
         const accidentals = barAccidentals(events, displayKeyAt(score, part, m, false), before?.tie ? before.pitches : []);
@@ -532,10 +534,12 @@ function transposeXml(instrumentId: string): string {
 
 /** MusicXML holds written pitch for transposing instruments (the score itself stores sounding pitch). */
 export function toMusicXml(stored: Score, movement?: { number: number; title: string }): string {
-  const score = displayScore(stored, false);
+  const shown = displayScore(stored, false);
+  // Bar repeats: MusicXML has both the sign and the notes it stands for.
+  const score = playedRepeats(shown, true);
   // Guitar and rhythm section: frets for the notes of tab staves, from the sounding pitches.
   tabFrets = new Map();
-  for (const part of stored.parts) {
+  for (const part of playedRepeats(stored).parts) {
     if (!tabMode(part)) continue;
     const tuning = tuningOf(part);
     for (const measure of part.measures) for (const v of VOICES) for (const ev of voiceEvents(measure, v) ?? []) if (ev.pitches.length) tabFrets.set(ev.id, fretEvent(ev, tuning));
@@ -568,7 +572,7 @@ export function toMusicXml(stored: Score, movement?: { number: number; title: st
   });
   xml += '  </part-list>\n';
   partBlocks.forEach((block, bi) => {
-    xml += partXml(score, block, bi, unit);
+    xml += partXml(score, block, bi, unit, block.map((p) => shown.parts.find((q) => q.id === p.id) ?? p));
   });
   return `${xml}</score-partwise>\n`;
 }
@@ -703,6 +707,23 @@ function slashStyleXml(block: Part[], m: number): string {
   });
   return inner ? `      <attributes>${inner}</attributes>
 ` : '';
+}
+
+// --- Bar repeats -------------------------------------------------------------------------------------
+
+/** <measure-style><measure-repeat>: where bars shown as repeat signs start on each staff, and the first bar after them. */
+function repeatStyleXml(score: Score, block: Part[], m: number): string {
+  const at = (part: Part, bar: number) => (sourceBar(score, part, bar) === null ? undefined : signAt(part, bar)?.span);
+  let inner = '';
+  block.forEach((part, si) => {
+    const now = at(part, m);
+    const before = at(part, m - 1);
+    if (now === before) return;
+    const number = block.length > 1 ? ` number="${si + 1}"` : '';
+    if (before) inner += `<measure-style${number}><measure-repeat type="stop"/></measure-style>`;
+    if (now) inner += `<measure-style${number}><measure-repeat type="start"${now > 1 ? ` slashes="${now}"` : ''}>${now}</measure-repeat></measure-style>`;
+  });
+  return inner ? `      <attributes>${inner}</attributes>\n` : '';
 }
 
 // --- Lines and ornaments -----------------------------------------------------------------------------

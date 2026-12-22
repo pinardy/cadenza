@@ -139,6 +139,8 @@ function legacy(e: KeyboardEvent, c: CommandLayer, onHelp: () => void): boolean 
   else if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyP') cmd.pedal();
   // Guitar and rhythm section: slashes.
   else if (e.altKey && !mod && e.code === 'KeyS') cmd.slashes(e.shiftKey ? 'rhythm' : 'beat');
+  // Bar repeats.
+  else if (e.altKey && !mod && e.code === 'Digit5') cmd.barRepeat(e.shiftKey ? 2 : 1);
   else if (e.altKey && !mod && key === 'Enter') e.shiftKey ? cmd.respellToKey() : cmd.respell();
   else if (mod && !e.shiftKey && !e.altKey && lower === 'l') cmd.startText('lyric');
   else if (mod && !e.shiftKey && !e.altKey && lower === 'k') cmd.startText('chord');
@@ -305,6 +307,8 @@ const DOCUMENTED: [label: string, e: () => KeyboardEvent, ctx: Partial<Ctx>, exp
   ['Alt+T', () => press('t', { alt: true }, '†'), {}, ['twoNoteTremolo()']],
   ['Alt+S', () => press('s', { alt: true }, 'ß'), {}, ['slashes("beat")']],
   ['Alt+Shift+S', () => press('s', { alt: true, shift: true }, 'Í'), {}, ['slashes("rhythm")']],
+  ['Alt+5', () => press('5', { alt: true }, '∞'), {}, ['barRepeat(1)']],
+  ['Alt+Shift+5', () => press('5', { alt: true, shift: true }, 'ﬁ'), {}, ['barRepeat(2)']],
   // Theory tools
   ['Ctrl+Alt+B', () => press('b', { ctrl: true, alt: true }), {}, ['startText("figured")']],
   ['Ctrl+Alt+R', () => press('r', { ctrl: true, alt: true }), {}, ['startText("roman")']],

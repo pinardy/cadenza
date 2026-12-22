@@ -329,6 +329,8 @@ export interface Measure {
   // --- Guitar and rhythm section ---
   /** Shown as slashes (see guitar.ts): one per beat, or the bar's rhythm with slash noteheads. Plays silent. */
   slash?: SlashKind;
+  /** Part of a bar repeat sign (%): the bar holds rests, and plays what the bars before it play (see barRepeats.ts). */
+  barRepeat?: BarRepeat;
   // --- Staves: ossia ---
   /** In an ossia part (Part.ossiaOf): this bar of the ossia is shown above its staff. */
   ossia?: boolean;
@@ -339,6 +341,12 @@ export interface Measure {
 
 /** Slash notation for rhythm-section charts: 'beat' slashes, or 'rhythm' slashes that keep the rhythm. */
 export type SlashKind = 'beat' | 'rhythm';
+
+/** A bar of a repeat sign that repeats the `span` bars before it: this is its bar number `at`, from 0. */
+export interface BarRepeat {
+  span: 1 | 2 | 4;
+  at: number;
+}
 
 /** A fretted part's tablature: under the notation staff ('with'), or in place of it ('only'). */
 export type TabMode = 'with' | 'only';
