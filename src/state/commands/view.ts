@@ -1,4 +1,5 @@
 /** What is on screen: modes and panels, zoom, the view shown, page layout, printing and engraving settings. */
+import { offerUndo } from './history';
 import { firstSelection, instrumentBlocks } from '../../model/score';
 import type { Score, HouseStyleId, SpacingId } from '../../model/types';
 import { clampKeypadHeight, clampPanelWidth, store } from '../store';
@@ -119,12 +120,16 @@ export function setViewStaffSize(size: StaffSizeId | null): void {
 
 /** Put the moved systems and staves of the view on screen back. */
 export function resetViewLayout(): void {
+  const before = store.get().score;
   if (!editLayout((score, key) => layouts.resetLayout(score, key))) notify('Nothing has been moved in this layout.');
+  else offerUndo('Layout reset.', before);
 }
 
 /** Take away every system and page break of the view on screen. */
 export function clearViewBreaks(): void {
+  const before = store.get().score;
   if (!editLayout((score, key) => layouts.clearLayoutBreaks(score, key))) notify('This layout has no breaks.');
+  else offerUndo('Breaks cleared.', before);
 }
 
 /** What engraving needs to draw one view: its layout and staff size. */

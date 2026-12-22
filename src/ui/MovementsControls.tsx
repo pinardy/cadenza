@@ -105,9 +105,11 @@ export function MovementsControls() {
       )}
       <div className="row wrap">
         <button type="button" className="btn" onClick={addMovementAfterSelection}>
+          <Icon name="plus" size={16} />
           New movement after this bar
         </button>
         <button type="button" className="btn" onClick={addMovementAtEnd}>
+          <Icon name="plus" size={16} />
           New movement at the end
         </button>
       </div>
@@ -115,10 +117,12 @@ export function MovementsControls() {
         <>
           <div className="row wrap">
             <button type="button" className="btn" onClick={() => playMovement()}>
+              <Icon name="play" size={16} />
               Play this movement from the start
             </button>
             {!embedded && (
               <button type="button" className="btn" onClick={() => void exportMovementMusicXml()}>
+                <Icon name="exportOut" size={16} />
                 Export this movement as MusicXML
               </button>
             )}

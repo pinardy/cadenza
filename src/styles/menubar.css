@@ -249,7 +249,7 @@
 
 .palette-option {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+  grid-template-columns: 18px minmax(0, auto) minmax(0, 1fr) auto;
   align-items: baseline;
   gap: 10px;
   padding: 7px 10px;
@@ -448,4 +448,13 @@
 .mglyph-sign {
   font-size: 24px;
   transform: translateY(9px);
+}
+
+/* Command search: the same pictures as the menus. */
+.palette-icon {
+  align-self: center;
+}
+
+.palette-option.is-active .palette-icon {
+  color: inherit;
 }

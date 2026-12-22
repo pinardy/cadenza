@@ -115,8 +115,8 @@ type Overlay = 'none' | 'new' | 'setup' | 'help' | 'library' | 'practice' | 'tra
 function Notice() {
   const notice = useEditor((s) => s.notice);
   useEffect(() => {
-    if (!notice || notice.kind === 'error' || notice.actions?.length) return;
-    const timer = window.setTimeout(dismissNotice, 7000);
+    if (!notice || notice.kind === 'error' || (notice.actions?.length && !notice.brief)) return;
+    const timer = window.setTimeout(dismissNotice, notice.brief ? 10000 : 7000);
     return () => window.clearTimeout(timer);
   }, [notice]);
   if (!notice) return null;
@@ -127,7 +127,7 @@ function Notice() {
         <button
           key={a.label}
           type="button"
-          className={i === 0 ? 'btn btn-primary notice-action' : 'btn notice-action'}
+          className={i === 0 && !notice.brief ? 'btn btn-primary notice-action' : 'btn notice-action'}
           onClick={() => {
             dismissNotice();
             a.run();

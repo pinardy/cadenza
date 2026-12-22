@@ -531,3 +531,15 @@
     filter: brightness(1.12);
   }
 }
+
+/* Why the menu command under the focus is greyed out. */
+.status-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 26px;
+  color: var(--brass);
+  font-weight: 600;
+}

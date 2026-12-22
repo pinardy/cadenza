@@ -31,6 +31,11 @@
     display: flex;
   }
 
+  /* A button stays a row of icon and word (`revert` alone would make it a block of text that wraps). */
+  .tool.wide-only {
+    display: inline-flex;
+  }
+
   .tool-labelled .wide-only {
     display: inline;
   }
@@ -215,5 +220,22 @@
 @media (min-width: 900px) and (max-width: 1279.98px) {
   .topbar .tool-labelled > span {
     display: none;
+  }
+}
+
+/* Tablets and other touch screens with the wide top bar: each button's word sits under its icon
+ * (Scores, Pencil, Versions, Perform, Setup), so every word fits whatever the width. */
+@media (min-width: 900px) and (pointer: coarse) {
+  .topbar .tool-labelled {
+    flex-direction: column;
+    gap: 2px;
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .topbar .tool-labelled > span {
+    display: inline;
   }
 }

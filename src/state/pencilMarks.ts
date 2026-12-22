@@ -7,7 +7,7 @@
 import { useSyncExternalStore } from 'react';
 import { layoutKeyOf } from '../model/layouts';
 import { addMark, clearMarks, hasMarks, removeMarkIds, type PencilColour, type PencilMark, type PencilStamp } from '../model/pencil';
-import { applyScore } from './commands/history';
+import { applyScore, offerUndo } from './commands/history';
 import { store } from './store';
 
 /** `write`: handwriting, strokes read as notes and rests (state/handwriting.ts), not kept as marks. */
@@ -124,6 +124,7 @@ export function clearViewMarks(): void {
   const s = store.get();
   const view = layoutKeyOf(s.score, s.view);
   if (!applyScore(clearMarks(s.score, view))) store.set({ notice: { text: 'There are no pencil marks in this view.', kind: 'info' } });
+  else offerUndo('Pencil marks cleared.', s.score);
 }
 
 /** True when the view on screen has marks of its own. */

@@ -11,6 +11,7 @@ import { hintFor, PRINT_HINT, useBindings } from './keymapStore';
 import { useMenuCtx } from './MenuBar';
 import { restoreFocus } from './Modal';
 import { paletteEntries, runAction, type AppActions, type PaletteEntry } from './menuModel';
+import { menuIcon } from './menuIcons';
 
 export function CommandPalette({ app }: { app: AppActions }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -101,6 +102,9 @@ export function CommandPalette({ app }: { app: AppActions }) {
               onPointerMove={() => i !== at && setActive(i)}
               onClick={() => run(e)}
             >
+              <span className="menubar-icon palette-icon" aria-hidden="true">
+                {menuIcon(e.id) ?? menuIcon(e.id.replace(/^key\./, ''))}
+              </span>
               <span className="palette-label">{e.label}</span>
               <span className="palette-path">{e.disabled ? e.disabled : e.path}</span>
               {e.hint && <kbd className="palette-hint">{e.hint}</kbd>}

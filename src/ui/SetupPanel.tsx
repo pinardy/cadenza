@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 // Capo and number charts
 import { ChordViewControls, useChordViewSummary } from './ChordViewControls';
 import { clearSetupTarget, setupTarget } from './setupTarget';
@@ -73,6 +73,21 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   }, [target]);
   const midiKeyboard = useMidiKeyboard();
   const movementSummary = useMovementSummary();
+  // Search: the sections decide for themselves whether they match; this only notices when none does.
+  const [query, setQuery] = useState('');
+  const [none, setNone] = useState(false);
+  const matches = useRef(new Map<string, boolean>());
+  const filter = useMemo(
+    () => ({
+      query,
+      report: (id: string, match: boolean | null) => {
+        if (match === null) matches.current.delete(id);
+        else matches.current.set(id, match);
+        setNone(![...matches.current.values()].some(Boolean));
+      },
+    }),
+    [query],
+  );
 
   // Properties panel
   const desktop = useDesktop();
@@ -85,7 +100,10 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
 
   return (
     <Modal title="Score setup" kind="sheet" onClose={onClose}>
-      <SetupSection id="instruments" title="Instruments">
+      <SetupFilter.Provider value={filter}>
+      <input className="field setup-search" type="search" placeholder="Search setup" aria-label="Search setup" value={query} onChange={(e) => setQuery(e.target.value)} />
+      {query.trim() && none && <p className="setup-note" role="status">No setting matches “{query.trim()}”.</p>}
+      <SetupSection id="instruments" icon="piano" title="Instruments">
         <ul className="part-list">
           {parts.map((part, i) => {
             const second = isGroupEnd(parts, i);
@@ -187,6 +205,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
             ))}
           </select>
           <button type="button" className="btn" onClick={() => addInstrument(toAdd)}>
+            <Icon name="plus" size={16} />
             Add instrument
           </button>
         </div>
@@ -207,7 +226,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
       />
 
       {/* --- Title page: a dialog of its own, where all its lines can be read together --- */}
-      <SetupSection id="titlepage" title="Title page">
+      <SetupSection id="titlepage" icon="fileLines" title="Title page">
         <p className="setup-note">Title, subtitle, composer, arranger, lyricist, dedication and copyright, printed on the first page.</p>
         <div className="row wrap">
           <button
@@ -218,17 +237,18 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
               openTitlePage();
             }}
           >
+            <Icon name="fileLines" size={16} />
             Edit title page…
           </button>
         </div>
       </SetupSection>
 
       {/* --- Movements --- */}
-      <SetupSection id="movements" title="Movements" summary={movementSummary}>
+      <SetupSection id="movements" icon="list" title="Movements" summary={movementSummary}>
         <MovementsControls />
       </SetupSection>
 
-      <SetupSection id="view" title="View">
+      <SetupSection id="view" icon="eye" title="View">
         <label className="labelled">
           <span>Show</span>
           <select className="field" value={view} onChange={(e) => setView(e.target.value)}>
@@ -327,12 +347,12 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
       <GuitarSection instruments={instruments} />
 
       {/* --- Chord playback --- */}
-      <SetupSection id="chordplay" title="Chord playback" summary={chordPlaySummary(score)}>
+      <SetupSection id="chordplay" icon="chord" title="Chord playback" summary={chordPlaySummary(score)}>
         <ChordPlayControls onMixer={onMixer} />
       </SetupSection>
 
       {/* --- MIDI keyboard --- */}
-      <SetupSection id="midi" title="MIDI keyboard" summary={midiKeyboard.on ? 'On' : undefined}>
+      <SetupSection id="midi" icon="keyboard" title="MIDI keyboard" summary={midiKeyboard.on ? 'On' : undefined}>
         <p className="setup-note">Play notes on a keyboard plugged into this device. Keys pressed together write a chord.</p>
         {midiSupported() ? (
           <div className="row wrap">
@@ -342,6 +362,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
               aria-pressed={midiKeyboard.on}
               onClick={toggleMidiKeyboard}
             >
+              <Icon name="keyboard" size={16} />
               {midiKeyboard.on ? 'Turn off MIDI keyboard' : 'Use a MIDI keyboard'}
             </button>
             {midiKeyboard.status && (
@@ -357,6 +378,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
 
       {/* --- Review: comments --- */}
       <ReviewSection />
+      </SetupFilter.Provider>
     </Modal>
   );
 }
@@ -371,7 +393,7 @@ function KeyTimeSection({ desktop, onBarSettings }: { desktop: boolean; onBarSet
   const time = timeAt(score, bar);
   const shortKey = `${pretty(keyName(key))} major`;
   return (
-    <SetupSection id="keytime" title="Key and time" summary={`${shortKey}, ${timeId(time)}`}>
+    <SetupSection id="keytime" icon="barlineDouble" title="Key and time" summary={`${shortKey}, ${timeId(time)}`}>
       {desktop ? (
         <>
           <p className="setup-note">At bar {barNumber(score, bar)}. A change starts at the selected bar and runs until the next change.</p>
@@ -380,6 +402,7 @@ function KeyTimeSection({ desktop, onBarSettings }: { desktop: boolean; onBarSet
               <dt>Key signature</dt>
               <dd>{keyLabel(key)}</dd>
               <button type="button" className="btn keytime-change" aria-label="Change key signature" onClick={() => openBarDialog('key')}>
+                <Icon name="pencil" size={16} />
                 Change…
               </button>
             </div>
@@ -387,12 +410,14 @@ function KeyTimeSection({ desktop, onBarSettings }: { desktop: boolean; onBarSet
               <dt>Time signature</dt>
               <dd>{timeLabel(time)}</dd>
               <button type="button" className="btn keytime-change" aria-label="Change time signature" onClick={() => openBarDialog('time')}>
+                <Icon name="pencil" size={16} />
                 Change…
               </button>
             </div>
           </dl>
           <div className="keytime-more">
             <button type="button" className="btn" onClick={onBarSettings}>
+              <Icon name="panelRight" size={16} />
               Open bar settings
             </button>
             <p className="setup-note">Barlines, repeats, endings, clef changes and breaks, in the Properties panel beside the score.</p>
@@ -430,7 +455,7 @@ function GuitarSection({ instruments }: { instruments: Score['parts'] }) {
   const tabs = fretted.filter((p) => p.tab).length;
   const summary = [useChordViewSummary(), tabs ? `Tablature on ${tabs}` : ''].filter(Boolean).join(', ');
   return (
-    <SetupSection id="guitar" title="Guitar and chord charts" summary={summary || undefined}>
+    <SetupSection id="guitar" icon="textT" title="Guitar and chord charts" summary={summary || undefined}>
       <ChordViewControls />
       <h3 className="setup-subhead">Tablature and diagrams</h3>
       <p className="setup-note">
@@ -506,7 +531,7 @@ function ReviewSection() {
   const author = useReview((s) => s.author);
   const printComments = useReview((s) => s.printComments);
   return (
-    <SetupSection id="review" title="Comments" summary={author ? initials(author) : undefined}>
+    <SetupSection id="review" icon="comment" title="Comments" summary={author ? initials(author) : undefined}>
       <label className="labelled">
         <span>Your name</span>
         <input className="field" value={author} placeholder="Name or initials" autoComplete="name" onChange={(e) => setReview({ author: e.target.value })} />
@@ -538,7 +563,7 @@ function DrumMapSection() {
   if (!part || !kit) return null;
   const place = (s: DrumSound) => (kit.lines === 1 ? 'on the line' : `${s.step}${s.octave}`);
   return (
-    <SetupSection id="drums" title={`Drum map (${part.name})`}>
+    <SetupSection id="drums" icon="drum" title={`Drum map (${part.name})`}>
       <p className="setup-note">Tap a sound to write it at the cursor. Letters A to G write the sound at that place on the staff.</p>
       <ul className="drum-map">
         {kit.sounds.map((s, i) => (
@@ -559,17 +584,42 @@ function DrumMapSection() {
   );
 }
 
-function SetupSection({ id, title, summary, children }: { id: string; title: string; summary?: string; children: ReactNode }) {
+/** What is typed in the search box at the top of Score setup ('' when nothing is). */
+const SetupFilter = createContext<{ query: string; report: (id: string, match: boolean | null) => void }>({ query: '', report: () => {} });
+
+/** Whether every word of `query` is somewhere in `text`. */
+export const setupMatches = (text: string, query: string): boolean => {
+  const hay = text.toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w));
+};
+
+function SetupSection({ id, icon, title, summary, children }: { id: string; icon: string; title: string; summary?: string; children: ReactNode }) {
+  const filter = useContext(SetupFilter);
+  const query = filter.query.trim();
+  const box = useRef<HTMLDetailsElement>(null);
+  // Searching: a section whose heading or settings name what was typed opens, the others step aside.
+  const [match, setMatch] = useState(true);
+  useEffect(() => {
+    const found = !query || setupMatches(`${title} ${box.current?.textContent ?? ''}`, query);
+    setMatch(found);
+    filter.report(id, found);
+    return () => filter.report(id, null);
+  }, [filter, query, title, id]);
   return (
     <details
+      ref={box}
       className="setup-section"
       data-section={id}
-      open={sectionOpen[id] ?? false}
+      hidden={!!query && !match}
+      open={query ? match : (sectionOpen[id] ?? false)}
       onToggle={(e) => {
-        sectionOpen[id] = e.currentTarget.open;
+        if (!query) sectionOpen[id] = e.currentTarget.open;
       }}
     >
       <summary className="setup-summary">
+        <span className="setup-summary-icon" aria-hidden="true">
+          <Icon name={icon} size={20} />
+        </span>
         <h3>{title}</h3>
         {summary && <span className="setup-summary-note">{summary}</span>}
       </summary>
@@ -617,9 +667,11 @@ function ViewLayoutControls() {
       {!isPart && <HideEmptyControls />}
       <div className="row wrap">
         <button type="button" className="btn" onClick={resetViewLayout} disabled={!moved}>
+          <Icon name="restore" size={16} />
           Reset layout
         </button>
         <button type="button" className="btn" onClick={clearViewBreaks} disabled={!breaks}>
+          <Icon name="erase" size={16} />
           Remove breaks{breaks ? ` (${breaks})` : ''}
         </button>
       </div>
