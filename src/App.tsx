@@ -36,7 +36,7 @@ import { useVideo } from './state/video';
 // Bundle size: dialogs, sheets and panels that are not on screen at first load come in chunks of
 // their own, fetched when first opened (the service worker precaches them for offline use).
 const NewScoreDialog = lazy(() => import('./ui/Dialogs').then((m) => ({ default: m.NewScoreDialog })));
-const HelpDialog = lazy(() => import('./ui/Dialogs').then((m) => ({ default: m.HelpDialog })));
+const HelpDialog = lazy(() => import('./ui/HelpDialog').then((m) => ({ default: m.HelpDialog })));
 const SetupPanel = lazy(() => import('./ui/SetupPanel').then((m) => ({ default: m.SetupPanel })));
 const LibrarySheet = lazy(() => import('./ui/LibrarySheet').then((m) => ({ default: m.LibrarySheet })));
 const PracticePanel = lazy(() => import('./ui/PracticePanel').then((m) => ({ default: m.PracticePanel })));

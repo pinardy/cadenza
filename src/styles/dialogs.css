@@ -1241,3 +1241,59 @@ button.inst-family-head[aria-expanded='true']::after {
 .news-item .btn {
   min-height: 40px;
 }
+
+/* Help: search, three tabs, and what each holds. */
+.help-search {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.help-tabs {
+  margin-bottom: 12px;
+}
+
+.help-panel {
+  min-height: 300px;
+}
+
+.help-tour {
+  gap: 12px;
+  margin: 4px 0 12px;
+}
+
+.help-tour .setup-note {
+  margin: 0;
+}
+
+.help-part + .help-part {
+  margin-top: 14px;
+}
+
+.help-part h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
+.help-credits {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.help-credits summary {
+  width: fit-content;
+  color: var(--cobalt);
+  text-decoration: underline;
+  cursor: pointer;
+  list-style: none;
+}
+
+.help-credits summary::-webkit-details-marker {
+  display: none;
+}
+
+.help-credits .help-points {
+  margin-top: 8px;
+}
