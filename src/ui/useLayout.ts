@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { screenQuery } from './screenQuery';
 import { DESKTOP_QUERY } from './useDesktop';
 
 /**
@@ -20,18 +21,17 @@ export function layoutFor(matches: (query: string) => boolean): Layout {
   return 'phone';
 }
 
-const lists = typeof window !== 'undefined' && window.matchMedia ? new Map([DESKTOP_QUERY, WIDE_QUERY].map((q) => [q, window.matchMedia(q)])) : null;
-const queries = lists ? [...lists.values()] : [];
+const queries = new Map([DESKTOP_QUERY, WIDE_QUERY].map((q) => [q, screenQuery(q)]));
+
+function subscribe(on: () => void): () => void {
+  const offs = [...queries.values()].map((q) => q.subscribe(on));
+  return () => offs.forEach((off) => off());
+}
 
 export function useLayout(): Layout {
   return useSyncExternalStore(
-    (on) => {
-      for (const q of queries) q.addEventListener('change', on);
-      return () => {
-        for (const q of queries) q.removeEventListener('change', on);
-      };
-    },
-    () => layoutFor((query) => !!lists?.get(query)?.matches),
+    subscribe,
+    () => layoutFor((query) => !!queries.get(query)?.matches()),
     () => 'phone',
   );
 }

@@ -39,7 +39,7 @@ const bent = (score: Score): Score => nudgeQuarter(score, { partId: score.parts[
 
 describe('bar repeat signs and drum grooves', () => {
   it('counts a sign as music, and takes it off when the groove is written over it', () => {
-    const empty = newScore({ instruments: ['drumset'], bars: 8 });
+    const empty = newScore({ instruments: ['drum-kit'], bars: 8 });
     const spot = { partId: empty.parts[0].id, from: 0, to: 7 };
     const one = fillGroove(empty, { ...spot, to: 0 }, { ...DEFAULT_GROOVE, fillEvery: 0 as never })!.score;
     const signs = sign(one, 1, 3);
@@ -54,7 +54,7 @@ describe('bar repeat signs and drum grooves', () => {
   });
 
   it('plays a groove through its signs', () => {
-    const empty = newScore({ instruments: ['drumset'], bars: 4 });
+    const empty = newScore({ instruments: ['drum-kit'], bars: 4 });
     const one = fillGroove(empty, { partId: empty.parts[0].id, from: 0, to: 0 }, { ...DEFAULT_GROOVE, fillEvery: 0 as never })!.score;
     const count = buildTimeline(one).notes.length;
     expect(buildTimeline(sign(one, 1, 3)).notes).toHaveLength(count * 4);

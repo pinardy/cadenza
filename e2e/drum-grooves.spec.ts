@@ -34,6 +34,8 @@ test('adds a drum kit, previews a groove, fills the score with it and undoes it 
   await expect(groove.locator('option', { hasText: 'Jazz waltz' })).toHaveCount(0);
   await groove.selectOption('Shuffle');
   await expect(dialog.getByText('so the groove is written in triplets')).toBeVisible();
+  // The percussion clef: the build trims VexFlow's glyph table, and once cut this clef out of it.
+  await expect(page.locator('.engraving .vf-clef', { hasText: '\uE069' }).first()).toBeAttached();
   await expect(dialog.getByRole('img', { name: /^Shuffle, standard/ }).locator('.vf-notehead').first()).toBeVisible();
   // Hearing it loops until stopped.
   await dialog.getByRole('button', { name: 'Hear it' }).click();
