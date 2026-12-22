@@ -185,6 +185,10 @@ function InvertDialog({ score, range, onClose }: DialogProps) {
                 <option value={0}>Natural</option>
                 <option value={1}>Sharp</option>
                 <option value={-1}>Flat</option>
+                <option value={0.5}>Half sharp</option>
+                <option value={1.5}>Sharp and a half</option>
+                <option value={-0.5}>Half flat</option>
+                <option value={-1.5}>Flat and a half</option>
               </select>
             </label>
             <label className="labelled">

@@ -384,17 +384,25 @@ export function readAbc(text: string, options: AbcOptions = {}): AbcTune {
 
   /** Read one note's pitch at s[i]: accidentals, letter, octave marks. */
   const readPitch = (s: string, i: number): [Pitch, number] | null => {
-    const m = /^(\^\^|\^|__|_|=)?([A-Ga-g])([,']*)/.exec(s.slice(i));
+    // Quarter-tones: ^/ or ^1/2 is half a sharp, _3/2 a flat and a half.
+    const m = /^(?:(\^\^|__|=)|([\^_])(\d*\/\d*)?)?([A-Ga-g])([,']*)/.exec(s.slice(i));
     if (!m) return null;
-    const letter = m[2];
+    const letter = m[4];
     const step = letter.toUpperCase() as Step;
     let octave = letter === step ? 4 : 5;
-    for (const c of m[3]) octave += c === "'" ? 1 : -1;
-    const acc = m[1];
+    for (const c of m[5]) octave += c === "'" ? 1 : -1;
+    const acc = m[1] ?? m[2];
     const memo = `${step}${octave}`;
     let alter: number;
     if (acc) {
       alter = acc === '^^' ? 2 : acc === '^' ? 1 : acc === '__' ? -2 : acc === '_' ? -1 : 0;
+      if (m[3]) {
+        const [num, den] = m[3].split('/');
+        const size = (Number(num) || 1) / (Number(den) || 2);
+        const nearest = Math.min(2, Math.round(size * 2) / 2);
+        if (nearest !== size) warn('Microtones are rounded to the nearest quarter-tone.');
+        alter = alter * nearest || 0;
+      }
       barAccidentals.set(memo, alter);
     } else alter = barAccidentals.get(memo) ?? keyAlter(step, fifths);
     return [{ step, alter, octave }, i + m[0].length];

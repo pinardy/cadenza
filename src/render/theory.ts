@@ -4,6 +4,7 @@
  */
 import type { RenderContext, StaveNote } from './vexflow';
 import { parseFigures, parseRoman, slashed, type Figure, type FigureSign, type RomanParts } from '../model/theory';
+import { alterSign } from '../model/pitch';
 import type { NoteEvent, Part } from '../model/types';
 import { voicesOf } from '../model/voices';
 
@@ -159,8 +160,6 @@ export function drawRoman(ctx: RenderContext, text: string, x: number, y: number
 
 // --- Note names on the notes ---------------------------------------------------------------------
 
-const ACC: Record<string, string> = { '#': '♯', b: '♭', '##': '𝄪', bb: '𝄫', n: '' };
-
 /**
  * Letter names on a note's heads, for beginners: in a round head of their own (white letters on a
  * filled note, ink on a half or whole note) or just to the right of the head. Reads the drawn keys,
@@ -202,7 +201,7 @@ export function drawNoteNames(ctx: RenderContext, note: StaveNote, ev: NoteEvent
     } else {
       ctx.setFont('Instrument Sans Variable, Arial, sans-serif', space * 0.85, 'bold');
       ctx.setFillStyle('#535e72');
-      ctx.fillText(letter + (ACC[name.slice(1).toLowerCase()] ?? ''), x + w + 3, y + space * 0.3);
+      ctx.fillText(letter + alterSign(ev.pitches[i]?.alter ?? 0), x + w + 3, y + space * 0.3);
     }
   });
   ctx.closeGroup();

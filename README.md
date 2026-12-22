@@ -8,7 +8,7 @@ Write, play and print sheet music in your browser, on a computer or a phone. It 
 
 ## ✨ Features
 
-- 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
+- 🎼 **Notation:** up to four voices per staff, chords, ties, slurs, tuplets (nested too), grace notes, dynamics, articulations, ornaments, octave and trill lines, quarter-tones (half sharps and flats, played and exported at true pitch), repeats and jumps, lyrics (up to five verses), chord symbols, text, figured bass and Roman numerals.
 - 🎺 **Instruments:** 67 instruments, from harp and organ to ukulele and synth; full scores and parts with their own layouts, transposing instruments and concert pitch, piano grand staff with cross-staff notes, percussion and drum kits, guitar, bass and ukulele tablature and techniques, cues and ossias.
 - ✏️ **Editing:** keyboard (Sibelius-style, customisable) or touch keypad, on-screen piano, MIDI keyboard, live recording and microphone input. Select, copy, transpose, arrange, filter, find and replace text (lyrics, chord symbols, text marks and titles), and drag any mark into place. Undo survives reloads.
 - ▶️ **Playback:** sampled instruments, a mixer, swing, chord-symbol accompaniment, a practice mode (tempo, loops, click) and a tuner.
@@ -85,6 +85,7 @@ A score is immutable JSON: every edit makes a new copy, so undo is a list of old
 
 - PDF import reads vector PDFs only (not scans), up to 60 pages and two voices per staff; it skips cue notes, octave lines, pedalling and unboxed plain rehearsal marks, and parts with no names on hidden-staff systems are matched by clef alone. Sibelius and Finale fonts are untested.
 - Notes shorter than a 64th, and tuplets nested more than two deep.
+- Microtones finer than a quarter-tone. In MIDI export each instrument with quarter-tones takes a second channel; when a score needs more than 15, some quarter-tones are rounded down to the semitone. Tablature shows the fret below a quarter-tone.
 - No syncing between devices on its own (there is no server): move a backup file, or, in Chrome and Edge on a computer, keep the scores in a folder that a service such as Dropbox syncs. Folder sync does not carry deletions, setlists, named versions or undo history, and is only offered where the browser can write to folders (not Firefox, Safari or most phones). A link can carry a small score to another device, as a copy.
 - Microphone input reads one line at a time.
 

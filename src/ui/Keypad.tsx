@@ -109,6 +109,7 @@ export function Keypad({
   const reinput = useEditor((s) => !!s.reinput);
   const chord = useEditor((s) => s.chord);
   const showPiano = useEditor((s) => s.showPiano);
+  const quarterKeys = useEditor((s) => s.quarterKeys);
   const playing = useEditor((s) => s.playing);
   const textEntry = useEditor((s) => s.textEntry);
   // Key hints follow the keymap (src/ui/keymap.ts), so a rebinding shows on the keys too.
@@ -119,7 +120,7 @@ export function Keypad({
   const [catId, setCatId] = useState(KEYPAD[0].id);
   // Strings and Drums show only when the score has a part that uses them; a category that goes
   // (its instrument removed) falls back to Notes.
-  const categories = categoriesFor(score);
+  const categories = categoriesFor(score, quarterKeys);
   const cat = categories.find((k) => k.id === catId) ?? categories[0];
   // The name of the key just pressed, shown briefly: on touch there is no hover to reveal it.
   const [flash, setFlash] = useState<string | null>(null);

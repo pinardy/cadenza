@@ -7,7 +7,7 @@
  */
 import { BASE_TICKS, eventTicks } from './durations';
 import type { EditResult } from './edit';
-import { keyAlter, midi, samePitch, spellMidi } from './pitch';
+import { alterSign, keyAlter, midi, pitchLabel, samePitch, spellMidi } from './pitch';
 import type { Range } from './range';
 import { barCapacities, capacityAt, clone, isGroupEnd, isGroupStart, keyAt, lane, locate, timeAt } from './score';
 import type { TheoryKind } from './text';
@@ -186,10 +186,11 @@ interface Analysed {
 /**
  * A Roman numeral for the notes sounding together, in the key with `fifths` sharps (or flats),
  * read in the major key and in its relative minor; the plainer reading wins (major on a tie).
- * Null when the notes are not a chord it knows.
+ * Null when the notes are not a chord it knows, or when one is a quarter-tone (numerals name
+ * chords of semitones only).
  */
 export function suggestRoman(pitches: Pitch[], fifths: number): string | null {
-  if (pitches.length < 2) return null;
+  if (pitches.length < 2 || pitches.some((p) => !Number.isInteger(p.alter))) return null;
   const major = analyse(pitches, fifths, false);
   const minor = analyse(pitches, fifths, true);
   if (!major && !minor) return null;
@@ -336,11 +337,9 @@ export function setTheoryText(src: Score, sel: Selection, kind: TheoryKind, text
 
 // --- Note names ---------------------------------------------------------------------------------
 
-const ALTER_SIGN: Record<number, string> = { [-2]: '𝄫', [-1]: '♭', 0: '', 1: '♯', 2: '𝄪' };
-
 /** A pitch's letter name with its accidental: "F♯", "B♭", "C". */
 export function noteName(p: Pitch): string {
-  return `${p.step}${ALTER_SIGN[p.alter] ?? ''}`;
+  return `${p.step}${alterSign(p.alter)}`;
 }
 
 /** Every note (with its place) of the passage, staff by staff and voice by voice, or of the whole score. */
@@ -407,7 +406,7 @@ export function noteNamesAsLyrics(src: Score, r: Range | null, nameOf: (p: Pitch
 }
 
 /** Lyrics that are note names already (written by an earlier run): they may be written over. */
-const NAME_LIKE = /^[A-G][♯♭𝄪𝄫]?$/u;
+const NAME_LIKE = /^[A-G](?:[♯♭]½?|½[♯♭]|𝄪|𝄫)?$/u;
 
 // --- Ranges -------------------------------------------------------------------------------------
 
@@ -481,6 +480,7 @@ export const INSTRUMENT_RANGES: Record<string, [number, number]> = {
 const NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 /** A MIDI note as a name with its octave: "A7". */
 export function midiName(n: number): string {
+  if (!Number.isInteger(n)) return pitchLabel(spellMidi(n, 0));
   return `${NAMES[mod(n, 12)]}${Math.floor(n / 12) - 1}`;
 }
 
@@ -774,6 +774,8 @@ export function respellPitch(p: Pitch): Pitch {
 export function spellForKey(p: Pitch, fifths: number): Pitch {
   const n = midi(p);
   const inKey = spellMidi(n, fifths);
+  // No key signature has quarter-tones: a half sharp or half flat of a natural is the plainest there is.
+  if (!Number.isInteger(n)) return inKey;
   if (midi(inKey) === n && inKey.alter === keyAlter(inKey.step, fifths)) return inKey;
   const tonic = tonicOf(fifths, false);
   const tonicPc = mod(SEMITONES[tonic.step] + tonic.alter, 12);

@@ -25,6 +25,11 @@ export function togglePiano(): void {
   store.set({ showPiano: !store.get().showPiano });
 }
 
+/** Show the ¼ tones keys on the keypad even while the score has no quarter-tones (it shows them by itself once it has). */
+export function toggleQuarterKeys(): void {
+  store.set({ quarterKeys: !store.get().quarterKeys });
+}
+
 // --- Desktop layout: the docked side panel (View > Keypad panel) ---
 /** Show or hide the side panel with the keypad (and Properties) on desktop. */
 export function toggleSidePanel(): void {

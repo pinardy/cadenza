@@ -9,6 +9,7 @@
  */
 import type { PdfGlyph, PdfLine, PdfPage, PdfShape } from './types';
 import { isMusicFont, musicFontText, symbolOf, type Artic, type HeadType, type MetUnit, type Sym } from './symbols';
+import { accidentalName } from '../../model/accidentals';
 import { TICKS_PER_QUARTER } from '../../model/durations';
 
 // --- Staves --------------------------------------------------------------------------------------
@@ -1523,7 +1524,6 @@ function jumpSound(text: string): string {
   return '<sound fine="yes"/>';
 }
 
-const ACCIDENTAL: Record<string, string> = { '-2': 'flat-flat', '-1': 'flat', '0': 'natural', '1': 'sharp', '2': 'double-sharp' };
 
 /** A head's pitch, and its written accidental (which holds to the end of the bar). */
 function pitchOf(hd: Head, it: Chord, clef: Clef, key: number, inBar: Map<number, number>): { pitch: string; accidental: string } {
@@ -1535,7 +1535,7 @@ function pitchOf(hd: Head, it: Chord, clef: Clef, key: number, inBar: Map<number
   const alter = inBar.get(dia) ?? keyAlter(key, step);
   return {
     pitch: `<pitch><step>${STEPS[step]}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${octave}</octave></pitch>`,
-    accidental: written !== undefined ? `<accidental>${ACCIDENTAL[String(written)]}</accidental>` : '',
+    accidental: written !== undefined ? `<accidental>${accidentalName(written)}</accidental>` : '',
   };
 }
 

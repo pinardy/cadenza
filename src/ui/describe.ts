@@ -11,7 +11,17 @@ import { rangeLabel, type Range } from '../model/range';
 import { findOwner, ITEM_LABELS, parseItemKey } from '../model/offsets';
 import type { Articulation, DurationBase, Dynamic, NoteEvent, Part, Pitch, Score, Selection } from '../model/types';
 
-const ALTERS: Record<string, string> = { '-2': ' double flat', '-1': ' flat', '0': '', '1': ' sharp', '2': ' double sharp' };
+const ALTERS: Record<string, string> = {
+  '-2': ' double flat',
+  '-1.5': ' flat and a half',
+  '-1': ' flat',
+  '-0.5': ' half flat',
+  '0': '',
+  '0.5': ' half sharp',
+  '1': ' sharp',
+  '1.5': ' sharp and a half',
+  '2': ' double sharp',
+};
 
 /** "F sharp 5", "B flat 3", "C 4": pitch names as a screen reader should say them (not "F♯5"). */
 export function spokenPitch(p: Pitch): string {

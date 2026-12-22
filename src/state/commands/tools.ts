@@ -3,6 +3,7 @@ import { keyAt, locate } from '../../model/score';
 import type { Pitch, Score } from '../../model/types';
 import { store, type NoteNamesMode } from '../store';
 import { normalizeRange, rangeEach, type Range } from '../../model/range';
+import { isQuarterTone } from '../../model/quarterTones';
 import { partShift, toWritten as toWrittenFn } from '../../model/written';
 import * as theory from '../../model/theory';
 // Arrange: explode, reduce, transformations (a chunk of its own, fetched when first used)
@@ -35,6 +36,11 @@ export function suggestNumeral(): void {
   const s = store.get();
   const numeral = numeralHere();
   if (!numeral) {
+    const loc = locate(s.score, s.selection);
+    if (loc && theory.soundingAt(s.score, loc.measureIdx, loc.tick, visiblePartIds(s)).some(isQuarterTone)) {
+      notify('Chords with quarter-tones have no Roman numeral.');
+      return;
+    }
     notify('There is no chord here to name. Select a note where two or more notes sound together.');
     return;
   }

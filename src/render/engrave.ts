@@ -32,6 +32,7 @@ import {
 } from './vexflow';
 import { BASE_TICKS, barTicks, eventTicks, isCompound, tupletStack } from '../model/durations';
 import { clefCentre, diatonic, fromDiatonic, keyName, vexKey } from '../model/pitch';
+import { ACC_CODES, applyQuarterAccidentals, hasQuarterNotes } from './quarterAccidentals';
 import { guessSystems, SystemBreaker, type Sys } from './breaks';
 import { barNumber, capacityAt, clefAt, keyAt, pickupTicks, isGroupEnd, isGroupStart, readingBars, timeAt } from '../model/score';
 import { barMarkers, clefSpots, endingLabel, endingRun, MARKER_LABELS, markerAtStart } from '../model/structure';
@@ -611,18 +612,17 @@ function buildBar(score: Score, part: Part, measureIdx: number, key: number, loo
   lanes.sort((a, b) => order(a) - order(b));
   hangClefChanges(score, part, measureIdx, lanes);
   // Accidentals carry through the bar across all its voices.
-  Accidental.applyAccidentals(
-    lanes.map((l) => l.voice),
-    keyName(key),
-  );
+  if (hasQuarterNotes(lanes)) applyQuarterAccidentals(lanes, key);
+  else
+    Accidental.applyAccidentals(
+      lanes.map((l) => l.voice),
+      keyName(key),
+    );
   if (!isPercussion(part.instrument)) for (const lane of lanes) addCourtesy(lane, reminders);
   return lanes;
 }
 
 // --- Courtesy accidentals ------------------------------------------------------------------------
-
-/** VexFlow's accidental codes, by alteration. */
-const ACC_CODES: Record<string, string> = { '-2': 'bb', '-1': 'b', '0': 'n', '1': '#', '2': '##' };
 
 /** Force the accidentals the bar rules leave out where a note asks (or a reminder is due), bracketed when asked. */
 function addCourtesy(lane: BuiltLane, reminders?: Set<string>): void {

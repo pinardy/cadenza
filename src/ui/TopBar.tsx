@@ -16,7 +16,7 @@ import {
   undo,
 } from '../state/commands';
 import { exportPdfView, printScore } from '../state/commands';
-import { noteNamesAsLyrics, respell, respellToKey, runCheck } from '../state/commands';
+import { noteNamesAsLyrics, respell, respellToKey, runCheck, toggleQuarterKeys } from '../state/commands';
 import { addOssia, crossStaff, pasteAsCue, removeOssia } from '../state/commands';
 // Filters and templates
 import { openFilter } from '../state/commands';
@@ -110,6 +110,7 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
   const hasTarget = useEditor((s) => !!s.selection || !!s.range);
   const hasClip = useEditor((s) => !!s.clipboard);
   const reinputOn = useEditor((s) => !!s.reinput);
+  const quarterKeys = useEditor((s) => s.quarterKeys);
   // Pencil marks
   const pencilOn = usePencil((s) => s.on);
   const pencilHidden = usePencil((s) => s.hidden);
@@ -267,6 +268,8 @@ function FileMenu({ onNew, onSetup, onHelp, onLibrary, onTranspose, onKeys, onMi
               {item('Respell', respell, hint('respell'))}
               {item('Respell for key', respellToKey, hint('respellForKey'))}
               {item('Add note names as lyrics', noteNamesAsLyrics)}
+              {/* Quarter-tones: this is also how they are found on a phone. */}
+              {item(quarterKeys ? 'Hide quarter-tone keys' : 'Show quarter-tone keys', toggleQuarterKeys)}
             </>
           ))}
           {group('staves', 'Cues, ossias and cross-staff', hasTarget ? (

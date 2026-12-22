@@ -80,6 +80,15 @@ function smufl(cp: number): Sym | null {
       return { k: 'acc', alter: 2 };
     case 0xe264:
       return { k: 'acc', alter: -2 };
+    // Quarter-tones (Stein-Zimmermann)
+    case 0xe280:
+      return { k: 'acc', alter: -0.5 };
+    case 0xe281:
+      return { k: 'acc', alter: -1.5 };
+    case 0xe282:
+      return { k: 'acc', alter: 0.5 };
+    case 0xe283:
+      return { k: 'acc', alter: 1.5 };
     case 0xe1e7:
       return { k: 'dot' };
     case 0xe000:
@@ -156,7 +165,7 @@ function emmentaler(name: string): Sym | null {
   if (/^rests\.M2o?$/.test(name)) return { k: 'rest', base: 'lg' };
   if ((m = name.match(/^clefs\.(G|F|C|percussion)(_change)?$/))) return { k: 'clef', sign: m[1] as 'G' | 'F' | 'C' | 'percussion', octave: 0 };
   if ((m = name.match(/^flags\.[ud]([3-6])$/))) return { k: 'flag', beams: Number(m[1]) - 2 };
-  const acc: Record<string, number> = { 'accidentals.sharp': 1, 'accidentals.flat': -1, 'accidentals.natural': 0, 'accidentals.doublesharp': 2, 'accidentals.flatflat': -2 };
+  const acc: Record<string, number> = { 'accidentals.sharp': 1, 'accidentals.flat': -1, 'accidentals.natural': 0, 'accidentals.doublesharp': 2, 'accidentals.flatflat': -2, 'accidentals.sharp.slashslash.stem': 0.5, 'accidentals.sharp.slashslash.stemstemstem': 1.5, 'accidentals.mirroredflat': -0.5, 'accidentals.mirroredflat.flat': -1.5 };
   if (name in acc) return { k: 'acc', alter: acc[name] };
   if (name === 'dots.dot') return { k: 'dot' };
   if (name === 'timesig.C44') return { k: 'timesym', symbol: 'common' };

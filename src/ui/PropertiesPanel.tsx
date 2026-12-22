@@ -309,6 +309,11 @@ const ACCIDENTALS = [
   { id: '0', label: 'Natural ♮' },
   { id: '1', label: 'Sharp ♯' },
   { id: '2', label: 'Double sharp 𝄪' },
+  // Quarter-tones, after the everyday ones.
+  { id: '0.5', label: 'Half sharp ½♯' },
+  { id: '1.5', label: 'Sharp and a half ♯½' },
+  { id: '-0.5', label: 'Half flat ½♭' },
+  { id: '-1.5', label: 'Flat and a half ♭½' },
 ];
 
 const ARTICULATIONS: { id: Articulation; label: string; sign: string }[] = [

@@ -8,6 +8,7 @@ import { guessInstrument, instrumentFromName, type Transposition } from '../mode
 import { drumEntry, drumKit, drumSoundFor, guessPercussion, pitchForGm, soundForGm, type DrumKit } from '../model/percussion';
 import { concertKeyOf, displayScore, isOctaveOnly, partToConcert, transpositionOf, useConcertClef } from '../model/written';
 import { tidyEngraving } from '../model/stems';
+import { quarterAlter } from '../model/accidentals';
 import { clampKey } from '../model/pitch';
 import { clone, emptyMeasure, instrumentBlocks, pickupTicks, timeAt, uid } from '../model/score';
 import { EXTRA_VOICES, setVoiceEvents, VOICES } from '../model/voices';
@@ -140,7 +141,8 @@ function readPitch(el: Element): Pitch {
   }
   return {
     step: (text(el, 'step') ?? 'C') as Step,
-    alter: Math.max(-2, Math.min(2, Math.round(num(el, 'alter') ?? 0))),
+    // Semitones, or halves for quarter-tones (finer microtones go to the nearest one).
+    alter: Math.max(-2, Math.min(2, Math.round((num(el, 'alter') ?? 0) * 2) / 2)) || 0,
     octave: num(el, 'octave') ?? 4,
   };
 }
@@ -170,6 +172,9 @@ function notePitch(note: Element, pitchEl: Element, perc: PercRead | null): Pitc
   if (head) pitch.head = head;
   // Courtesy accidentals: one in parentheses, brackets or editorial is bracketed; a cautionary one is forced to show.
   const acc = child(note, 'accidental');
+  // Quarter-tones: some files name the accidental but leave the fraction out of <alter>.
+  const quarter = quarterAlter(acc?.textContent?.trim());
+  if (quarter !== undefined && Number.isInteger(pitch.alter)) pitch.alter = quarter;
   if (acc && ['parentheses', 'bracket', 'editorial'].some((a) => acc.getAttribute(a) === 'yes')) pitch.courtesy = 'bracketed';
   else if (acc?.getAttribute('cautionary') === 'yes') pitch.courtesy = 'show';
   if (!perc) return pitch;

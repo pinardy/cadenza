@@ -298,6 +298,18 @@ export const ACTION_LIST: MenuAction[] = [
   k('sharp', 'Sharp', { disabled: needSel, terms: 'accidental' }),
   k('flat', 'Flat', { disabled: needSel, terms: 'accidental' }),
   k('natural', 'Natural', { disabled: needSel, terms: 'accidental' }),
+  // Quarter-tones
+  ...(
+    [
+      [0.5, 'Half sharp'],
+      [1.5, 'Sharp and a half'],
+      [-0.5, 'Half flat'],
+      [-1.5, 'Flat and a half'],
+    ] as const
+  ).map(([alter, label]) => a(`accidental.${alter}`, label, () => cmd.accidental(alter), { disabled: needSel, terms: 'accidental quarter tone quartertone microtone three quarter' })),
+  k('quarterUp', 'Up a quarter-tone', { disabled: needSel, terms: 'pitch raise microtone quartertone' }),
+  k('quarterDown', 'Down a quarter-tone', { disabled: needSel, terms: 'pitch lower microtone quartertone' }),
+  a('view.quarterKeys', 'Quarter-tone keys', () => cmd.toggleQuarterKeys(), { checked: (c) => c.s.quarterKeys, terms: 'keypad half sharp flat microtone', detail: 'Keep the ¼ tones keys on the keypad. They show by themselves once the score has a quarter-tone.' }),
   // Courtesy accidentals
   k('courtesyAccidental', 'Courtesy accidental', { disabled: needSel, terms: 'cautionary reminder brackets parentheses show accidental', detail: 'Always show the accidental, then in brackets, then only where needed' }),
   k('voice1', 'Voice 1', { terms: 'voices layer' }),
@@ -548,7 +560,7 @@ export const MENUS: TopMenu[] = [
       { sub: 'chordLetters', label: 'Add to chord', items: ids('chord.', ['a', 'b', 'c', 'd', 'e', 'f', 'g']) },
       { sub: 'intervals', label: 'Add interval', items: [...ids('interval.', INTERVALS.map(String)), SEP, ...ids('intervalBelow.', INTERVALS.map(String))] },
       { sub: 'values', label: 'Duration', items: [...ids('value.', ['w', 'h', 'q', '8', '16', '32', '64']), SEP, 'dot', 'rest'] },
-      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, 'semitoneUp', 'semitoneDown'] },
+      { sub: 'accidentals', label: 'Accidental', items: ['sharp', 'flat', 'natural', 'courtesyAccidental', SEP, ...ids('accidental.', ['0.5', '1.5', '-0.5', '-1.5']), 'view.quarterKeys', SEP, 'semitoneUp', 'semitoneDown', 'quarterUp', 'quarterDown'] },
       { sub: 'pitch', label: 'Pitch', items: ['stepUp', 'stepDown', 'octaveUp', 'octaveDown'] },
       { sub: 'voices', label: 'Voice', items: ['voice1', 'voice2', 'voice3', 'voice4'] },
       { sub: 'tuplets', label: 'Tuplet', items: ['triplet', ...ids('tuplet.', ['2', '4', '5', '6', '7', '9']), SEP, 'nestTriplet'] },

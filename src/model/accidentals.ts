@@ -6,7 +6,7 @@ import { capacityAt, clone, locate } from './score';
 import type { Courtesy, Measure, NoteEvent, Part, Pitch, Score, Selection } from './types';
 import { voiceEvents, voicesOf } from './voices';
 
-type AccidentalName = 'sharp' | 'flat' | 'natural' | 'double-sharp' | 'flat-flat';
+type AccidentalName = 'sharp' | 'flat' | 'natural' | 'double-sharp' | 'flat-flat' | 'quarter-sharp' | 'quarter-flat' | 'three-quarters-sharp' | 'three-quarters-flat';
 
 const NAMES: Record<string, AccidentalName> = {
   '-2': 'flat-flat',
@@ -14,11 +14,22 @@ const NAMES: Record<string, AccidentalName> = {
   '0': 'natural',
   '1': 'sharp',
   '2': 'double-sharp',
+  // Quarter-tones
+  '0.5': 'quarter-sharp',
+  '-0.5': 'quarter-flat',
+  '1.5': 'three-quarters-sharp',
+  '-1.5': 'three-quarters-flat',
 };
 
 /** The MusicXML name of the accidental for an alteration (natural for none). */
 export function accidentalName(alter: number): AccidentalName {
   return NAMES[String(alter)] ?? 'natural';
+}
+
+/** The alteration of a MusicXML quarter-tone accidental name; undefined for any other name. */
+export function quarterAlter(name: string | null | undefined): number | undefined {
+  const found = Object.entries(NAMES).find(([alter, n]) => n === name && !Number.isInteger(Number(alter)));
+  return found && Number(found[0]);
 }
 
 /**
