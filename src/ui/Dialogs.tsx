@@ -261,6 +261,7 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       title: 'Lyrics, chords and text',
       points: [
         `Lyrics${keyOf('lyrics')} and chord symbols${keyOf('chordSymbol')} are on the keypad’s Text keys. Select a note, then type; each word or chord moves you on.`,
+        'Score setup, under Guitar and chord charts, shows chords as capo shapes, numbers (1, 4, 5) or Roman numerals, and finds the easiest capo.',
         'Lyrics have up to five verses: pick one above the box.',
         `Text also has tempo text, expression text, rehearsal marks and fingering${keyOf('fingering')} (for any instrument, piano too). Rit. and accel. change the speed until the next tempo text.`,
         touch

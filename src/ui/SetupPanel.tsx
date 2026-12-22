@@ -1,4 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+// Capo and number charts
+import { ChordViewControls, useChordViewSummary } from './ChordViewControls';
+import { clearSetupTarget, setupTarget } from './setupTarget';
 // --- Chord playback ---
 import { ChordPlayControls } from './ChordPlaySection';
 import { CHORD_STYLES, chordPlaySettings } from '../model/chordplay';
@@ -51,6 +54,22 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   const noteNames = useEditor((s) => s.noteNames);
   const page = useEditor((s) => s.page);
   const [toAdd, setToAdd] = useState('piano');
+  // Opened by a command for one section (Capo…): that one is unfolded and brought into view.
+  const [target] = useState(() => {
+    const id = setupTarget();
+    if (id) sectionOpen[id] = true;
+    return id;
+  });
+  useEffect(() => {
+    clearSetupTarget();
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      const section = document.querySelector<HTMLElement>(`.setup-section[data-section="${target}"]`);
+      section?.scrollIntoView({ block: 'start' });
+      section?.querySelector<HTMLElement>('summary')?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   const midiKeyboard = useMidiKeyboard();
   const movementSummary = useMovementSummary();
 
@@ -391,8 +410,11 @@ function GuitarSection({ instruments }: { instruments: Score['parts'] }) {
   const shown = instruments.filter((p) => isFretted(p.instrument) || p.chordDiagrams);
   const others = instruments.filter((p) => !isFretted(p.instrument) && !p.chordDiagrams);
   const tabs = fretted.filter((p) => p.tab).length;
+  const summary = [useChordViewSummary(), tabs ? `Tablature on ${tabs}` : ''].filter(Boolean).join(', ');
   return (
-    <SetupSection id="guitar" title="Guitar and chord charts" summary={tabs ? `Tablature on ${tabs}` : undefined}>
+    <SetupSection id="guitar" title="Guitar and chord charts" summary={summary || undefined}>
+      <ChordViewControls />
+      <h3 className="setup-subhead">Tablature and diagrams</h3>
       <p className="setup-note">
         Guitar and bass guitar can show tablature, worked out from the notes (a string number on a note picks its string). Chord diagrams go above the chord symbols of
         any staff. To show a bar or passage as slashes, select it and use the Slashes keys under Lines.
@@ -523,6 +545,7 @@ function SetupSection({ id, title, summary, children }: { id: string; title: str
   return (
     <details
       className="setup-section"
+      data-section={id}
       open={sectionOpen[id] ?? false}
       onToggle={(e) => {
         sectionOpen[id] = e.currentTarget.open;

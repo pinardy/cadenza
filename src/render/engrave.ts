@@ -65,6 +65,8 @@ import { DIAGRAM_ROOM, drawChordDiagram, drawTabNotes, makeTabStave, tabBottom, 
 // Guitar techniques
 import { addGuitarMarks, addGuitarRoom, GuitarPass } from './guitarTech';
 import { drawTabSlashes } from './guitar';
+// Capo and number charts
+import { chordLooks, isCapoText, lookOf, type ChordLooks } from './chordLooks';
 import { nextInVoice } from '../model/gliss';
 import type { TabNote } from './vexflow';
 import { drawNoteNames } from './theory';
@@ -829,12 +831,15 @@ export function engrave(container: HTMLElement, stored: Score, opts: EngraveOpti
  */
 export function startEngrave(container: HTMLElement, stored: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
   // Transposing instruments: draw written pitch, each staff with its own key signature.
-  const score = displayScore(stored, !!opts.concertPitch);
+  // Capo and number charts: the chord symbols as this view shows them.
+  const looks = chordLooks(displayScore(stored, !!opts.concertPitch), opts.visible, !!opts.concertPitch, opts.layout?.chords);
+  const score = looks.score;
   // Performance: what is in force at each bar is found once per step, not searched for at every bar.
-  return readingBars(score, () => engraveJob(container, stored, score, opts, first));
+  return readingBars(score, () => engraveJob(container, stored, looks, opts, first));
 }
 
-function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+function engraveJob(container: HTMLElement, stored: Score, looks: ChordLooks, opts: EngraveOptions, first?: DrawTarget): EngraveJob {
+  const score = looks.score;
   running.get(container)?.cancel();
   // Performance: what this container showed after the last call, to reuse (forgotten until this call succeeds).
   const before = opts.incremental ? drawnBefore.get(container) : undefined;
@@ -885,7 +890,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
   const hidden = new Set([...restRuns].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + 1 + i)));
   const endOf = (m: number) => restRuns.get(m) ?? m;
   // Guitar and rhythm section: tablature per staff, worked out from the sounding (stored) pitches.
-  const tabs: (TabInfo | null)[] = parts.map((p) => tabInfo(p));
+  const tabs: (TabInfo | null)[] = parts.map((p) => tabInfo(p, looks.capoOf(p)));
   const sounding = new Map<string, NoteEvent>();
   for (const p of stored.parts)
     if (tabs[parts.findIndex((q) => q.id === p.id)]) for (const m of p.measures) for (const v of voicesOf(m)) for (const ev of v.events) sounding.set(ev.id, ev);
@@ -932,7 +937,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
    * asked of every bar at every engraving, so it only joins short ids (see `Contents`).
    */
   const barKey = (m: number): string => {
-    let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}`;
+    let k = `${m}|${restRuns.has(m) ? 1 : 0}|${m === 0 ? pickup : 0}|${timeSpec(timeAt(score, m))}|${capacityAt(score, m)}|${contents.id(stored.bars[m])}|${looks.tag(m)}`;
     for (const p of stored.parts) k += `|${contents.id(p.measures[m])}`;
     for (let pi = 0; pi < parts.length; pi++) k += `|${clefAt(parts[pi], m)}|${partKey(parts[pi], m)}|${spanKeys[pi][m] ?? ''}`;
     // Courtesy accidentals: reminders depend on the bar before.
@@ -1109,7 +1114,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     const k: unknown[] = [systemIdx, isLastSystem(systemIdx), sys.first, sys.last, sys.x, sys.avail, sys.number, !!sys.movementStart];
     k.push(movementTitleAt(score, sys.first), timeSpec(timeAt(score, sys.first)), shown[systemIdx]?.join(), tempoShift, openingText, sys.last === barCount - 1);
     for (let mm = sys.first - 1; mm <= sys.last + 1; mm++) {
-      k.push(contents.id(stored.bars[mm]));
+      k.push(contents.id(stored.bars[mm]), looks.tag(mm));
       for (const p of stored.parts) k.push(contents.id(p.measures[mm]));
       if (mm < sys.first || mm > sys.last) continue;
       k.push(natural[mm], mm === sys.first ? startExtra(mm) : inlineExtra(mm), hidden.has(mm), endOf(mm), rehearsals.get(mm), String(endingRun(score, mm)));
@@ -1658,7 +1663,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
                 ...(tabOnly && tab ? tabHitBox(tab, stave.getYForLine(0), dy) : {}),
               });
             }
-            if (diagramRoom[pi] && ev.chordSymbol) diagrams.push({ pi, text: ev.chordSymbol, x: ev.measureRest ? noteStartX : note.getNoteHeadBeginX() });
+            if (diagramRoom[pi] && ev.chordSymbol) diagrams.push({ pi, text: lookOf(ev).shape, x: ev.measureRest ? noteStartX : note.getNoteHeadBeginX() });
             const graceBase = { partId: part.id, eventId: ev.id, measureIdx: mm, tick, systemIdx, voice: voiceNo, isRest: false };
             if (!real) graces[ei].forEach((g, gi) => layout.events.push({ ...graceBase, grace: ev.graces?.[gi]?.id, ...graceBox(g, dy) }));
             tick += eventTicks(ev, cap);
@@ -1715,6 +1720,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
     if (systemIdx === 0 && !openingText) text.reserveSystemLine(systemNoteStart - 30, systemNoteStart + 50);
     // Lines and ornaments: pedal marks as bracket lines, carried from system to system.
     if (score.pedalLines) text.pedalLine = { held: vis.map((g) => pedalDown[g]), left: systemNoteStart - 6, right: rightEdge - 2 };
+    text.diagrams = diagrams.map((d) => ({ pi: d.pi, x: d.x, h: DIAGRAM_ROOM - 14 }));
     const lines = text.draw(
       ctx,
       // Staves: text above a staff with an ossia goes above the ossia.
@@ -1739,7 +1745,7 @@ function engraveJob(container: HTMLElement, stored: Score, score: Score, opts: E
         romanY: l.romanY + dy,
       }),
     );
-    for (const b of text.freeBoxes) layout.freeTexts.push({ ...b, y: b.y + dy, systemIdx });
+    for (const b of text.freeBoxes) if (!isCapoText(b.id)) layout.freeTexts.push({ ...b, y: b.y + dy, systemIdx });
     // Guitar and rhythm section: chord diagrams over the chord symbols (their room was kept above; they are ink too).
     for (const d of diagrams) {
       const part = sp[d.pi];
