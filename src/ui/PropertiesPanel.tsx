@@ -609,6 +609,7 @@ function FreeTextSection({ id }: { id: string }) {
 const ARRANGE: { id: string; label: string; run: () => void }[] = [
   { id: 'explode', label: 'Explode…', run: () => openArrange('explode') },
   { id: 'reduce', label: 'Reduce…', run: () => openArrange('reduce') },
+  { id: 'harmonise', label: 'Harmonise…', run: () => openArrange('harmonise') },
   { id: 'invert', label: 'Invert…', run: () => openArrange('invert') },
   { id: 'retrograde', label: 'Retrograde…', run: () => openArrange('retrograde') },
   { id: 'double', label: 'Double note values', run: () => void scalePassage(2) },
