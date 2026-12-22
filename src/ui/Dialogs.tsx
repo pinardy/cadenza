@@ -142,7 +142,7 @@ export function NewScoreDialog({ onClose }: { onClose: () => void }) {
           </label>
         </div>
         {/* Kept in view at the foot of the dialog, however far the templates and instruments scroll. */}
-        <div className="new-score-foot">
+        <div className="dialog-foot">
           <p className="setup-note">{library === 'off' ? 'The score you have open stays one Undo away.' : 'The score you have open stays in Scores.'}</p>
           <button type="button" className="btn" onClick={onClose}>
             Cancel

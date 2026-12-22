@@ -713,6 +713,15 @@ kbd {
   color: #1a4bc8;
 }
 
+/* In continuous view it follows the music, but never out of sight behind a phone's keypad. */
+.paper:not(.is-pages) > .paper-hint {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding-block: 8px;
+  background: var(--paper);
+}
+
 .paper.is-pages > .paper-hint {
   color: var(--muted);
 }

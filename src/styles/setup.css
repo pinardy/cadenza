@@ -221,6 +221,46 @@ details:not([open]) > .setup-summary::after {
   }
 }
 
+/* A long list: one line an instrument (name, clef and a button that opens its labelled actions under it). */
+.part-list:has(> .is-compact) {
+  gap: 8px;
+}
+
+.part-list .part-row.is-compact {
+  grid-template-columns: minmax(0, 1fr) 118px 44px;
+  gap: 8px 6px;
+}
+
+.part-list .part-row.is-compact.is-second {
+  grid-template-columns: minmax(0, 1fr) 118px 44px;
+}
+
+.part-list .part-row.is-compact:not(:last-child):not(:has(+ .is-second)) {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.part-more {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--text);
+}
+
+.part-more[aria-expanded='true'] {
+  background: var(--surface-hover);
+}
+
+.part-row.is-compact .part-actions,
+.part-row.is-compact .part-hint {
+  margin-bottom: 8px;
+}
+
+.part-row.is-compact .part-actions:has(+ .part-hint) {
+  margin-bottom: 0;
+}
+
 /* Key and time: the selected bar's key and time signature, read at a glance. */
 .keytime {
   display: grid;

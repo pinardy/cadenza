@@ -125,10 +125,12 @@ export interface ReinputState {
   last: Selection | null;
 }
 
-/** The side panel's width: dragged between these, 320 px at first. */
+/** The side panel's width: dragged between these, 340 px at first (six keypad categories in a row, with room between them). */
 export const SIDE_PANEL_MIN = 288;
 export const SIDE_PANEL_MAX = 480;
-export const SIDE_PANEL_WIDTH = 320;
+export const SIDE_PANEL_WIDTH = 340;
+/** The usual width before: saved with every preference, so a saved 320 is not a width someone chose. */
+const OLD_SIDE_PANEL_WIDTH = 320;
 
 export function clampPanelWidth(w: number): number {
   return Math.round(Math.max(SIDE_PANEL_MIN, Math.min(SIDE_PANEL_MAX, Number.isFinite(w) ? w : SIDE_PANEL_WIDTH)));
@@ -137,10 +139,12 @@ export function clampPanelWidth(w: number): number {
 /** The split between the keypad and Properties: each keeps at least this much of the side panel. */
 export const KEYPAD_HEIGHT_MIN = 120;
 export const PROPS_HEIGHT_MIN = 160;
+/** Until the split is dragged, Properties gets this much: enough for its first few rows. */
+export const PROPS_HEIGHT_USUAL = 250;
 /** Taller than any keypad: a saved height is kept below this (the panel clamps it to what fits). */
-const KEYPAD_HEIGHT_MAX = 2000;
+export const KEYPAD_HEIGHT_MAX = 2000;
 
-/** A saved keypad height: null (all it needs) for anything missing or damaged. */
+/** A saved keypad height: null (the usual split) for anything missing or damaged. */
 export function clampKeypadHeight(h: unknown): number | null {
   if (typeof h !== 'number' || !Number.isFinite(h)) return null;
   return Math.round(Math.max(KEYPAD_HEIGHT_MIN, Math.min(KEYPAD_HEIGHT_MAX, h)));
@@ -309,7 +313,7 @@ function initialState(): EditorState {
     goToBarDialog: false,
     findReplace: false,
     sidePanel: prefs.sidePanel !== false,
-    sidePanelWidth: clampPanelWidth(prefs.sidePanelWidth ?? SIDE_PANEL_WIDTH),
+    sidePanelWidth: clampPanelWidth(!prefs.sidePanelWidth || prefs.sidePanelWidth === OLD_SIDE_PANEL_WIDTH ? SIDE_PANEL_WIDTH : prefs.sidePanelWidth),
     keypadHeight: clampKeypadHeight(prefs.keypadHeight),
     keypadFolded: prefs.keypadFolded === true,
     properties: prefs.properties !== false,

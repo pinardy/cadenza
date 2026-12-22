@@ -204,7 +204,8 @@ export function FindReplacePanel() {
 
   const count = matches.length;
   const counter = !find ? '' : !count ? 'No matches' : current >= 0 ? `${current + 1} of ${count}` : `${count} ${count === 1 ? 'match' : 'matches'}`;
-  const match = matches[current];
+  // Before the first Next: where that would go, so the count is not left hanging.
+  const match = matches[current] ?? matches[0];
 
   return (
     <aside ref={panelRef} className={low ? 'find-panel is-low' : 'find-panel'} aria-label="Find and replace" onKeyDown={onKeyDown}>
@@ -234,10 +235,10 @@ export function FindReplacePanel() {
           onKeyDown={(e) => onFieldKey(e, 'find')}
         />
         <button type="button" className="tool find-step" aria-label="Previous match" title="Previous match (Shift + Enter)" disabled={!count} onClick={() => step(-1)}>
-          ‹
+          <Icon name="left" size={20} />
         </button>
         <button type="button" className="tool find-step" aria-label="Next match" title="Next match (Enter)" disabled={!count} onClick={() => step(1)}>
-          ›
+          <Icon name="right" size={20} />
         </button>
       </div>
       <div className="find-row">
@@ -259,8 +260,7 @@ export function FindReplacePanel() {
           Replace
         </button>
         <button type="button" className="btn find-replace-all" disabled={!count} onClick={replaceEvery}>
-          All
-          <span className="visually-hidden">: replace every match</span>
+          Replace all
         </button>
       </div>
       <p className="find-count" role="status">
@@ -268,6 +268,7 @@ export function FindReplacePanel() {
         {match && (
           <span className="find-where">
             {' '}
+            {current < 0 && count > 1 && 'First: '}
             {whereOf(score, match)}:{' '}
             <span className="find-text">
               {match.text.slice(0, match.start)}
