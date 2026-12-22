@@ -27,6 +27,7 @@ import { useLayout } from './ui/useLayout';
 // The lazily loaded parts below show behind small shells that read only whether they are open.
 import { useMic } from './state/micInput';
 import { usePerformance } from './state/performance';
+import { usePlayAlong } from './state/playAlongView';
 import { useReview } from './state/review';
 import { useVideo } from './state/video';
 
@@ -45,6 +46,8 @@ const VideoPanel = lazy(() => import('./ui/VideoPanel').then((m) => ({ default: 
 // Microphone input
 const MicBar = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicBar })));
 const MicSheet = lazy(() => import('./ui/MicPanel').then((m) => ({ default: m.MicSheet })));
+// Play-along practice
+const PlayAlongBar = lazy(() => import('./ui/PlayAlongPanel').then((m) => ({ default: m.PlayAlongBar })));
 // Performance mode
 const PerformanceView = lazy(() => import('./ui/PerformanceView').then((m) => ({ default: m.PerformanceView })));
 // Go to bar
@@ -61,7 +64,13 @@ function VideoShell({ onSettings }: { onSettings: () => void }) {
 }
 
 function MicBarShell() {
-  return useMic().phase !== 'off' ? <MicBar /> : null;
+  // Playing along shows its own bar.
+  const mic = useMic();
+  return mic.phase !== 'off' && mic.running !== 'along' ? <MicBar /> : null;
+}
+
+function PlayAlongShell() {
+  return usePlayAlong((v) => v.phase !== 'off') ? <PlayAlongBar /> : null;
 }
 
 function MicSheetShell() {
@@ -187,6 +196,7 @@ export function App() {
       {/* Microphone input */}
       <Suspense fallback={null}>
         <MicBarShell />
+        <PlayAlongShell />
         <CompareShell />
       </Suspense>
     </main>

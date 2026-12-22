@@ -35,6 +35,7 @@ import { engrave, type Layout } from '../render/engrave';
 import { layoutForView, togglePlayback, visiblePartIds } from '../state/commands';
 import { fullscreenLeft, setPerformSettings, stepSetlist, stopPerformance, usePerformance } from '../state/performance';
 import { useEditor } from '../state/store';
+import { keepAwake } from '../state/wakeLock';
 import { Icon } from './icons';
 // Pencil marks: the view's marks show on the stand too (unless hidden).
 import { layoutKeyOf } from '../model/layouts';
@@ -100,23 +101,7 @@ function Performing() {
 
   // --- Keep the screen awake while performing; leaving full screen ends performing ------------------
   useEffect(() => {
-    type Sentinel = { release(): Promise<void> };
-    const nav = navigator as Navigator & { wakeLock?: { request(type: 'screen'): Promise<Sentinel> } };
-    let lock: Sentinel | null = null;
-    let live = true;
-    const ask = () => {
-      if (!nav.wakeLock || document.visibilityState !== 'visible') return;
-      nav.wakeLock
-        .request('screen')
-        .then((l) => {
-          if (live) lock = l;
-          else void l.release();
-        })
-        .catch(() => undefined);
-    };
-    ask();
-    // The lock is let go when the tab is hidden; take it again on coming back.
-    document.addEventListener('visibilitychange', ask);
+    const letSleep = keepAwake();
     document.addEventListener('fullscreenchange', fullscreenLeft);
     document.body.classList.add('is-performing');
     // Files dropped on the window are not opened while performing (that would change the score on the stand).
@@ -127,11 +112,9 @@ function Performing() {
     for (const type of ['dragenter', 'dragover', 'drop'] as const) window.addEventListener(type, noDrop, true);
     return () => {
       for (const type of ['dragenter', 'dragover', 'drop'] as const) window.removeEventListener(type, noDrop, true);
-      live = false;
-      document.removeEventListener('visibilitychange', ask);
+      letSleep();
       document.removeEventListener('fullscreenchange', fullscreenLeft);
       document.body.classList.remove('is-performing');
-      void lock?.release().catch(() => undefined);
     };
   }, []);
 

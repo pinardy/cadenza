@@ -79,6 +79,15 @@ class Player {
     return true;
   }
 
+  /** Let audio start: from a click, before waiting for something (a permission) that outlasts it. */
+  wake(): void {
+    try {
+      this.ensure();
+    } catch {
+      // Whatever plays next says what is wrong.
+    }
+  }
+
   /** Sound a note or chord once, as feedback while writing. */
   audition(pitches: Pitch[], instrumentId: string): void {
     if (this.playing || !pitches.length) return;

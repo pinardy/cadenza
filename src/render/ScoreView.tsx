@@ -13,7 +13,7 @@ import { hasExtraVoices } from '../model/voices';
 import { store, useEditor } from '../state/store';
 import { touch } from '../ui/guide';
 // Theory tools: the part-writing check's marks on the score (and typing text under a note), loaded when shown.
-import { CheckMarks, TextEntryInScore } from '../ui/lazyParts';
+import { CheckMarks, PlayAlongMarks, TextEntryInScore } from '../ui/lazyParts';
 import { FreeTextEntryInScore, FreeTextLayer } from '../ui/FreeTextEntry';
 import { engravePrint, setPageZoom, startEngrave, type DrawTarget, type EngraveJob, type EngraveOptions, type Layout } from './engrave';
 import { drawInSlices, type SliceDriver } from './slices';
@@ -723,6 +723,8 @@ export function ScoreView() {
             {/* --- Drag items (feat/dragx): tap targets and handles over each mark that can be dragged --- */}
             {layout && <ItemLayer layout={layout} host={hostRef.current} hidden={!!playLine} />}
             {/* --- end Drag items --- */}
+            {/* Play-along practice: right, early, late, wrong and missed notes */}
+            {layout && <PlayAlongMarks layout={layout} />}
             {/* Review: compare tints, comment markers and the comment box */}
             {layout && <ReviewLayer layout={layout} />}
             {layout && (

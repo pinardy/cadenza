@@ -1,0 +1,473 @@
+/* Play-along practice: its section of the Practice sheet, the bar and summary over the score, and the
+ * marks on the notes (PlayAlongPanel.tsx, PlayAlongMarks.tsx). */
+
+/* --- Practice sheet ------------------------------------------------------------------------------ */
+
+.along-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 8px;
+}
+
+.along-mode {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: var(--r);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.along-mode strong {
+  font-size: 16px;
+}
+
+.along-mode span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.along-mode.is-on {
+  border-color: var(--focus);
+  background: var(--cobalt-wash);
+  box-shadow: inset 0 0 0 1px var(--focus);
+}
+
+.along-row {
+  display: grid;
+  gap: 4px;
+}
+
+.along-start {
+  min-height: 56px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.along-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* --- Above the score ------------------------------------------------------------------------------ */
+
+/* Beside the music, not over it: the marks and the next line stay in view. */
+.is-playing-along .stage {
+  display: flex;
+  flex-direction: column;
+}
+
+.is-playing-along .stage > .desk {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
+}
+
+.along-bar {
+  position: relative;
+  z-index: 6;
+  order: -1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px max(16px, env(safe-area-inset-right)) 12px max(22px, env(safe-area-inset-left));
+  border-top: 1px solid var(--ink-high);
+  background: var(--ink);
+  color: var(--on-ink);
+  box-shadow: inset 5px 0 0 var(--brass);
+}
+
+/* Large enough to read from a music stand a metre away. */
+.along-big {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.along-word {
+  font-size: 26px;
+}
+
+.along-lead {
+  color: var(--on-ink-soft);
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.along-notes.is-long {
+  font-size: 32px;
+}
+
+.along-count {
+  display: inline-block;
+  min-width: 2ch;
+  color: var(--brass);
+  font-size: 56px;
+}
+
+.along-answer {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.along-big .along-answer {
+  font-size: 34px;
+}
+
+.along-big .along-answer .along-mark {
+  width: 40px;
+  height: 40px;
+}
+
+.along-info {
+  display: grid;
+  gap: 4px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.along-reply {
+  min-height: 30px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.along-where,
+.along-hearing {
+  color: var(--on-ink-soft);
+}
+
+.along-hearing {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.along-warning {
+  color: var(--brass-hi);
+  font-weight: 600;
+}
+
+.along-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.along-btn.btn {
+  min-height: 56px;
+  min-width: 84px;
+  padding: 0 18px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.along-bar .along-btn:not(.btn-primary) {
+  border-color: var(--on-ink-off);
+  background: var(--ink-raised);
+  color: var(--on-ink);
+}
+
+.along-bar .along-btn:not(.btn-primary):hover {
+  background: var(--ink-high);
+}
+
+.along-bar .along-btn.btn-primary {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--on-brass);
+}
+
+.along-bar :focus-visible {
+  outline-color: var(--brass-hi);
+}
+
+.along-summary {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  max-height: 60%;
+  overflow: auto;
+}
+
+.along-summary h2 {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  outline: none;
+}
+
+.along-summary p {
+  margin: 0;
+}
+
+.along-kind {
+  max-width: 44ch;
+  font-size: 19px;
+  line-height: 1.35;
+}
+
+.along-what {
+  color: var(--on-ink-soft);
+  font-size: 14px;
+}
+
+.along-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+}
+
+.along-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.along-bars summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--on-ink-soft);
+  cursor: pointer;
+}
+
+.along-bars summary::before {
+  content: '▸';
+  margin-right: 8px;
+}
+
+.along-bars[open] summary::before {
+  content: '▾';
+}
+
+.along-bars ul {
+  margin: 0 0 6px;
+  padding: 0 0 0 20px;
+  line-height: 1.6;
+}
+
+/* --- Marks: a shape each, and a colour as well ------------------------------------------------------ */
+
+.along-marks {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.along-mark {
+  flex: none;
+}
+
+/* On the dark bar the empty ring is light. */
+.along-bar .along-mark.along-missed {
+  color: var(--on-ink);
+}
+
+.along-bar .along-mark.along-missed circle {
+  fill: none;
+}
+
+/* The disc is always paper white, so the marks look the same on the score and on the dark bar. */
+.along-mark circle {
+  fill: #fff;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.along-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.along-mark.along-right {
+  color: #087a51;
+}
+
+.along-mark.along-early,
+.along-mark.along-late {
+  color: #9a5b00;
+}
+
+.along-mark.along-wrong {
+  color: #b3261e;
+}
+
+.along-mark.along-wrong circle {
+  fill: currentColor;
+}
+
+.along-wrong .along-stroke {
+  stroke: #fff;
+}
+
+.along-mark.along-missed {
+  color: #4a5468;
+}
+
+.along-mark.along-missed circle {
+  stroke-width: 2;
+  stroke-dasharray: 3.4 2.6;
+}
+
+/* Right notes keep quiet, so the others stand out. */
+.along-marks .along-right circle {
+  stroke-width: 0.8;
+}
+
+.along-next {
+  fill: rgba(212, 71, 26, 0.12);
+  stroke: var(--vermilion);
+  stroke-width: 2.5;
+}
+
+/* --- While playing: room for the music, where the keypad takes half the screen ----------------------- */
+
+.is-playing-along .dock .keypad,
+.is-playing-along:not(.is-along-keys) .dock .piano {
+  display: none;
+}
+
+.along-section .chip {
+  min-height: 44px;
+}
+
+/* The summary's buttons beside its words, where there is width for both: less of the score is moved. */
+@media (min-width: 700px) {
+  .along-summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 24px;
+  }
+
+  .along-summary > * {
+    grid-column: 1;
+  }
+
+  .along-summary > .along-buttons {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-self: center;
+    justify-content: flex-end;
+    max-width: 380px;
+  }
+}
+
+@media (max-width: 699px) {
+  .along-bar {
+    flex-wrap: wrap;
+    padding: 8px 10px 10px 18px;
+  }
+
+  .along-big {
+    flex: 1 1 50%;
+    font-size: 40px;
+  }
+
+  .along-info {
+    flex: 0 1 auto;
+  }
+
+  .along-bar:not(.along-summary) .along-buttons {
+    flex: 1 1 100%;
+  }
+
+  .along-buttons .along-btn {
+    flex: 1 1 auto;
+    min-height: 52px;
+    min-width: 0;
+    padding: 0 12px;
+    font-size: 17px;
+  }
+
+  .along-summary {
+    max-height: 70%;
+  }
+
+  .along-summary .along-buttons {
+    width: 100%;
+  }
+
+  .along-summary h2 {
+    font-size: 25px;
+  }
+
+  .along-kind {
+    font-size: 17px;
+  }
+}
+
+@media (max-width: 359px) {
+  .along-bar .along-btn.btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 48px;
+    padding: 0 4px;
+    font-size: 15px;
+  }
+
+  .along-kind,
+  .along-key {
+    font-size: 15px;
+  }
+
+  .along-what {
+    display: none;
+  }
+}
+
+/* A phone held sideways. */
+@media (max-height: 480px) {
+  .along-bar {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .along-btn.btn {
+    min-height: 46px;
+  }
+
+  .along-summary {
+    gap: 2px 20px;
+    max-height: 66%;
+  }
+
+  .along-summary h2 {
+    font-size: 24px;
+  }
+
+  .along-kind,
+  .along-key {
+    font-size: 15px;
+  }
+
+  .along-what {
+    display: none;
+  }
+}
+
+@media print {
+  .along-marks,
+  .along-bar {
+    display: none !important;
+  }
+}

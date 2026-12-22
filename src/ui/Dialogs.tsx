@@ -328,6 +328,14 @@ export function HelpDialog({ onClose, onKeys }: { onClose: () => void; /** Opens
       ],
     },
     {
+      title: 'Play along with the score',
+      points: [
+        'Open Practice → Play along. Choose your part, the bars, and a MIDI keyboard, the microphone or the on-screen keys.',
+        'Wait for me stays on each note until you play it. In time counts you in and plays on.',
+        'Marks show which notes were right, early, late, wrong or missed. They are never saved in the score.',
+      ],
+    },
+    {
       title: 'Theory tools',
       points: [
         `The Text keys add figured bass${keyOf('figuredBass')} under a bass note and Roman numerals${keyOf('romanNumeral')} under the staff. Suggest names the chord.`,

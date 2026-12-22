@@ -20,6 +20,7 @@ import type { PencilState } from '../state/pencilMarks';
 import { clearViewMarks, setPencil } from '../state/pencilMarks';
 import { openReview } from '../state/review';
 import { openMicPanel } from '../state/micInput';
+import { askPlayAlong } from '../state/playAlongView';
 import { locate, isGroupEnd } from '../model/score';
 import { realParts } from '../model/staves';
 import { displayShift } from '../model/written';
@@ -407,6 +408,7 @@ export const ACTION_LIST: MenuAction[] = [
   k('microphone', 'Listen to the microphone', { terms: 'mic sing pitch input tuner' }),
   a('play.micSettings', 'Microphone…', () => openMicPanel(), { terms: 'mic settings tuner' }),
   a('play.practice', 'Practice…', (c) => c.app.practice(), { terms: 'speed loop count-in solo slow down' }),
+  a('play.along', 'Play along…', (c) => (askPlayAlong(), c.app.practice()), { terms: 'practice listen wait for me follow mistakes check microphone midi' }),
   a('play.metronome', 'Metronome click', (c) => cmd.setPractice({ metronome: !c.s.practice.metronome }), { checked: (c) => c.s.practice.metronome, terms: 'click beat' }),
   ...CLICK_SOUNDS.map((o) =>
     a(`play.click.${o.id}`, o.label, () => cmd.setClickSound(o.id), { radio: true, checked: (c) => (c.s.practice.clickSound ?? DEFAULT_CLICK_SOUND) === o.id, terms: 'metronome click sound beat' }),
@@ -601,7 +603,7 @@ export const MENUS: TopMenu[] = [
     id: 'play',
     label: 'Play',
     access: 'P',
-    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.metronome', { sub: 'clickSound', label: 'Metronome sound', items: ids('play.click.', CLICK_SOUNDS.map((o) => o.id)) }, 'play.mixer', 'play.film'],
+    items: ['play', 'play.stop', 'play.rewind', SEP, 'record', 'microphone', 'play.micSettings', SEP, 'play.practice', 'play.along', 'play.metronome', { sub: 'clickSound', label: 'Metronome sound', items: ids('play.click.', CLICK_SOUNDS.map((o) => o.id)) }, 'play.mixer', 'play.film'],
   },
   {
     id: 'layout',
