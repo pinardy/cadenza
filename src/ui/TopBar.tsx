@@ -39,6 +39,7 @@ import { newsDue } from './news';
 import { startTour } from '../state/tour';
 import { ArrangeItems, openArrange } from './ArrangeDialog';
 import { Icon } from './icons';
+import { phoneMenuIcon } from './menuIcons';
 import { MovementSwitcher } from './lazyParts';
 import { ExportDialog } from './ExportDialog';
 import { openShare, ShareDialogHost } from './ShareDialog';
@@ -152,7 +153,10 @@ function FileMenu({ onNews, onNew, onSetup, onHelp, onLibrary, onTranspose, onKe
         action();
       }}
     >
-      <span>{label}</span>
+      <span className="menu-item-icon" aria-hidden="true">
+        {phoneMenuIcon(label)}
+      </span>
+      <span className="menu-item-label">{label}</span>
       {/* Touch screens without a keyboard: no shortcut hints, they only take room. */}
       {hint && hasKeyboard && <span className="menu-hint">{hint}</span>}
     </button>
@@ -175,7 +179,10 @@ function FileMenu({ onNews, onNew, onSetup, onHelp, onLibrary, onTranspose, onKe
     return (
       <div className={`menu-group-box${shown ? ' is-open' : ''}`} data-menu-group={id}>
         <button type="button" role="menuitem" tabIndex={-1} id={`file-menu-${id}`} className="menu-item menu-group-head" aria-expanded={shown} onClick={() => setOpenGroup(shown ? null : id)}>
-          <span>{label}</span>
+          <span className="menu-item-icon" aria-hidden="true">
+            {phoneMenuIcon(label)}
+          </span>
+          <span className="menu-item-label">{label}</span>
           <span className="menu-chevron" aria-hidden="true">{shown ? '▾' : '▸'}</span>
         </button>
         {shown && (

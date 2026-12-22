@@ -74,7 +74,7 @@
 
 .menubar-item {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto;
+  grid-template-columns: 14px 18px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
   width: 100%;
@@ -316,4 +316,136 @@
 
 .ctx-menu .menubar-submenu {
   z-index: 71;
+}
+
+/* The picture in front of each command (src/ui/menuIcons.tsx): an SVG, a music symbol or a short word. */
+.menubar-icon,
+.menu-item-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+}
+
+.menubar-item:focus:not([aria-disabled='true']) .menubar-icon {
+  color: inherit;
+}
+
+.menubar-item[aria-disabled='true'] .menubar-icon {
+  opacity: 0.55;
+}
+
+/* A Bravura symbol with the keypad's own size and baseline class, at half the keypad's size. */
+.menu-face {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  color: inherit;
+}
+
+.menubar-item:focus:not([aria-disabled='true']) .menu-face,
+.menubar-item[aria-disabled='true'] .menu-face {
+  color: inherit;
+}
+
+.menu-face > .glyph {
+  zoom: 0.5;
+  white-space: nowrap;
+}
+
+/* Symbols the keypad does not have: clefs, signs that sit on the middle line, a key signature. */
+.mglyph-gclef {
+  font-size: 24px;
+  transform: translateY(6px);
+}
+
+.mglyph-fclef {
+  font-size: 28px;
+  transform: translateY(-6px);
+}
+
+.mglyph-mid {
+  font-size: 28px;
+  transform: translateY(0);
+}
+
+.mglyph-key {
+  font-size: 26px;
+  letter-spacing: 1px;
+  transform: translateY(0);
+}
+
+.menu-icon-text {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: inherit;
+}
+
+.menubar-item:focus:not([aria-disabled='true']) .menu-icon-text,
+.menubar-item[aria-disabled='true'] .menu-icon-text {
+  color: inherit;
+}
+
+/* Words ('pizz', 'D.C.') are wider than the column: smaller, and allowed to be. */
+.menu-icon-text.is-word {
+  font-size: 8.5px;
+  letter-spacing: -0.04em;
+}
+
+.menu-icon-text.is-italic {
+  font-style: italic;
+  font-weight: 600;
+}
+
+.menu-icon-text.is-boxed {
+  padding: 1px 3px;
+  border: 1.3px solid currentColor;
+  border-radius: 2px;
+  font-size: 10px;
+}
+
+.menu-icon-text.is-tuplet {
+  padding: 0 3px;
+  border-top: 1.3px solid currentColor;
+  font-size: 10px;
+  font-style: italic;
+}
+
+.menu-icon-text.is-voice {
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.3px solid currentColor;
+  font-size: 9.5px;
+}
+
+/* The phone menu: the same pictures, a little larger. */
+.menu-item-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 10px;
+  zoom: 1.15;
+}
+
+.menu-item-label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Lists of plain choices (the status bar's view menu) have no pictures. */
+.menubar-item.is-plain {
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+}
+
+.mglyph-sign {
+  font-size: 24px;
+  transform: translateY(9px);
 }

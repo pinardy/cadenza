@@ -98,3 +98,20 @@ test('Score setup fits a 320-pixel phone without scrolling sideways', async ({ p
   while (await closed.count()) await closed.first().click();
   expect(await setup.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test('menu commands have a picture in front of their name', async ({ page }) => {
+  await start(page);
+  const bar = page.getByRole('menubar');
+  if (await bar.isVisible()) {
+    await bar.getByRole('menuitem', { name: 'File', exact: true }).click();
+    const items = page.locator('.menubar-menu .menubar-item');
+    await expect(items.first()).toBeVisible();
+    // Every command in the File menu has one, and the name is still read out alone.
+    expect(await items.count()).toBe(await page.locator('.menubar-menu .menubar-item .menubar-icon > *').count());
+    await expect(page.getByRole('menuitem', { name: 'New score…', exact: true })).toBeVisible();
+  } else {
+    await page.getByRole('button', { name: 'File menu' }).click();
+    const save = page.getByRole('menuitem', { name: 'Export…', exact: true });
+    await expect(save.locator('.menu-item-icon svg')).toBeVisible();
+  }
+});
