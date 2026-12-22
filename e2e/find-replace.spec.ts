@@ -42,7 +42,7 @@ test('finds a lyric in the example score, replaces every match, and undoes it in
   const find = panel.getByRole('textbox', { name: 'Find' });
   await expect(find).toBeFocused();
   await find.fill('dein');
-  await expect(panel.getByRole('status')).toContainText('3 matches');
+  await expect(panel.getByRole('status')).toContainText('3 matches First: Lyric · bar 7 · Soprano');
 
   // Enter goes to the next match and Shift + Enter back; the score's cursor follows.
   await find.press('Enter');
@@ -62,7 +62,7 @@ test('finds a lyric in the example score, replaces every match, and undoes it in
   await expect(panel.getByRole('status')).toContainText('2 matches');
   await panel.getByText('Whole word').click();
   await panel.getByRole('textbox', { name: 'Replace with' }).fill('mein');
-  await panel.getByRole('button', { name: 'All' }).click();
+  await panel.getByRole('button', { name: 'Replace all' }).click();
   await expect(page.locator('.notice')).toContainText('Replaced 3.');
   await expect(panel.getByRole('status')).toContainText('No matches');
   await expect(words('mein')).toHaveCount(2);
@@ -97,7 +97,7 @@ test('Ctrl + H opens find and replace, and a chord symbol is found by typing # f
   await expect(panel.getByRole('status')).toContainText('Chord symbol · bar 11 · Soprano');
   // A replacement that would not be a chord symbol is left alone.
   await panel.getByRole('textbox', { name: 'Replace with' }).fill('H');
-  await panel.getByRole('button', { name: 'All' }).click();
+  await panel.getByRole('button', { name: 'Replace all' }).click();
   await expect(page.locator('.notice')).toContainText('Nothing replaced');
   await panel.getByRole('textbox', { name: 'Replace with' }).fill('E');
   await panel.getByRole('button', { name: 'Replace', exact: true }).click();

@@ -127,10 +127,27 @@
     position: absolute;
     top: 4px;
     right: 6px;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 600;
     line-height: 1;
-    color: var(--on-ink-dim);
+    color: var(--on-ink-soft);
+  }
+
+  /* A hint with a modifier (Alt+⇧.) runs across the key: the sign sits a little lower, clear of it. */
+  .key[data-hint-long] > * {
+    position: relative;
+    top: 5px;
+  }
+
+  /* The fall is drawn low already. */
+  .key[data-hint-long] > .glyph-jazz {
+    top: 0;
+  }
+
+  /* The tall wavy line stands beside its hint, inside the key. */
+  .key[data-hint-long] > .glyph-arp {
+    top: 9px;
+    left: -14px;
   }
 
   .key.is-on::after {

@@ -566,7 +566,8 @@ input[type='range'] {
   width: min(760px, calc(100vw - 20px));
 }
 
-.modal-body:has(> .new-score) {
+/* A form whose buttons stay in view at the foot of the dialog, however far the rest scrolls. */
+.modal-body:has(> form > .dialog-foot) {
   padding-bottom: 0;
 }
 
@@ -584,7 +585,7 @@ input[type='range'] {
   grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
 }
 
-.new-score-foot {
+.dialog-foot {
   position: sticky;
   bottom: 0;
   z-index: 1;
@@ -599,7 +600,7 @@ input[type='range'] {
   border-top: 1px solid var(--line-soft);
 }
 
-.new-score-foot .setup-note {
+.dialog-foot .setup-note {
   flex: 1 1 200px;
   font-size: 13px;
 }
@@ -769,16 +770,16 @@ input[type='range'] {
 
 /* Phones: a one-column list, each template a compact row; the footer's buttons share one row. */
 @media (max-width: 480px) {
-  .new-score-foot {
+  .dialog-foot {
     padding-top: 8px;
   }
 
-  .new-score-foot .setup-note {
+  .dialog-foot .setup-note {
     flex-basis: 100%;
     font-size: 12.5px;
   }
 
-  .new-score-foot .btn {
+  .dialog-foot .btn {
     flex: 1 1 0;
   }
 

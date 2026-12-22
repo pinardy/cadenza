@@ -422,7 +422,8 @@ export default function ExportPanel({ onClose }: { onClose: () => void }) {
         {format === 'native' && <p className="setup-note">A copy of the score that Cadenza opens again, with everything kept. Your scores are also kept in this browser as you work.</p>}
 
         {format === 'zip' && !partsOk && <p className="form-error">Choose at least one kind of file.</p>}
-        <div className="row end">
+        {/* Kept in view at the foot of the dialog, however many choices the format has. */}
+        <div className="dialog-foot">
           {format === 'graphics' && formatOk && what !== 'all' && canCopyImage() && (
             <button
               type="button"

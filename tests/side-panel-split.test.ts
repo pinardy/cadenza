@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { setKeypadHeight, toggleKeypadFolded } from '../src/state/commands';
-import { clampKeypadHeight, KEYPAD_HEIGHT_MIN, PROPS_HEIGHT_MIN, store } from '../src/state/store';
-import { keypadRange } from '../src/ui/SidePanel';
+import { clampKeypadHeight, KEYPAD_HEIGHT_MIN, PROPS_HEIGHT_MIN, PROPS_HEIGHT_USUAL, store } from '../src/state/store';
+import { keypadRange, usualKeypadHeight } from '../src/ui/SidePanel';
 
 describe('desktop side panel: the split between the keypad and Properties', () => {
   it('lets the keypad take all it needs when the panel is tall, leaving Properties its share when not', () => {
@@ -9,6 +9,12 @@ describe('desktop side panel: the split between the keypad and Properties', () =
     expect(keypadRange(480, 560)).toEqual({ min: KEYPAD_HEIGHT_MIN, max: 560 - PROPS_HEIGHT_MIN });
     // A very short panel: the keypad still keeps its minimum.
     expect(keypadRange(480, 200)).toEqual({ min: KEYPAD_HEIGHT_MIN, max: KEYPAD_HEIGHT_MIN });
+  });
+
+  it('until it is dragged, gives Properties room for its first rows on a short panel', () => {
+    expect(usualKeypadHeight(480, 900)).toBe(480);
+    expect(usualKeypadHeight(480, 680)).toBe(680 - PROPS_HEIGHT_USUAL);
+    expect(usualKeypadHeight(480, 200)).toBe(KEYPAD_HEIGHT_MIN);
   });
 
   it('keeps a saved height sensible, and forgets a damaged one', () => {

@@ -357,6 +357,32 @@ test('desktop: the split between the keypad and Properties drags, folds and is r
   await expect(split).toHaveAttribute('aria-valuenow', String(dragged + 16));
 });
 
+test('phone: Export stays in view, and the first-run hint shows above the keypad', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'the phone layout');
+  const keypad = (await page.getByRole('region', { name: 'Keypad' }).boundingBox())!;
+  const example = (await page.getByRole('button', { name: 'open the example score' }).boundingBox())!;
+  expect(example.y + example.height).toBeLessThanOrEqual(keypad.y);
+  await menu(page, 'Export…');
+  await expect(page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Export', exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+test('Score setup: a long list of instruments opens the actions of one at a time', async ({ page, isMobile }) => {
+  await menu(page, 'New score…');
+  await page.getByText('Wind quintet').click();
+  await page.getByRole('button', { name: 'Create score' }).click();
+  if (isMobile) await menu(page, 'Score setup…');
+  else await page.getByRole('button', { name: 'Setup' }).click();
+  const setup = page.getByRole('dialog', { name: 'Score setup' });
+  await expect(setup.getByRole('button', { name: 'Mute Oboe' })).toHaveCount(0);
+  await setup.getByRole('button', { name: 'Actions for Oboe' }).click();
+  await setup.getByRole('button', { name: 'Mute Oboe' }).click();
+  // Moved up, it keeps its actions open; folded, its button says it is muted.
+  await setup.getByRole('button', { name: 'Move Oboe up' }).click();
+  await expect(setup.getByRole('textbox', { name: 'Instrument name' }).first()).toHaveValue('Oboe');
+  await setup.getByRole('button', { name: 'Actions for Oboe (muted)' }).click();
+  await expect(setup.getByRole('button', { name: 'Mute Oboe' })).toHaveCount(0);
+});
+
 test('desktop status bar: zooms with the slider, goes to a page and switches the view', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the status bar is desktop only');
   await menu(page, 'Open the example score');

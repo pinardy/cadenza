@@ -243,7 +243,8 @@ function ViewMenu({ label }: { label: string }) {
         onClick={() => setOpen(!open)}
         onKeyDown={keys.onButtonKeyDown}
       >
-        {label}
+        {/* The part shown is named by the toolbar's Show list: here, how the score is laid out. */}
+        {pageView ? 'Page view' : 'Continuous view'}
       </button>
       {open && (
         <div className="menubar-menu status-popup" role="menu" aria-label="View" ref={keys.menu} onKeyDown={keys.onMenuKeyDown}>

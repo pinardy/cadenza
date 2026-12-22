@@ -46,6 +46,7 @@ export function ScoreView() {
   const selection = useEditor((s) => s.selection);
   const view = useEditor((s) => s.view);
   const zoom = useEditor((s) => s.zoom);
+  const showPiano = useEditor((s) => s.showPiano);
   const playhead = useEditor((s) => s.playhead);
   const pencil = useEditor((s) => s.pencil);
   const reinput = useEditor((s) => !!s.reinput);
@@ -642,7 +643,7 @@ export function ScoreView() {
   const hint = isEmpty ? (
           <p className="paper-hint">
             {touch ? (
-              <>Tap a piano key to write your first note. </>
+              <>{showPiano ? 'Tap a piano key to write your first note.' : 'Turn on Piano and tap a key to write your first note.'} </>
             ) : (
               <>
                 Press <kbd>A</kbd>–<kbd>G</kbd> to write your first note, <kbd>?</kbd> for help.{' '}
@@ -652,7 +653,7 @@ export function ScoreView() {
             <button type="button" className="link" onClick={openExample}>
               open the example score
             </button>
-            {' '}to see a finished page.
+            {touch ? '.' : ' to see a finished page.'}
           </p>
   ) : null;
 

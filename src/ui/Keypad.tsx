@@ -66,6 +66,7 @@ function Key({ def, c, hint, shortcut }: { def: KeyDef; c: KeyCtx; hint?: string
       // The key hint is drawn from data-hint in CSS: not text in the key, so voice control and the
       // accessible name go by the label alone (aria-keyshortcuts carries the key for assistive tech).
       data-hint={hint}
+      data-hint-long={(hint && hint.length > 3) || undefined}
       onClick={() => runKey(def, c)}
     >
       {def.face && <KeyFace face={def.face} c={c} />}

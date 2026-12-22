@@ -10,7 +10,7 @@
  */
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { setKeypadHeight, setSidePanelWidth, toggleKeypadFolded, toggleSidePanel } from '../state/commands';
-import { KEYPAD_HEIGHT_MIN, PROPS_HEIGHT_MIN, SIDE_PANEL_MAX, SIDE_PANEL_MIN, SIDE_PANEL_WIDTH, store, useEditor } from '../state/store';
+import { KEYPAD_HEIGHT_MAX, KEYPAD_HEIGHT_MIN, PROPS_HEIGHT_MIN, PROPS_HEIGHT_USUAL, SIDE_PANEL_MAX, SIDE_PANEL_MIN, SIDE_PANEL_WIDTH, store, useEditor } from '../state/store';
 import { FreeTextBar } from './FreeTextEntry';
 import { Icon } from './icons';
 import { Keypad } from './Keypad';
@@ -80,6 +80,12 @@ export function keypadRange(natural: number, panel: number): { min: number; max:
   return { min: Math.min(KEYPAD_HEIGHT_MIN, max), max };
 }
 
+/** The keypad's height until the split is dragged: all it needs, or on a short panel less, so Properties shows its first rows. */
+export function usualKeypadHeight(natural: number, panel: number): number {
+  const { min, max } = keypadRange(natural, panel);
+  return Math.max(min, Math.min(max, panel - PROPS_HEIGHT_USUAL));
+}
+
 /** Measure an element's height as it changes (0 until measured, or where ResizeObserver is missing). */
 function useHeight(ref: RefObject<HTMLElement | null>): number {
   const [height, setHeight] = useState(0);
@@ -98,12 +104,12 @@ function useHeight(ref: RefObject<HTMLElement | null>): number {
 
 /**
  * The bar between the keypad and Properties: drag it (or use the arrow keys) to share the panel's
- * height between them, double-click it for the keypad's full height, and fold the keypad with its
+ * height between them, double-click it for the usual split, and fold the keypad with its
  * button (or Enter). Folded, it is a header that brings the keypad back.
  */
 function SplitBar({ height, min, max, folded }: { height: number; min: number; max: number; folded: boolean }) {
   const drag = useRef<{ y: number; h: number } | null>(null);
-  const set = (h: number) => setKeypadHeight(h >= max ? null : Math.max(min, Math.round(h)));
+  const set = (h: number) => setKeypadHeight(h >= max ? KEYPAD_HEIGHT_MAX : Math.max(min, Math.round(h)));
   if (folded) {
     return (
       <div className="side-panel-split is-folded">
@@ -148,7 +154,7 @@ function SplitBar({ height, min, max, folded }: { height: number; min: number; m
         aria-valuemax={max}
         aria-valuenow={Math.min(height, max)}
         tabIndex={0}
-        title="Drag to share the panel between the keypad and Properties. Double-click for the whole keypad."
+        title="Drag to share the panel between the keypad and Properties. Double-click for the usual split."
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -212,7 +218,7 @@ function SplitPanel({ onHelp, onTranspose, typingText, typingFree, children }: {
   const natural = useHeight(keys);
   const { min, max } = keypadRange(natural, panelHeight);
   const measured = natural > 0 && panelHeight > 0;
-  const height = Math.max(min, Math.min(saved ?? max, max));
+  const height = Math.max(min, Math.min(saved ?? usualKeypadHeight(natural, panelHeight), max));
   return (
     <aside id="side-panel" className={`side-panel is-split${folded ? ' is-folded' : ''}`} aria-label="Tools" style={{ width }} ref={panel}>
       <Resizer />

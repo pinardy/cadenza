@@ -40,6 +40,9 @@ import { MovementsControls, useMovementSummary } from './MovementsControls';
 import { setReview, useReview } from '../state/review';
 import { initials } from '../model/comments';
 
+/** With more instruments than this, each takes one line and its actions open on request. */
+const COMPACT_FROM = 4;
+
 export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?: () => void }) {
   const score = useEditor((s) => s.score);
   const view = useEditor((s) => s.view);
@@ -56,6 +59,9 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
   // Staves: ossias are not instruments.
   const parts = realParts(score.parts);
   const instruments = parts.filter((_, i) => !isGroupEnd(parts, i));
+  // A long list keeps to one line an instrument; its actions open under the one being changed.
+  const compact = instruments.length > COMPACT_FROM;
+  const [openPart, setOpenPart] = useState<string | null>(null);
 
   return (
     <Modal title="Score setup" kind="sheet" onClose={onClose}>
@@ -63,8 +69,9 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
         <ul className="part-list">
           {parts.map((part, i) => {
             const second = isGroupEnd(parts, i);
+            const open = !compact || openPart === part.id;
             return (
-              <li key={part.id} className={`part-row${second ? ' is-second' : ''}`}>
+              <li key={part.id} className={`part-row${second ? ' is-second' : ''}${compact ? ' is-compact' : ''}`}>
                 {second ? (
                   <span className="part-second">lower staff</span>
                 ) : (
@@ -82,9 +89,20 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
                     </option>
                   ))}
                 </select>
-                {!second && (
+                {!second && compact && (
+                  <button
+                    type="button"
+                    className={`tool tool-light part-more${part.muted ? ' is-warn' : ''}`}
+                    aria-expanded={open}
+                    aria-label={`Actions for ${part.name}${part.muted ? ' (muted)' : ''}`}
+                    title={part.muted ? `${part.name} is muted. Unmute, move or remove it` : `Mute, move or remove ${part.name}`}
+                    onClick={() => setOpenPart(open ? null : part.id)}
+                  >
+                    <Icon name={part.muted ? 'mute' : 'more'} size={18} />
+                  </button>
+                )}
+                {!second && open && (
                   <div className="part-actions">
-                    {/* Icons with a short word under them on phones (no hover there); icons with tooltips on wide screens. */}
                     <button
                       type="button"
                       className={`tool tool-light part-action${part.muted ? ' is-warn' : ''}`}
@@ -131,7 +149,7 @@ export function SetupPanel({ onClose, onMixer }: { onClose: () => void; onMixer?
                     </button>
                   </div>
                 )}
-                {!second && soundsHint(part.instrument) && <p className="part-hint">{soundsHint(part.instrument)}</p>}
+                {!second && open && soundsHint(part.instrument) && <p className="part-hint">{soundsHint(part.instrument)}</p>}
               </li>
             );
           })}

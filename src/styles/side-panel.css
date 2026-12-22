@@ -214,7 +214,7 @@
     margin-bottom: 6px;
   }
 
-  /* Six categories share one row at the panel's usual width; seven (strings and drums), or a
+  /* Six categories share one row, with room between them, at the panel's usual width; seven (strings and drums), or a
    * narrowed panel, wrap to a second row rather than shrink the type below 14px. */
   .side-panel .keypad-tabs {
     flex-wrap: wrap;
@@ -434,10 +434,12 @@
     opacity: 0.4;
   }
 
-  .status-zoom-slider {
+  /* On the ink bar in either theme: brass on a dark track (over the general rule for range inputs). */
+  .status-zoom .status-zoom-slider {
     width: 96px;
     height: 16px;
     margin: 0 2px;
+    color-scheme: dark;
     accent-color: var(--brass);
   }
 
