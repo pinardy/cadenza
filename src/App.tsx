@@ -6,6 +6,7 @@ import { touch } from './ui/guide';
 import { Keypad } from './ui/Keypad';
 import { ScoreAnnouncer } from './ui/ScoreAnnouncer';
 import { Piano } from './ui/Piano';
+import { Tour } from './ui/Tour';
 import { TextEntryBar } from './ui/lazyParts';
 import { FreeTextBar } from './ui/FreeTextEntry';
 import { TopBar } from './ui/TopBar';
@@ -200,6 +201,7 @@ export function App() {
       </ScoreBoundary>
       <ScoreAnnouncer />
       <Notice />
+      <Tour />
       {/* Theory tools: the part-writing check, beside the score */}
       <CheckPanel />
       <FindReplacePanel />
