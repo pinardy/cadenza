@@ -45,3 +45,12 @@ export function replaceScore(score: Score, message?: string): void {
   const view = s.view === 'all' || next.parts.some((p) => p.id === s.view) ? s.view : 'all';
   store.set({ score: next, selection, past, future: [], coalesce: null, view, ...NO_RANGE, freeText: null, notice: message ? { text: message, kind: 'info' } : s.notice });
 }
+
+/**
+ * After something was taken away (a bar, an instrument, every break): say so, with Undo beside it,
+ * so the way back is where the eye already is. Nothing is said when `before` is still the score.
+ */
+export function offerUndo(text: string, before: Score): void {
+  if (store.get().score === before) return;
+  store.set({ notice: { text, kind: 'info', brief: true, actions: [{ label: 'Undo', run: undo }] } });
+}

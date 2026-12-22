@@ -19,6 +19,7 @@ import { nextVoice } from '../model/voices';
 import { displayShift } from '../model/written';
 import { openGoToBar, resetZoom, stopReinput, setPageSettings, setView, setVoice, setZoom, toggleConcertPitch, zoomIn, zoomOut } from '../state/commands';
 import { useFileStatus, type FileStatus } from '../state/fileStatus';
+import { useMenuHint } from '../state/menuHint';
 import { store, useEditor } from '../state/store';
 import { placeLabel, staffName, valueWords } from './describe';
 import { useMenuKeys } from './menuKeys';
@@ -388,6 +389,7 @@ export function StatusBar() {
   const pageView = useEditor((s) => s.page.pageView);
   const page = usePagePosition(pageView);
   const file = useFileStatus();
+  const menuHint = useMenuHint();
   const t = statusText({ score, selection, range, item, view, concertPitch, zoom, playing, playhead, reinput }, page, file);
   const voice = playing ? null : selectedVoice({ score, selection, range, item });
 
@@ -397,6 +399,7 @@ export function StatusBar() {
       <button type="button" className="status-item status-selection" title="Go to bar (Ctrl + Alt + G)" onClick={openGoToBar}>
         {t.playing ?? t.selection}
       </button>
+      {menuHint && <span className="status-item status-hint">{menuHint}</span>}
       {voice && (
         <button type="button" className={`status-item status-voice in-voice${voice}`} title={`Writing in voice ${voice}. Click for voice ${nextVoice(voice)} (Alt + 1 to 4)`} onClick={() => setVoice(nextVoice(voice))}>
           Voice {voice}

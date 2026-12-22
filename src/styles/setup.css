@@ -579,3 +579,24 @@ details:not([open]) > .setup-summary::after {
 .guitar-part-name {
   font-weight: 600;
 }
+
+/* Search at the top of Score setup. */
+.setup-search {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+/* Score setup: a picture before each section's heading and each button's words. */
+.setup-summary-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--muted);
+}
+
+.modal .btn:has(> .icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}

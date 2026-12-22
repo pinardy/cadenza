@@ -18,7 +18,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type Ref } from 'react';
 import { embedded } from '../env';
 import { canSaveInPlace } from '../io/fileAccess';
-import { useEditor } from '../state/store';
+import { setMenuHint } from '../state/menuHint';
+import { store, useEditor } from '../state/store';
 import { usePencil } from '../state/pencilMarks';
 import { useReview } from '../state/review';
 import { ariaShortcutFor, hintFor, isMac, PRINT_HINT, useBindings } from './keymapStore';
@@ -435,7 +436,11 @@ function Item({ action, ctx, bindings, run, onHover }: { action: MenuAction; ctx
       data-action={action.id}
       onClick={() => {
         if (!why) run(action);
+        // A tap or a click on a greyed-out command says why, where a tooltip can't.
+        else store.set({ notice: { text: why, kind: 'info' } });
       }}
+      onFocus={() => setMenuHint(why)}
+      onBlur={() => setMenuHint(null)}
       onPointerMove={(e) => {
         if (!moved(e) || document.activeElement === e.currentTarget) return;
         e.currentTarget.focus({ preventScroll: true });

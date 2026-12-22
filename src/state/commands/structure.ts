@@ -11,6 +11,7 @@ import * as edit from '../../model/edit';
 import * as structure from '../../model/structure';
 import * as movements from '../../model/movements';
 import * as staves from '../../model/staves';
+import { offerUndo } from './history';
 import { setPractice } from './playback';
 import { apply, applyRange, notify, partIndex, select, selectedBar, startPlaybackAt, stopPlayback, visiblePartIds } from './shared';
 
@@ -45,6 +46,7 @@ export function deleteSelectedBar(): void {
   if (!result) return;
   result.selection = firstSelection(result.score, partIndex(s.score, s.selection?.partId), Math.min(bar, result.score.bars.length - 1));
   apply(result);
+  offerUndo(`Bar ${bar + 1} deleted.`, s.score);
 }
 
 export function setTimeAtSelection(time: TimeSig): void {
@@ -69,10 +71,12 @@ export function closeGrooves(): void {
 }
 
 export function removePart(partId: string): void {
-  const res = edit.removePart(store.get().score, partId);
+  const before = store.get().score;
+  const res = edit.removePart(before, partId);
   // Staves: an ossia goes with its staff, and doesn't count as an instrument.
   const kept = res && dropOrphanOssias(res.score);
   if (!res || !kept || !realParts(kept.parts).length || !apply({ score: kept, selection: firstSelection(kept) })) notify('A score needs at least one instrument.');
+  else offerUndo(`${before.parts.find((p) => p.id === partId)?.name ?? 'Instrument'} removed.`, before);
 }
 
 export function renamePart(partId: string, name: string): void {
@@ -347,4 +351,5 @@ export function removeOssia(): void {
   }
   const host = score.parts.find((p) => p.id === here.partId)?.ossiaOf ?? here.partId;
   apply({ score: next, selection: firstSelection(next, partIndex(next, host), here.from) });
+  offerUndo('Ossia removed.', score);
 }

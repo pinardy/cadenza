@@ -327,7 +327,7 @@ function FileMenu({ onNews, onNew, onSetup, onHelp, onLibrary, onTranspose, onKe
           ))}
           <hr />
           {item('Help and shortcuts', onHelp, hint('help'))}
-          {item('Take the tour', startTour)}
+          {item('Take the tour', () => startTour())}
           {item('What’s new…', onNews)}
           {item('Open the example score', openExample)}
           {onKeys && hasKeyboard && item('Keyboard shortcuts…', onKeys)}

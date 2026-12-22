@@ -1297,3 +1297,22 @@ button.inst-family-head[aria-expanded='true']::after {
 .help-credits .help-points {
   margin-top: 8px;
 }
+
+.help-tours {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.help-tours li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.help-tours .setup-note {
+  margin: 0;
+}

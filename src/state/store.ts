@@ -49,7 +49,8 @@ export interface EditorState {
   /** Quarter-tones: the ¼ tones keys are on the keypad even in a score without any. */
   quarterKeys: boolean;
   /** A message over the score. `actions` are buttons beside it (a notice with actions stays until one is chosen or it is dismissed). */
-  notice: { text: string; kind: 'info' | 'error'; actions?: NoticeAction[] } | null;
+  /** `brief`: it goes away by itself even though it has actions (Undo after a removal). */
+  notice: { text: string; kind: 'info' | 'error'; actions?: NoticeAction[]; brief?: boolean } | null;
   /** The lyric or chord symbol box being typed in, at the selected note, and its text so far. */
   textEntry: { kind: TextKind; draft: string } | null;
   /** Library id of the open score (null until the library has started, or when it is off). */

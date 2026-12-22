@@ -115,3 +115,55 @@ test('menu commands have a picture in front of their name', async ({ page }) => 
     await expect(save.locator('.menu-item-icon svg')).toBeVisible();
   }
 });
+
+test('a greyed-out command says why, and a removal offers Undo', async ({ page }) => {
+  await start(page);
+  await page.getByRole('button', { name: 'open the example score' }).click();
+  await expect.poll(() => page.locator('.engraving .vf-notehead').count()).toBeGreaterThan(20);
+  const bar = page.getByRole('menubar');
+  test.skip(!(await bar.isVisible()), 'the menu bar and status bar are on the desktop layout');
+  // Nothing has been done yet: Undo is greyed out, and the status bar says why while it has the focus.
+  await bar.getByRole('menuitem', { name: 'Edit', exact: true }).click();
+  const undo = page.locator(".menubar-menu [data-action='undo']");
+  await undo.focus();
+  await expect(page.locator('.status-hint')).toHaveText('Nothing to undo.');
+  // A click says it too, for a hand that has no hover.
+  await undo.click({ force: true });
+  await expect(page.getByRole('status').filter({ hasText: 'Nothing to undo.' })).toBeVisible();
+
+  const heads = await page.locator('.engraving .vf-notehead').count();
+  await page.locator(".menubar-menu [data-action='edit.deleteBar']").click();
+  const notice = page.getByRole('status').filter({ hasText: 'Bar 1 deleted.' });
+  await expect.poll(() => page.locator('.engraving .vf-notehead').count()).toBeLessThan(heads);
+  await notice.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => page.locator('.engraving .vf-notehead').count()).toBe(heads);
+  await expect(notice).toBeHidden();
+});
+
+test('command search shows the menus’ pictures', async ({ page }) => {
+  await start(page);
+  test.skip(!(await page.getByRole('menubar').isVisible()), 'command search is on the desktop layout');
+  await page.keyboard.press('Control+/');
+  await page.locator('.palette-input').fill('export');
+  await expect(page.getByRole('option', { name: /^Export…/ }).locator('.palette-icon svg')).toBeVisible();
+});
+
+test('Score setup can be searched, and its sections and buttons have pictures', async ({ page }) => {
+  await start(page);
+  if (await page.getByRole('menubar').isVisible()) await page.getByRole('button', { name: 'Score setup' }).click();
+  else {
+    await page.getByRole('button', { name: 'File menu' }).click();
+    await page.getByRole('menuitem', { name: 'Score setup…' }).click();
+  }
+  const setup = page.getByRole('dialog', { name: 'Score setup' });
+  await expect(setup.locator('.setup-summary-icon svg').first()).toBeVisible();
+  await expect(setup.getByRole('button', { name: 'Add instrument' }).locator('svg')).toBeVisible();
+
+  const search = setup.getByRole('searchbox', { name: 'Search setup' });
+  await search.fill('capo');
+  await expect(setup.locator('.setup-section:not([hidden]) > summary h3')).toHaveText(['Guitar and chord charts']);
+  await search.fill('qqzz');
+  await expect(setup.getByText('No setting matches “qqzz”.')).toBeVisible();
+  await search.fill('');
+  await expect(setup.locator('.setup-section:not([hidden]) > summary h3').first()).toHaveText('Instruments');
+});
