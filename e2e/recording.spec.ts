@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Live recording and the microphone in the built app (`npm run build`, then `npm run e2e`): the real
 // audio clock, and real sound (made by the page) going in as the microphone. What is written for what
@@ -21,7 +22,7 @@ test.beforeEach(async ({ page }) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => {
-    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+    if (!BROWSER_NOISE.test(e.message)) errors.push(told(e));
   });
   // A microphone that hears what the page sings: an oscillator through a real MediaStream.
   await page.addInitScript(() => {

@@ -1,4 +1,5 @@
 import { unzipSync } from 'fflate';
+import { told } from './trace';
 import { expect, test, type Download, type Page } from '@playwright/test';
 
 // Audio export, one file per instrument and practice tracks (src/audio/stems.ts): really rendered, so
@@ -15,7 +16,7 @@ test.beforeEach(async ({ page }) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => {
-    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+    if (!BROWSER_NOISE.test(e.message)) errors.push(told(e));
   });
   await page.goto('./');
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Small things that make the app easier to use, in the built app (`npm run build`, then `npm run e2e`):
 // Play along's Start button and first choice, the first-note hint on a phone, What's new, and Score
@@ -13,7 +14,7 @@ test.beforeEach(({ page }) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
   page.on('pageerror', (e) => {
-    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+    if (!BROWSER_NOISE.test(e.message)) errors.push(told(e));
   });
 });
 

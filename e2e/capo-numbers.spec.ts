@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Capo and number charts in the built app: the settings in Score setup, what the score then shows, and
 // typing a chord as a number. On a phone the setup opens from the File drawer.
@@ -25,7 +26,7 @@ let errors: string[] = [];
 
 test.beforeEach(async ({ page }) => {
   errors = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   page.on('filechooser', () => undefined);
   await page.addInitScript(() => Reflect.deleteProperty(window, 'showOpenFilePicker'));
   await page.goto('./');

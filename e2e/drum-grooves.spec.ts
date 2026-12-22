@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // Drum groove…: fill bars of a drum kit staff with a groove, from the menu on desktop and phone.
 
@@ -22,7 +23,7 @@ const chip = (page: Page, name: string) => page.getByRole('dialog').locator('lab
 
 test('adds a drum kit, previews a groove, fills the score with it and undoes it in one step', async ({ page }) => {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
   await page.goto('./');
   await expect(page.getByRole('button', { name: 'Play from the selected bar' })).toBeVisible();
   const dialog = await openGrooves(page);

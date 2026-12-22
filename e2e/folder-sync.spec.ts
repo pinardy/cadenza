@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { told } from './trace';
 
 // The score library kept in a folder (Chrome and Edge). Playwright cannot drive the folder picker,
 // so it is replaced with one that answers with a real folder of the browser's own private file
@@ -17,7 +18,7 @@ test.beforeEach(({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => errors.push(told(e)));
 });
 
 test.afterEach(() => expect(errors).toEqual([]));
