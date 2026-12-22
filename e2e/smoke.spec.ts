@@ -9,7 +9,8 @@ const KEYBOARD_ONLY = 'keyboard shortcuts and a mouse wheel: not how a phone is 
 let errors: string[] = [];
 /**
  * Browser notices that aren't the app's errors: WebKit doesn't know the viewport's interactive-widget (a Chrome hint),
- * and reports a download of an instrument's sounds cut short by a reload as failing "access control checks".
+ * and reports a download of an instrument's sounds cut short by a reload as failing "access control checks"
+ * (on the console, or as a page error).
  */
 const BROWSER_NOISE = /^Viewport argument key "interactive-widget" not recognized|\/sounds\/[\w-]+\/\d+\.mp3 due to access control checks/;
 
@@ -18,7 +19,9 @@ test.beforeEach(async ({ page }) => {
   page.on('console', (m) => {
     if (m.type() === 'error' && !BROWSER_NOISE.test(m.text())) errors.push(m.text());
   });
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => {
+    if (!BROWSER_NOISE.test(e.message)) errors.push(e.message);
+  });
   // Catch file choosers from the start: turned on at the first waitForEvent, it can miss that chooser.
   page.on('filechooser', () => undefined);
   // Files are picked with <input type=file>, which Playwright can fill (it cannot fill the File System Access picker).

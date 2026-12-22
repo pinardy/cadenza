@@ -8,6 +8,7 @@
  */
 import type { ScoreFolder } from '../io/folderAccess';
 import { folderFileText, isFolderScoreFile, needsReading, planSync, readFolderFile, type FolderFile, type FolderScore, type RetiredFile, type SyncEntry, type SyncState } from './folderSync';
+import { NewerFormatError } from '../model/format';
 import type { Library } from './library';
 
 /** Larger files are not read (no score is anywhere near): counted as unreadable. */
@@ -23,6 +24,8 @@ export interface SyncReport {
   conflicts: string[];
   /** Files that could not be read as a score. */
   unreadable: number;
+  /** Files that need a newer version of the app. */
+  newer?: number;
   /** Steps that failed (a file that could not be written): tried again at the next sync. */
   failed: number;
   /** Records the sync changed or added. */
@@ -40,6 +43,7 @@ export async function syncOnce(folder: ScoreFolder, library: Library, state: Syn
 
   // --- The folder: every score file, read when it is not as the last sync saw it ---
   const files: FolderFile[] = [];
+  const newer = new Set<string>();
   for (const f of await folder.list()) {
     if (!isFolderScoreFile(f.name)) continue;
     const file: FolderFile = { name: f.name, lastModified: f.lastModified };
@@ -48,8 +52,9 @@ export async function syncOnce(folder: ScoreFolder, library: Library, state: Syn
       let read: FolderScore | null = null;
       try {
         if (f.size <= MAX_FILE_BYTES) read = readFolderFile(await folder.read(f.name));
-      } catch {
-        // Not a score, damaged, or unreadable: skipped and counted.
+      } catch (err) {
+        // Not a score, damaged, or unreadable: skipped and counted. A newer app's file is read again each time, as this app may be updated.
+        if (err instanceof NewerFormatError) newer.add(f.name);
       }
       file.read = read;
     }
@@ -58,7 +63,8 @@ export async function syncOnce(folder: ScoreFolder, library: Library, state: Syn
   const fileOf = new Map(files.map((f) => [f.name, f]));
 
   const plan = planSync(records, files, state, { newId, now: now() });
-  report.unreadable = plan.unreadable;
+  report.unreadable = plan.unreadable - newer.size;
+  if (newer.size) report.newer = newer.size;
   const entries: SyncEntry[] = [...plan.entries];
   const retired: RetiredFile[] = [...plan.retired];
   const before = new Map(state.entries.map((e) => [e.id, e]));
@@ -122,7 +128,7 @@ export async function syncOnce(folder: ScoreFolder, library: Library, state: Syn
     }
   }
 
-  const unreadable = files.filter((f) => f.read === null).map((f) => ({ file: f.name, fileModified: f.lastModified }));
+  const unreadable = files.filter((f) => f.read === null && !newer.has(f.name)).map((f) => ({ file: f.name, fileModified: f.lastModified }));
   return { state: { entries, ...(retired.length ? { retired } : {}), ...(unreadable.length ? { unreadable } : {}) }, report };
 }
 
@@ -141,6 +147,7 @@ export function syncMessage(r: SyncReport): string {
     );
   }
   if (r.unreadable) parts.push(`Skipped ${n(r.unreadable, 'file')} that could not be read as a score.`);
+  if (r.newer) parts.push(`Skipped ${n(r.newer, 'file')} made with a newer version of Cadenza: update the app (reload it while online).`);
   if (r.failed) parts.push(`${n(r.failed, 'change')} could not be made; the next sync tries again.`);
   return parts.join(' ');
 }

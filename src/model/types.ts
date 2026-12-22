@@ -479,7 +479,8 @@ export interface Ending {
 export type BarMarker = 'segno' | 'coda' | 'fine' | 'tocoda' | 'dc' | 'dcalfine' | 'dcalcoda' | 'ds' | 'dsalfine' | 'dsalcoda';
 
 export interface Score {
-  version: 1;
+  /** The file format: 1 in the app; a file says the version it needs (see format.ts). */
+  version: number;
   id: string;
   title: string;
   composer: string;

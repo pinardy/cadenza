@@ -1,3 +1,5 @@
+import { checkScore } from '../model/checkScore';
+import { FORMAT_VERSION, NewerFormatError } from '../model/format';
 import { validate } from '../model/score';
 import { migrateLayouts } from '../model/layouts';
 import type { Score } from '../model/types';
@@ -35,7 +37,13 @@ export function pickFile(accept: string): Promise<File | null> {
   });
 }
 
+/** Read the text of a score file. Throws, in plain words, when it cannot be opened (a NewerFormatError when a newer app wrote it). */
 export function parseNative(source: string): Score {
+  return readNative(source).score;
+}
+
+/** As parseNative, with what to tell the user about marks and settings that had to be left out. */
+export function readNative(source: string): ImportResult {
   let data: unknown;
   try {
     data = JSON.parse(source);
@@ -43,15 +51,18 @@ export function parseNative(source: string): Score {
     throw new Error('This file is not a Cadenza score (it is not valid JSON).');
   }
   const score = data as Score;
-  if (!score || score.version !== 1 || !Array.isArray(score.parts) || !Array.isArray(score.bars) || !score.parts.length) {
+  if (!score || typeof score !== 'object' || !Number.isInteger(score.version) || score.version < 1 || !Array.isArray(score.parts) || !Array.isArray(score.bars) || !score.parts.length) {
     throw new Error('This file is not a Cadenza score.');
   }
-  const problems = validate(score);
-  if (problems.length) throw new Error(`This score file is damaged (${problems[0]}).`);
+  if (score.version > FORMAT_VERSION) throw new NewerFormatError();
+  const { problem, leftOut } = checkScore(score);
+  const wrong = problem ?? validate(score)[0];
+  if (wrong) throw new Error(`This score file is damaged (${wrong}).`);
+  score.version = 1;
   // A file from the library's folder says which score of the library it is (src/state/folderSync.ts): not part of the score.
   delete (score as { library?: unknown }).library;
   // Layout: breaks kept on the bars by older versions move into the full score's layout.
-  return migrateLayouts(score);
+  return { score: migrateLayouts(score), warnings: leftOut ? [`${leftOut} ${leftOut === 1 ? 'mark or setting' : 'marks or settings'} in this file could not be read and ${leftOut === 1 ? 'was' : 'were'} left out.`] : [] };
 }
 
 /**
@@ -83,7 +94,7 @@ export async function readScoreFile(file: File, pdf?: import('./pdf').PdfOpenOpt
     const { score, warnings } = fromAbc(source);
     return { score, warnings };
   }
-  if (name.endsWith('.json') || source.trimStart().startsWith('{')) return { score: parseNative(source), warnings: [] };
+  if (name.endsWith('.json') || source.trimStart().startsWith('{')) return readNative(source);
   const { fromMusicXml } = await import('./musicxmlImport');
   return fromMusicXml(source);
 }

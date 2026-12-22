@@ -16,6 +16,7 @@
  */
 import { deflateSync, Inflate, strToU8 } from 'fflate';
 import type { Score } from '../model/types';
+import { NewerFormatError, scoreText } from '../model/format';
 import { parseNative } from './files';
 
 /** The fragment's key: `#score=…`. */
@@ -51,6 +52,7 @@ export class ShareLinkError extends Error {
 }
 
 const DAMAGED = 'This link is damaged or was cut short, so its score could not be opened. Ask for the link again, or for the score as a file.';
+const NEWER = 'This link was made with a newer version of Cadenza. Update the app (reload it while online), then open the link again.';
 const TOO_BIG = 'The score in this link is too big to open from a link. Ask for the score as a file instead.';
 
 // --- base64url (RFC 4648 §5, no padding) ---
@@ -106,7 +108,7 @@ function inflateWithin(data: Uint8Array, limit: number): Uint8Array {
 /** The fragment for a score, without the `#`: `score=1.<data>`. */
 export function scoreFragment(score: Score): string {
   // The same text Save writes to a Cadenza file.
-  const packed = deflateSync(strToU8(JSON.stringify(score)), { level: 9 });
+  const packed = deflateSync(strToU8(scoreText(score)), { level: 9 });
   return `${SHARE_LINK_KEY}=${SHARE_LINK_VERSION}.${toBase64Url(packed)}`;
 }
 
@@ -152,9 +154,7 @@ export function readScoreLink(link: string): Score {
   const dot = value.indexOf('.');
   const version = dot > 0 ? value.slice(0, dot) : '';
   if (!/^\d+$/.test(version)) throw new ShareLinkError(DAMAGED, 'damaged');
-  if (Number(version) !== SHARE_LINK_VERSION) {
-    throw new ShareLinkError('This link was made with a newer version of Cadenza. Update the app (reload it while online), then open the link again.', 'version');
-  }
+  if (Number(version) !== SHARE_LINK_VERSION) throw new ShareLinkError(NEWER, 'version');
   const data = value.slice(dot + 1);
   if (data.length > SHARE_LINK_MAX_LENGTH) throw new ShareLinkError(TOO_BIG, 'tooBig');
   const bytes = inflateWithin(fromBase64Url(data), SHARE_LINK_MAX_SCORE_BYTES);
@@ -172,6 +172,7 @@ export function readScoreLink(link: string): Score {
   try {
     return parseNative(text);
   } catch (err) {
+    if (err instanceof NewerFormatError) throw new ShareLinkError(NEWER, 'version');
     const why = err instanceof Error ? err.message.replace(/^This (score )?file/, 'It') : '';
     throw new ShareLinkError(`This link does not hold a score Cadenza can open.${why ? ` ${why}` : ''}`, 'notAScore');
   }

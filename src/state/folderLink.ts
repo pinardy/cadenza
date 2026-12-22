@@ -113,7 +113,7 @@ async function sync(quiet: boolean): Promise<void> {
     else if (!quiet) set({ note: { text: `The folder “${folder.name}” and your scores are in step.` } });
     else if (status.note?.error) set({ note: null });
     // A conflict found in the background shows over the score too, not only in the Scores sheet.
-    if (quiet && report.conflicts.length) store.set({ notice: { text: syncMessage({ ...report, written: 0, added: 0, updated: 0, unreadable: 0, failed: 0 }), kind: 'info' } });
+    if (quiet && report.conflicts.length) store.set({ notice: { text: syncMessage({ ...report, written: 0, added: 0, updated: 0, unreadable: 0, newer: 0, failed: 0 }), kind: 'info' } });
   } catch (err) {
     if (err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError')) set({ needsPermission: true, note: null });
     else set({ note: { text: problem(err, folder.name), error: true } });
